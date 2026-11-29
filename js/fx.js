@@ -74,6 +74,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'fan') { drawFan(c, it, st, now); return; }
   if (it.type === 'heater') { drawHeater(c, st, now); return; }
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
+  if (it.type === 'vending') { drawVending(c, st, now); return; }
   if (it.type === 'printer') { drawPrinter(c, st, now); return; }
   if (it.type === 'popcorn') { drawPopcorn(c, st, now); return; }
   if (it.type === 'blender') { drawBlender(c, st, now); return; }
@@ -318,6 +319,17 @@ function drawToaster(c, st, now) {
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-11, y - lift + 1, 14, 1.4);
     }
   }
+}
+
+// ---- vending machine: the can drops from the shelf into the tray, display flashes (local origin = tile centre; window x -14..6, tray y 11..18) ----
+function drawVending(c, st, now) {
+  const V = st.vend; if (!V) return;
+  const p = Math.min(1, (now - V.start) / 1800), run = p < 1;
+  const y = run ? -14 + 25 * p * p : 11;      // accelerating fall, then rests in the tray
+  c.fillStyle = V.col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 0.6;
+  c.beginPath(); c.rect(-6, y, 4.4, 7); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(-5.2, y + 0.8, 1, 5);
+  if (run) { c.fillStyle = `rgba(143,240,164,${0.5 + Math.sin(now / 80) * 0.5})`; c.beginPath(); c.arc(11, -14, 1.2, 0, 7); c.fill(); }
 }
 
 // ---- printer: the page feeds out of the front slot while the head lights blink (local origin = tile centre; slot is y 5..9) ----

@@ -1,0 +1,4 @@
+name=Vending Machine
+description=Buzzes, hums and drops a cold drink into the tray. Pick your treat.
+block=1
+function=Buy a drink
