@@ -19,6 +19,7 @@ import { button, toast, h, openModal, closeModal, swatches, choice } from './ui.
 import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
+import { mountMinimap, toggleMinimap } from './minimap.js';
 
 const $ = id => document.getElementById(id);
 let bar = {};
@@ -60,6 +61,8 @@ function buildBar() {
   bar.snd = button('', { kind: 'dark', small: true, icon: 'sound-on', title: 'Sound', onClick: () => { setSound(!soundOn); syncBar(); } });
   bar.chat = button('', { kind: 'dark', small: true, icon: 'chat', title: 'Chat (Enter)', onClick: toggleChat });
   bar.chat.id = 'chatBtn';
+  bar.map = button('', { kind: 'dark', small: true, icon: 'map', title: 'Minimap (M)', onClick: toggleMinimap });
+  mountMinimap()(bar.map);
   const zi = button('', { kind: 'dark', small: true, icon: 'zoom-in', title: 'Zoom in', onClick: () => setZoom(S.camera.zoom * 1.2) });
   const zo = button('', { kind: 'dark', small: true, icon: 'zoom-out', title: 'Zoom out', onClick: () => setZoom(S.camera.zoom / 1.2) });
   $('topLeft').append(bar.mode, bar.ceil);
@@ -67,7 +70,7 @@ function buildBar() {
   zo.classList.add('zoom-btn'); zi.classList.add('zoom-btn');
   const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   bar.fs = button('', { kind: 'dark', small: true, icon: 'fullscreen', title: 'Full screen', onClick: toggleFullscreen });
-  $('topRight').append(bar.chat, bar.night, zo, zi, ...(canFs ? [bar.fs] : []), bar.set);
+  $('topRight').append(bar.map, bar.chat, bar.night, zo, zi, ...(canFs ? [bar.fs] : []), bar.set);
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFs));
   document.addEventListener('bh-night', syncBar);
   $('topbar').classList.remove('hidden');
