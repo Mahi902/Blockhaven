@@ -148,9 +148,11 @@ function toggleChat() {
 function closeChat() { chatOpen = false; applyChat(); $('chatInput').blur(); }
 
 
-let last = 0;
+let last = 0, ema = 0.016, slow = 0;
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
+  // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
+  if (S.started && raw < 0.5) { ema += (raw - ema) * 0.05; slow = ema > 0.026 ? slow + 1 : 0; if (slow > 90 && (S.q || 1) > 0.5) { S.q = Math.max(0.5, (S.q || 1) * 0.8); slow = 0; ema = 0.016; resize(); } }
   S.tick++;
   if (S.started) {
     if (S.mode === 'play') {

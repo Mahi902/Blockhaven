@@ -25,7 +25,7 @@ export function initRender(c) {
 
 export function resize() {
   const app = canvas.parentElement;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * (S.q || 1);
   S.view.w = app.clientWidth; S.view.h = app.clientHeight; S.view.dpr = dpr;
   canvas.width = Math.round(S.view.w * dpr); canvas.height = Math.round(S.view.h * dpr);
   night.width = canvas.width; night.height = canvas.height;
