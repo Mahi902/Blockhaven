@@ -13,7 +13,7 @@ let canvas, ctx, night;
 const floorImgs = new Map();
 let groundPattern = null, groundImg = null;
 const ceilAlpha = new Map();
-let floorCells = [], floorVersion = -1;
+let visItems = [];
 
 export function initRender(c) {
   canvas = c; ctx = c.getContext('2d');
@@ -42,6 +42,45 @@ function floorImg(name) {
   return rec.ok ? rec.img : null;
 }
 
+
+// ---------------------------------------------------------------- ULTRA caches
+// Sprites: SVGs are rasterised once to a bitmap (2x) so drawing 1000s of them is a plain blit.
+const rast = new WeakMap();
+function spr(img, w, h) {
+  if (S.camera.zoom * S.view.dpr > 2) return img;                   // zoomed far in: keep the crisp vector
+  const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
+  let r = rast.get(img);
+  if (r && r.w === W2 && r.h === H2) return r.cv;
+  if (W2 * H2 > 1.2e6) return img;
+  const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
+  try { cv.getContext('2d').drawImage(img, 0, 0, W2, H2); } catch (e) { return img; }
+  rast.set(img, { cv, w: W2, h: H2 }); return cv;
+}
+// Floors: painted once per 8x8-tile chunk into an offscreen canvas, then one blit per chunk.
+const CH = 8, CS = 1.5, chunks = new Map(); let chunkFloorVer = -1;
+function floorChunk(cx, cy) {
+  const k = cy * 1024 + cx; let rec = chunks.get(k);
+  if (rec && rec.ok) { rec.used = S.tick; return rec; }
+  if (rec && S.tick - rec.tried < 8) { rec.used = S.tick; return rec; }
+  if (!rec) {
+    if (chunks.size >= 48) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
+    const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(CH * TILE * CS);
+    rec = { cv, ok: false, tried: 0, used: 0, any: false }; chunks.set(k, rec);
+  }
+  rec.tried = S.tick; rec.used = S.tick;
+  const g = rec.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, rec.cv.width, rec.cv.height);
+  g.setTransform(CS, 0, 0, CS, 0, 0);
+  let ready = true; rec.any = false;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+    const name = W.world.floors[`${cx * CH + x},${cy * CH + y}`]; if (!name) continue;
+    rec.any = true; const img = floorImg(name);
+    if (img) g.drawImage(img, x * TILE, y * TILE, TILE + 0.6, TILE + 0.6);
+    else { ready = false; g.fillStyle = COLOR_HEX[name] || '#777'; g.fillRect(x * TILE, y * TILE, TILE, TILE); }
+  }
+  rec.ok = ready; return rec;
+}
+const bufI = [], bufE = [];
+
 function rr(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -59,7 +98,7 @@ function drawItem(c, it) {
   c.save();
   c.translate((f.x + f.w / 2) * TILE + wb.dx, (f.y + f.h / 2) * TILE + wb.dy);
   c.rotate(it.rot * Math.PI / 2 + wb.rot);
-  c.drawImage(img, -d.w * TILE / 2, -d.h * TILE / 2, d.w * TILE, d.h * TILE);
+  c.drawImage(spr(img, d.w * TILE, d.h * TILE), -d.w * TILE / 2, -d.h * TILE / 2, d.w * TILE, d.h * TILE);
   if (it.state) drawItemFx(c, it);
   c.restore();
   const badge = badgeOf(it);
@@ -115,7 +154,7 @@ function drawEdge(c, e) {
     c.drawImage(img, -w + ends, -h / 2, w, h);
     c.restore();
   } else {
-    c.drawImage(img, -w / 2, -h / 2, w, h);
+    c.drawImage(spr(img, w, h), -w / 2, -h / 2, w, h);
   }
   c.restore();
 }
@@ -177,8 +216,13 @@ function drawSliced(c, img, dw, dh, bob) {
 
 const remoteSprites = new Map();
 function drawRemote(c, r) {
-  const key = JSON.stringify(r.look || {}) + '|' + (customReady(r.name) ? r.name : '');   // a custom character gets its own sprites once its pictures have loaded
-  let set = remoteSprites.get(key); if (!set) { set = buildSprites(r.look || S.player.look, { name: r.name }); remoteSprites.set(key, set); }
+  const cr = customReady(r.name);
+  let set = r._set;
+  if (!set || r._lk !== r.look || r._cr !== cr) {   // only re-key when the look object or skin state changed, not every frame
+    const key = JSON.stringify(r.look || {}) + '|' + (cr ? r.name : '');   // a custom character gets its own sprites once its pictures have loaded
+    set = remoteSprites.get(key); if (!set) { set = buildSprites(r.look || S.player.look, { name: r.name }); remoteSprites.set(key, set); }
+    r._set = set; r._lk = r.look; r._cr = cr;
+  }
   r.moving = !!r.mv; if (!r.look) r.look = S.player.look;
   if (r.emote) emoteSprites(r.look);         // warm the emote sprites so a remote emote does not flicker on its first frames
   drawPlayer(c, r, set);
@@ -194,7 +238,9 @@ function drawSkinLoading(c, x, y) {
 function drawRemoteTags(c) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const r of S.remote) {
-    const s = worldToScreen(r.x, r.y - 50), ty = s.y - 8 * S.camera.zoom - (customReady(r.name) ? 18 * S.camera.zoom : 0);
+    const s = worldToScreen(r.x, r.y - 50);
+    if (s.x < -150 || s.x > S.view.w + 150 || s.y < -150 || s.y > S.view.h + 150) continue;
+    const ty = s.y - 8 * S.camera.zoom - (customReady(r.name) ? 18 * S.camera.zoom : 0);
     c.font = '700 12px "Plus Jakarta Sans", sans-serif';
     const label = r.name || 'Guest', tw = c.measureText(label).width + 14;
     c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
@@ -284,57 +330,73 @@ export function render() {
   c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (V.w / 2 - S.camera.x * z), dpr * (V.h / 2 - S.camera.y * z));
   const worldW = W.world.w * TILE, worldH = W.world.h * TILE;
 
+  // visible world rectangle (everything below is culled to it)
+  const M = 160, vx0 = S.camera.x - V.w / 2 / z - M, vy0 = S.camera.y - V.h / 2 / z - M, vx1 = S.camera.x + V.w / 2 / z + M, vy1 = S.camera.y + V.h / 2 / z + M;
+  const gx0 = Math.max(0, vx0), gy0 = Math.max(0, vy0), gx1 = Math.min(worldW, vx1), gy1 = Math.min(worldH, vy1);
+
   // ground
   if (!groundPattern && groundImg.complete && groundImg.naturalWidth) {
     groundPattern = c.createPattern(groundImg, 'repeat');
     if (groundPattern.setTransform) groundPattern.setTransform(new DOMMatrix().scale(0.5));
   }
   c.fillStyle = groundPattern || '#2f6b45';
-  c.fillRect(0, 0, worldW, worldH);
+  if (gx1 > gx0 && gy1 > gy0) c.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
   c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 4 / z; c.strokeRect(0, 0, worldW, worldH);
 
-  // floors
-  if (floorVersion !== W.version) {
-    floorVersion = W.version;
-    floorCells = Object.entries(W.world.floors).map(([k, v]) => { const [x, y] = k.split(',').map(Number); return [x, y, v]; });
-  }
-  for (const [x, y, name] of floorCells) {
-    const img = floorImg(name);
-    if (img) c.drawImage(img, x * TILE, y * TILE, TILE + 0.6, TILE + 0.6);
-    else { c.fillStyle = COLOR_HEX[name] || '#777'; c.fillRect(x * TILE, y * TILE, TILE, TILE); }
+  // floors: one blit per cached 8x8 chunk
+  const fv = W.floorVersion();
+  if (chunkFloorVer !== fv) { chunkFloorVer = fv; chunks.clear(); }
+  const CW = CH * TILE;
+  for (let cy = Math.max(0, Math.floor(gy0 / CW)); cy <= Math.floor(gy1 / CW); cy++) {
+    for (let cx = Math.max(0, Math.floor(gx0 / CW)); cx <= Math.floor(gx1 / CW); cx++) {
+      const rec = floorChunk(cx, cy);
+      if (rec.any) c.drawImage(rec.cv, cx * CW, cy * CW, CW, CW);
+    }
   }
 
-  // grid (build mode)
+  // grid (build mode), only the visible lines
   if (build) {
     c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = 1 / z; c.beginPath();
-    for (let x = 0; x <= W.world.w; x++) { c.moveTo(x * TILE, 0); c.lineTo(x * TILE, worldH); }
-    for (let y = 0; y <= W.world.h; y++) { c.moveTo(0, y * TILE); c.lineTo(worldW, y * TILE); }
+    for (let x = Math.max(0, Math.floor(gx0 / TILE)); x <= Math.min(W.world.w, Math.ceil(gx1 / TILE)); x++) { c.moveTo(x * TILE, gy0); c.lineTo(x * TILE, gy1); }
+    for (let y = Math.max(0, Math.floor(gy0 / TILE)); y <= Math.min(W.world.h, Math.ceil(gy1 / TILE)); y++) { c.moveTo(gx0, y * TILE); c.lineTo(gx1, y * TILE); }
     c.stroke();
     drawRooms(c, z);
   }
 
-  // walls, then furniture + player depth sorted
-  for (const e of W.world.edges) drawEdge(c, e);
+  // only what is on screen: walls, then furniture + players depth sorted
+  bufI.length = 0; bufE.length = 0; W.queryRect(vx0, vy0, vx1, vy1, bufI, bufE);
+  visItems = bufI;
+  for (const e of bufE) drawEdge(c, e);
   const list = [];
-  for (const it of W.world.items) {
-    if (!catalog.get(it.type)) continue;
+  for (const it of bufI) {
+    const d = catalog.get(it.type); if (!d) continue;
     const f = W.footprint(it);
-    list.push({ y: (f.y + f.h) * TILE, fn: () => drawItem(c, it), it });
-    if (catalog.get(it.type).npc) list.push({ y: botDepth(it), fn: () => drawBot(c, it) });
-    if (it.type === 'shower' && it.state && it.state._shower) list.push({ y: (f.y + f.h) * TILE + 0.9, fn: () => drawShowerWater(c, it, W.itemCenter(it)) });   // water falls over whoever is inside
+    list.push({ y: (f.y + f.h) * TILE, k: 0, o: it });
+    if (it.type === 'shower' && it.state && it.state._shower) list.push({ y: (f.y + f.h) * TILE + 0.9, k: 2, o: it });   // water falls over whoever is inside
   }
+  for (const it of W.npcItems()) if (catalog.get(it.type)) list.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
   const P = S.player;
   let py = P.y + 10;
   if (P.seat) { const it = W.byId('item', P.seat.id); if (it) py = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
-  list.push({ y: py, fn: () => drawPlayer(c) });
+  list.push({ y: py, k: 3, o: P });
   for (const r of S.remote) {
+    if (r.x < vx0 || r.x > vx1 || r.y < vy0 - 40 || r.y > vy1 + 40) continue;   // other players off screen cost nothing
     let ry = r.y + 10;
     if (r.seat) { const it = W.byId('item', r.seat.id); if (it) ry = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
-    list.push({ y: ry, fn: () => drawRemote(c, r) });
+    list.push({ y: ry, k: 4, o: r });
   }
-  list.push({ y: 1e9, fn: () => drawFlies(c) });
+  list.push({ y: 1e9, k: 5, o: null });
   list.sort((a, b) => a.y - b.y);
-  for (const o of list) o.fn();
+  for (const o of list) {
+    switch (o.k) {
+      case 0: drawItem(c, o.o); break;
+      case 1: drawBot(c, o.o); break;
+      case 2: drawShowerWater(c, o.o, W.itemCenter(o.o)); break;
+      case 3: drawPlayer(c); break;
+      case 4: drawRemote(c, o.o); break;
+      default: drawFlies(c);
+    }
+  }
 
   // soft light from lamps / screens
   c.save(); c.globalCompositeOperation = 'lighter';
@@ -372,7 +434,7 @@ export function render() {
 
 function glows() {
   const out = [];
-  for (const it of W.world.items) {
+  for (const it of visItems) {
     const g = it.state && (it.state.glow || it.state._glow); if (!g || !catalog.get(it.type)) continue;
     if (g.until && Date.now() > g.until) continue;
     const ctr = W.itemCenter(it);

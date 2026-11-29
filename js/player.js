@@ -515,8 +515,7 @@ const SPRAY_RPS = [0, 0.3, 0.55, 0.9], SPRAY_K = [1, 0.7, 0.58, 0.46];
 function sprayDrag(dx, dy) {
   const P = S.player; let k = 1;
   const dl = Math.hypot(dx, dy) || 1, now = Date.now() / 1000;
-  for (const it of W.world.items) {
-    if (it.type !== 'sprinkler') continue;
+  for (const it of W.itemsOfType('sprinkler')) {
     const sp = Math.min(3, (it.state && it.state.speed) | 0); if (sp < 1) continue;
     const c = W.itemCenter(it), rx = c.x - P.x, ry = c.y - P.y, d = Math.hypot(rx, ry);
     if (d > SPRAY_REACH[sp] || d < 5) continue;
@@ -537,8 +536,7 @@ export const FAN_REACH = [0, 2, 3, 4];          // tiles of wind (from the fan's
 export function windPush(dt) {
   const P = S.player;
   if (P.seat || P.lock) return;
-  for (const it of W.world.items) {
-    if (it.type !== 'fan') continue;
+  for (const it of W.itemsOfType('fan')) {
     const sp = (it.state && it.state.speed) | 0; if (sp < 1) continue;
     const c = W.itemCenter(it), th = it.rot * Math.PI / 2, fx = -Math.sin(th), fy = Math.cos(th);
     const rx = P.x - c.x, ry = P.y - c.y;
@@ -567,17 +565,18 @@ export function distToRect(px, py, r) {
 export function interactablesNear(reach = 46, filter = null) {
   const P = S.player, found = new Map();
   const add = (e, dd) => { if (dd < reach && (!filter || filter(e)) && (!found.has(e.obj) || found.get(e.obj).dd > dd)) found.set(e.obj, { ...e, dd }); };
-  for (const it of W.world.items) {
+  const nr = W.near(P.x, P.y, reach + 8);
+  for (const it of nr.items) {
     const d = catalog.get(it.type);
     if (!d || !d.hasFunction || it.type === 'cat') continue;
     add({ kind: 'item', obj: it, def: d }, distToRect(P.x, P.y, W.itemRect(it)));
   }
-  for (const it of W.world.items) {   // an NPC away from its dock can be reached where it stands
+  for (const it of W.npcItems()) {   // an NPC away from its dock can be reached where it stands
     const d = catalog.get(it.type);
     if (!d || !d.npc || !d.hasFunction) continue;
     add({ kind: 'item', obj: it, def: d, bot: true }, botDist(it, P.x, P.y));
   }
-  for (const ed of W.world.edges) {
+  for (const ed of nr.edges) {
     const d = catalog.get(ed.type);
     if (!d || !d.hasFunction) continue;
     add({ kind: 'edge', obj: ed, def: d }, distToRect(P.x, P.y, W.edgeRect(ed)) - 4);

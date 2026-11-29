@@ -8,6 +8,57 @@ export const listeners = [];
 let undoStack = [], redoStack = [], saveTimer = 0, saveKey = null;
 const MAX_UNDO = 60;
 
+// ---- ULTRA spatial index: every lookup below is O(1) / O(nearby) instead of O(all items)
+const BK = 4 * TILE, KEY = (x, y) => y * 4096 + x;
+let dirty = true, floorVer = 0, idxWorld = null, idxCat = -1;
+let X = null;   // { occ, emap, byId:{item,edge,room}, bItems, bEdges, npcs, fns, types }
+export const invalidate = () => { dirty = true; };
+export const floorVersion = () => floorVer;
+function ensure() {
+  const cs = catalog.size || 0;
+  if (X && !dirty && idxWorld === world && idxCat === cs) return X;
+  dirty = false; idxWorld = world; idxCat = cs;
+  const occ = new Map(), emap = new Map(), bItems = new Map(), bEdges = new Map(), types = new Map(), npcs = [], fns = [];
+  const ids = { item: new Map(), edge: new Map(), room: new Map() };
+  const put = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+  for (const it of world.items) {
+    ids.item.set(it.id, it);
+    const d = catalog.get(it.type); if (!d) continue;
+    const f = footprint(it);
+    for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) put(occ, KEY(x, y), it);
+    const bx0 = Math.floor(f.x * TILE / BK), bx1 = Math.floor((f.x + f.w) * TILE / BK), by0 = Math.floor(f.y * TILE / BK), by1 = Math.floor((f.y + f.h) * TILE / BK);
+    for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) put(bItems, KEY(bx, by), it);
+    put(types, it.type, it);
+    if (d.npc) npcs.push(it);
+    if (d.hasFunction && it.type !== 'cat') fns.push(it);
+  }
+  for (const e of world.edges) {
+    ids.edge.set(e.id, e); emap.set(`${e.o}${e.x},${e.y}`, e);
+    const r = edgeRect(e);
+    const bx0 = Math.floor(r.x / BK), bx1 = Math.floor((r.x + r.w) / BK), by0 = Math.floor(r.y / BK), by1 = Math.floor((r.y + r.h) / BK);
+    for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) put(bEdges, KEY(bx, by), e);
+  }
+  for (const r of world.rooms) ids.room.set(r.id, r);
+  return (X = { occ, emap, byId: ids, bItems, bEdges, types, npcs, fns });
+}
+let stamp = 0;
+const stamps = new WeakMap();
+const fresh1 = o => { if (stamps.get(o) === stamp) return false; stamps.set(o, stamp); return true; };
+/** Items / edges whose bucket touches the pixel rect (deduped, unordered). */
+export function queryRect(x0, y0, x1, y1, outItems, outEdges) {
+  const ix = ensure(); stamp++;
+  const bx0 = Math.max(0, Math.floor(x0 / BK)), bx1 = Math.floor(x1 / BK), by0 = Math.max(0, Math.floor(y0 / BK)), by1 = Math.floor(y1 / BK);
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+    const k = KEY(bx, by), a = ix.bItems.get(k), b = ix.bEdges.get(k);
+    if (a && outItems) for (const o of a) if (fresh1(o)) outItems.push(o);
+    if (b && outEdges) for (const o of b) if (fresh1(o)) outEdges.push(o);
+  }
+}
+export const npcItems = () => ensure().npcs;
+export const funcItems = () => ensure().fns;
+export const itemsOfType = t => ensure().types.get(t) || [];
+
+
 function fresh() { return { w: WORLD_W, h: WORLD_H, next: 1, items: [], edges: [], floors: {}, rooms: [] }; }
 const snap = () => JSON.stringify(world, (k, v) => (k[0] === '_' ? undefined : v));   // "_" keys = transient, not saved
 export const ckey = (x, y) => `${x},${y}`;
@@ -16,18 +67,18 @@ const nid = () => world.next++;
 
 // ---- history / saving
 export function touch() {
-  version++;
+  version++; dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, 400);
+  saveTimer = setTimeout(save, 1200);
   listeners.forEach(f => f());
 }
 export function begin() { undoStack.push(snap()); if (undoStack.length > MAX_UNDO) undoStack.shift(); redoStack = []; }
 export const canUndo = () => undoStack.length > 0;
 export const canRedo = () => redoStack.length > 0;
-export function undo() { if (!undoStack.length) return false; redoStack.push(snap()); world = JSON.parse(undoStack.pop()); touch(); return true; }
-export function redo() { if (!redoStack.length) return false; undoStack.push(snap()); world = JSON.parse(redoStack.pop()); touch(); return true; }
+export function undo() { if (!undoStack.length) return false; redoStack.push(snap()); world = JSON.parse(undoStack.pop()); floorVer++; touch(); return true; }
+export function redo() { if (!redoStack.length) return false; undoStack.push(snap()); world = JSON.parse(redoStack.pop()); floorVer++; touch(); return true; }
 export function clearHistory() { undoStack = []; redoStack = []; }
-export function clearAll() { world = fresh(); clearHistory(); }
+export function clearAll() { world = fresh(); floorVer++; dirty = true; clearHistory(); }
 export function save() { if (!saveKey) return; try { localStorage.setItem(saveKey, snap()); } catch (e) { /* storage full or blocked */ } }
 /** Switch to another world's save slot (flushes the current one first). */
 export function useKey(k) { clearTimeout(saveTimer); save(); saveKey = k; }
@@ -35,13 +86,12 @@ export function load() {
   try {
     const raw = saveKey && localStorage.getItem(saveKey); if (!raw) return false;
     const w = JSON.parse(raw); if (!w || !Array.isArray(w.items)) return false;
-    world = Object.assign(fresh(), w); clearHistory(); version++; return true;
+    world = Object.assign(fresh(), w); clearHistory(); version++; floorVer++; dirty = true; return true;
   } catch (e) { return false; }
 }
 
 export function byId(kind, id) {
-  const list = kind === 'item' ? world.items : kind === 'edge' ? world.edges : world.rooms;
-  return list.find(o => o.id === id) || null;
+  return ensure().byId[kind].get(id) || null;
 }
 
 // ---- items
@@ -52,46 +102,39 @@ export function footprintFor(type, x, y, rot) {
 export const footprint = it => footprintFor(it.type, it.x, it.y, it.rot);
 export function itemRect(it) { const f = footprint(it); return { x: f.x * TILE, y: f.y * TILE, w: f.w * TILE, h: f.h * TILE }; }
 export function itemCenter(it) { const r = itemRect(it); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
-export function itemAtCell(cx, cy) {
-  return world.items.find(it => { if (!catalog.get(it.type)) return false; const f = footprint(it); return cx >= f.x && cy >= f.y && cx < f.x + f.w && cy < f.y + f.h; }) || null;
-}
+export function itemAtCell(cx, cy) { const a = ensure().occ.get(KEY(cx, cy)); return a ? a[0] : null; }
 export const itemAtPx = (px, py) => itemAtCell(Math.floor(px / TILE), Math.floor(py / TILE));
 
 export function canPlace(type, x, y, rot, ignoreId = null) {
   if (!catalog.get(type)) return false;
   const f = footprintFor(type, x, y, rot);
   if (x < 0 || y < 0 || x + f.w > world.w || y + f.h > world.h) return false;
-  for (const it of world.items) {
-    if (it.id === ignoreId || !catalog.get(it.type)) continue;
-    const g = footprint(it);
-    if (f.x < g.x + g.w && g.x < f.x + f.w && f.y < g.y + g.h && g.y < f.y + f.h) return false;
-  }
-  for (const e of world.edges) {      // a wall may not run through the middle of a piece
-    if (e.o === 'v' && e.x > f.x && e.x < f.x + f.w && e.y >= f.y && e.y < f.y + f.h) return false;
-    if (e.o === 'h' && e.y > f.y && e.y < f.y + f.h && e.x >= f.x && e.x < f.x + f.w) return false;
-  }
+  const ix = ensure();
+  for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) { const a = ix.occ.get(KEY(x, y)); if (a) for (const it of a) if (it.id !== ignoreId) return false; }
+  for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x + 1; x < f.x + f.w; x++) if (ix.emap.has(`v${x},${y}`)) return false;   // a wall may not run through the middle of a piece
+  for (let x = f.x; x < f.x + f.w; x++) for (let y = f.y + 1; y < f.y + f.h; y++) if (ix.emap.has(`h${x},${y}`)) return false;
   return true;
 }
 export function placeItem(type, x, y, rot, color) {
   const it = { id: nid(), type, x, y, rot, color, state: {} };
-  world.items.push(it); return it;
+  world.items.push(it); dirty = true; return it;
 }
-export function removeItem(it) { world.items.splice(world.items.indexOf(it), 1); }
+export function removeItem(it) { world.items.splice(world.items.indexOf(it), 1); dirty = true; }
 
 // ---- edges (walls, doors, windows live on tile borders)
 export const edgeInBounds = (o, x, y) => o === 'h' ? x >= 0 && x < world.w && y >= 0 && y <= world.h : x >= 0 && x <= world.w && y >= 0 && y < world.h;
-export const edgeAtKey = (o, x, y) => world.edges.find(e => e.o === o && e.x === x && e.y === y) || null;
+export const edgeAtKey = (o, x, y) => ensure().emap.get(`${o}${x},${y}`) || null;
 export function edgeCenter(e) { return e.o === 'h' ? { x: (e.x + .5) * TILE, y: e.y * TILE } : { x: e.x * TILE, y: (e.y + .5) * TILE }; }
 export function edgeRect(e) {
   const c = edgeCenter(e), t = WALL_T;
   return e.o === 'h' ? { x: c.x - TILE / 2, y: c.y - t / 2, w: TILE, h: t } : { x: c.x - t / 2, y: c.y - TILE / 2, w: t, h: TILE };
 }
 export function placeEdge(type, o, x, y, color) {
-  const old = edgeAtKey(o, x, y); if (old) world.edges.splice(world.edges.indexOf(old), 1);
+  const old = edgeAtKey(o, x, y); if (old) { world.edges.splice(world.edges.indexOf(old), 1); dirty = true; }
   const e = { id: nid(), type, o, x, y, color, state: {} };
-  world.edges.push(e); return e;
+  world.edges.push(e); dirty = true; return e;
 }
-export function removeEdge(e) { world.edges.splice(world.edges.indexOf(e), 1); }
+export function removeEdge(e) { world.edges.splice(world.edges.indexOf(e), 1); dirty = true; }
 export function nearestEdge(px, py) {
   const cx = Math.floor(px / TILE), cy = Math.floor(py / TILE), fx = px / TILE - cx, fy = py / TILE - cy;
   const m = Math.min(fx, 1 - fx, fy, 1 - fy);
@@ -101,8 +144,9 @@ export function nearestEdge(px, py) {
   return { o: 'h', x: cx, y: cy + 1 };
 }
 export function edgeAtPx(px, py, tol = 8) {
-  let best = null, bd = Infinity;
-  for (const e of world.edges) {
+  let best = null, bd = Infinity; const near = [];
+  queryRect(px - tol, py - tol, px + tol, py + tol, null, near);
+  for (const e of near) {
     const r = edgeRect(e);
     const dx = Math.max(r.x - px, 0, px - (r.x + r.w)), dy = Math.max(r.y - py, 0, py - (r.y + r.h)), d = Math.hypot(dx, dy);
     if (d <= tol && d < bd) { bd = d; best = e; }
@@ -114,16 +158,21 @@ export const isClosedEdge = e => !(e.state && e.state.open === true);
 /** Does a circle at (px,py) touch furniture or a closed wall piece? */
 export function circleHits(px, py, r) {
   const hit = rc => Math.hypot(Math.max(rc.x - px, 0, px - (rc.x + rc.w)), Math.max(rc.y - py, 0, py - (rc.y + rc.h))) < r;
-  for (const it of world.items) if (catalog.get(it.type) && it.type !== 'cat' && hit(itemRect(it))) return true;
-  for (const e of world.edges) if (isClosedEdge(e) && hit(edgeRect(e))) return true;
+  const its = [], eds = []; queryRect(px - r, py - r, px + r, py + r, its, eds);
+  for (const it of its) if (it.type !== 'cat' && hit(itemRect(it))) return true;
+  for (const e of eds) if (isClosedEdge(e) && hit(edgeRect(e))) return true;
   return false;
 }
+/** Items / edges within r px of a point (for AI, interaction, effects). */
+export function near(px, py, r) { const its = [], eds = []; queryRect(px - r, py - r, px + r, py + r, its, eds); return { items: its, edges: eds }; }
 
 // ---- floors + rooms
 export function paintFloor(cells, name) {
+  floorVer++;
   for (const [x, y] of cells) { if (!inBounds(x, y)) continue; if (name) world.floors[ckey(x, y)] = name; else delete world.floors[ckey(x, y)]; }
 }
 export function addRoom(x, y, w, h) {
+  dirty = true;
   const r = { id: nid(), name: `Room ${world.rooms.length + 1}`, x, y, w, h, floor: null, wall: null, ceiling: null };
   world.rooms.push(r); return r;
 }
@@ -147,5 +196,5 @@ export function setRoomWalls(room, color) {
 export const getSnapshot = () => snap();
 export function applySnapshot(str) {
   const w = JSON.parse(str); if (!w || !Array.isArray(w.items)) return false;
-  world = Object.assign(fresh(), w); clearHistory(); version++; return true;
+  world = Object.assign(fresh(), w); clearHistory(); version++; floorVer++; dirty = true; return true;
 }

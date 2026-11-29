@@ -30,8 +30,9 @@ export function botOf(it) {
 // ---- world queries
 function hit(px, py, r, ignore) {
   const t = rc => Math.hypot(Math.max(rc.x - px, 0, px - (rc.x + rc.w)), Math.max(rc.y - py, 0, py - (rc.y + rc.h))) < r;
-  for (const it of W.world.items) if (it.id !== ignore && it.id !== ign2 && it.type !== 'cat' && catalog.get(it.type) && t(W.itemRect(it))) return true;
-  for (const e of W.world.edges) if (W.isClosedEdge(e) && e.type !== 'door' && t(W.edgeRect(e))) return true;
+  const n = W.near(px, py, r);
+  for (const it of n.items) if (it.id !== ignore && it.id !== ign2 && it.type !== 'cat' && t(W.itemRect(it))) return true;
+  for (const e of n.edges) if (W.isClosedEdge(e) && e.type !== 'door' && t(W.edgeRect(e))) return true;
   return false;
 }
 const playerNear = (x, y, r) => S.started && Math.hypot(S.player.x - x, S.player.y - y) < r;
@@ -127,7 +128,7 @@ function teleportDock(it, b) {
 
 // ---- brain
 function openDoors(b) {
-  for (const e of W.world.edges) {
+  for (const e of W.near(b.x, b.y, 40).edges) {
     if (e.type !== 'door' || !W.isClosedEdge(e)) continue;
     const r = W.edgeRect(e);
     if (Math.hypot(Math.max(r.x - b.x, 0, b.x - (r.x + r.w)), Math.max(r.y - b.y, 0, b.y - (r.y + r.h))) < 30) { (e.state || (e.state = {})).open = true; W.touch(); }
@@ -221,13 +222,13 @@ function step(it, b, dt) {
 
 export function updateNpcs(dt) {
   const seen = new Set();
-  for (const it of W.world.items) {
+  for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
     seen.add(it.id);
     if (S.npcGuest) { const b = isCat(it) ? catOf(it) : botOf(it); b.t = (b.t || 0) + dt; if (b.bubble && (b.bubble.ttl -= dt) <= 0) b.bubble = null; continue; }
     if (isCat(it)) catStep(it, catOf(it), dt); else step(it, botOf(it), dt);
   }
-  for (const id of [...bots.keys()]) if (!seen.has(id)) bots.delete(id);
+  if (bots.size !== seen.size) for (const id of [...bots.keys()]) if (!seen.has(id)) bots.delete(id);
   for (const id of [...cats.keys()]) if (!seen.has(id)) cats.delete(id);
 }
 
@@ -284,7 +285,7 @@ export function drawBot(c, it) {
 
 export function drawBotTags(c) {
   const z = S.camera.zoom;
-  for (const it of W.world.items) {
+  for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
     const b = isCat(it) ? catOf(it) : botOf(it), s = worldToScreen(b.x, b.y - 24), ty = s.y - 8 * z, nm = (it.state && it.state.name) || d.name;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 12px "Plus Jakarta Sans", sans-serif';
@@ -327,7 +328,7 @@ function catApi(it) {
 }
 function nearestBed(b) {
   let best = null, bd = 1e9;
-  for (const o of W.world.items) if (o.type === 'catbed') { const c = W.itemCenter(o), d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = o; } }
+  for (const o of W.itemsOfType('catbed')) { const c = W.itemCenter(o), d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = o; } }
   return best;
 }
 function catGo(it, b, tx, ty) {
@@ -420,11 +421,11 @@ function drawCat(c, it) {
 
 export function catsList() {
   const out = [];
-  for (const it of W.world.items) if (isCat(it)) { const b = catOf(it), st = it.state || {}; out.push({ id: it.id, name: st.name || 'Cat', color: it.color || 'white', sleeping: b.mode === 'sleep', pose: st.pose || 'sit' }); }
+  for (const it of W.npcItems()) if (isCat(it)) { const b = catOf(it), st = it.state || {}; out.push({ id: it.id, name: st.name || 'Cat', color: it.color || 'white', sleeping: b.mode === 'sleep', pose: st.pose || 'sit' }); }
   return out;
 }
 export function callCat(id, bed) {
-  const it = W.world.items.find(o => o.id === id && isCat(o)); if (!it) return;
+  const it = W.byId('item', id); if (!it || !isCat(it)) return;
   const b = catOf(it), c = W.itemCenter(bed);
   b.call = { x: c.x, y: c.y, bed: bed.id }; b.path = null; b.replan = 0;
   if (b.mode === 'sleep') b.mode = 'stand';
@@ -434,7 +435,7 @@ export function callCat(id, bed) {
 /** Multiplayer: the host sends where every NPC is and what it is doing; guests just show it. */
 export function npcSnapshot() {
   const out = {};
-  for (const it of W.world.items) {
+  for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
     const b = isCat(it) ? catOf(it) : botOf(it), o = {};
     for (const [k, v] of Object.entries(b)) if (['number', 'string', 'boolean'].includes(typeof v)) o[k] = v;
@@ -444,7 +445,7 @@ export function npcSnapshot() {
   return out;
 }
 export function npcApply(data) {
-  for (const it of W.world.items) {
+  for (const it of W.npcItems()) {
     const o = data[it.id]; if (!o) continue;
     const b = isCat(it) ? catOf(it) : botOf(it), t = b.t;
     Object.assign(b, o); if (t !== undefined && isCat(it)) b.t = t; if (!o.bubble) b.bubble = null;

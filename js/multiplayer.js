@@ -344,7 +344,7 @@ function onWorldChange() {
   worldTimer = setTimeout(() => {
     const snap = W.getSnapshot(); if (snap === lastSent) return; lastSent = snap;
     if (isHost()) toAll({ t: 'world', snap }); else send(MP.dc, { t: 'world', snap });
-  }, 350);
+  }, 700);
 }
 let lastStates = '';
 function statesOf() {
