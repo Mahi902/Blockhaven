@@ -39,7 +39,7 @@ export function nearestPartner() {
 // ---- the menu --------------------------------------------------------------------------------------------------------
 const portrait = (look, name, cls) => {
   const img = h('img', { class: 'tg-av', alt: '', draggable: 'false' });
-  try { const s = buildSprites(look || S.player.look); if (s.down) img.src = s.down.src; } catch (e) { /* no portrait */ }
+  try { const s = buildSprites(look || S.player.look, { name }); if (s.down) img.src = s.down.src; } catch (e) { /* no portrait */ }
   return h('div', { class: `tg-who ${cls}` }, img, h('div', { class: 'tg-name' }, name));
 };
 

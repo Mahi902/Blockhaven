@@ -1,5 +1,5 @@
 // Blockhaven - the player character: sprites, movement, sitting/lying, click-to-move pathfinding
-import { TILE, VERSION, BUILDS } from './config.js';
+import { TILE, VERSION, BUILDS, REPO } from './config.js';
 import { hairParts } from './hair.js';
 import { S } from './state.js';
 import { catalog } from './catalog.js';
@@ -20,6 +20,91 @@ export async function loadPlayerTemplates() {
   await Promise.all(DIRS.map(async d => { templates[d] = await (await fetch(`${PLAYER_BASE}${d}.svg?v=${VERSION}`)).text(); }));
   rebuildSprites();
 }
+
+// ---- custom characters (Easter eggs) ------------------------------------------------------------------------------------
+// A folder in img/player/custom/ named exactly like the player (ignoring case and extra spaces) replaces the cartoon character:
+// img/player/custom/<Name>/down|up|left|right.<png|jpg|jpeg|webp|gif|svg|avif>. The look editor is locked for these names.
+// The folder list comes from img/player/custom/index.json (tools/build_index.py), with the GitHub contents API as a fallback.
+const CUSTOM_BASE = new URL('../img/player/custom/', import.meta.url).href;
+const IMG_EXT = ['png', 'webp', 'jpg', 'jpeg', 'gif', 'avif', 'svg'];
+const customs = new Map();      // normalised name -> { name, files: {dir: url}, ready, sprites, loading }
+const normName = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+export const customFor = name => customs.get(normName(name)) || null;
+export const customReady = name => { const c = customFor(name); return !!(c && c.ready); };
+
+async function listCustomFolders() {
+  try { const r = await fetch(`${CUSTOM_BASE}index.json?v=${VERSION}`, { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch (e) { /* fall through to the API */ }
+  try {
+    const api = p => fetch(`https://api.github.com/repos/${REPO}/contents/${p}`).then(r => r.json());
+    const out = {};
+    const dirs = (await api('img/player/custom')).filter(f => f.type === 'dir');
+    await Promise.all(dirs.map(async d => { out[d.name] = (await api(`img/player/custom/${encodeURIComponent(d.name)}`)).map(f => f.name); }));
+    return out;
+  } catch (e) { return {}; }
+}
+export async function loadCustomCharacters() {
+  const folders = await listCustomFolders();
+  for (const [name, list] of Object.entries(folders)) {
+    const files = {};
+    for (const d of DIRS) {
+      const f = list.find(x => { const m = x.toLowerCase().match(/^(.*)\.([a-z0-9]+)$/); return m && m[1] === d && IMG_EXT.includes(m[2]); });
+      if (f) files[d] = `${CUSTOM_BASE}${encodeURIComponent(name)}/${encodeURIComponent(f)}?v=${VERSION}`;
+    }
+    if (Object.keys(files).length) customs.set(normName(name), { name, files, ready: false, sprites: null, loading: false });
+  }
+  applyCustomName();
+}
+
+const loadImg = url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('image ' + url)); im.src = url; });
+
+/** Photos without transparency (a solid backdrop touching the edges) get the backdrop removed by flood-filling in from the borders. */
+function keyBackdrop(data, w, h) {
+  const px = data.data, at = (x, y) => (y * w + x) * 4;
+  const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => at(x, y));
+  if (!corners.every(i => px[i + 3] > 240)) return;
+  const bg = [0, 1, 2].map(k => corners.reduce((a, i) => a + px[i + k], 0) / 4), TOL = 60;
+  const near = i => Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) <= TOL;
+  const seen = new Uint8Array(w * h), stack = [];
+  const push = (x, y) => { const k = y * w + x; if (!seen[k] && near(k * 4)) { seen[k] = 1; stack.push(k); } };
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  while (stack.length) {
+    const k = stack.pop(), x = k % w, y = (k - x) / w;
+    px[k * 4 + 3] = 0;
+    if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
+  }
+}
+/** Fits a character picture into the same 3:4 box the cartoon sprites use (feet on the same ground line), so everything that draws a player works unchanged. */
+async function bakeCustomImage(img) {
+  const k = Math.min(1, 900 / img.naturalHeight), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const wk = document.createElement('canvas'); wk.width = w; wk.height = h;
+  const wc = wk.getContext('2d', { willReadFrequently: true }); wc.drawImage(img, 0, 0, w, h);
+  const data = wc.getImageData(0, 0, w, h); keyBackdrop(data, w, h); wc.putImageData(data, 0, 0);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data.data[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, W = 384, H = 512;
+  const sc = Math.min(H * 54 / 64 / bh, W * 0.92 / bw), dw = bw * sc, dh = bh * sc;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  c.drawImage(wk, x0, y0, bw, bh, (W - dw) / 2, H * 57 / 64 - dh, dw, dh);
+  const out = new Image(); out.src = cv.toDataURL('image/png'); await out.decode();
+  return out;
+}
+async function ensureCustom(cu) {
+  if (cu.ready || cu.loading) return; cu.loading = true;
+  try {
+    const sp = {};
+    for (const d of DIRS) if (cu.files[d]) sp[d] = await bakeCustomImage(await loadImg(cu.files[d]));
+    const any = sp.down || sp.up || sp.left || sp.right;
+    for (const d of DIRS) if (!sp[d]) sp[d] = any;       // a missing direction falls back to one that exists
+    cu.sprites = sp; cu.ready = true;
+  } catch (e) { console.warn('[custom character] could not load', cu.name, e); }
+  cu.loading = false;
+  applyCustomName();
+}
+/** Call whenever the name changes (or the custom list arrives): rebuilds the sprites and lets the look editor / preview refresh. */
+export function applyCustomName() { rebuildSprites(); document.dispatchEvent(new CustomEvent('bh-look')); }
 
 // Female silhouette: fuller chest, narrower waist, wider hips / rear (simple cartoon shapes drawn over the torso).
 const OL = '#1b2336';
@@ -66,6 +151,8 @@ const stripForEmote = tpl => tpl
   .replace(/<circle cx="(?:16|32)" cy="22"[^>]*\/>/g, '');                                                                          // cheeks
 
 export function buildSprites(L0, opts = {}) {
+  const cu = opts.name && !opts.emote ? customFor(opts.name) : null;
+  if (cu) { if (cu.ready) return { ...cu.sprites }; ensureCustom(cu); }   // until the picture has loaded the stock sprites stand in
   const out = {};
   for (const d of DIRS) {
     if (!templates[d]) continue;
@@ -99,9 +186,10 @@ export function emoteSprites(look) {
   if (!s) { if (emoteCache.size > 24) emoteCache.clear(); s = buildSprites(look || S.player.look, { emote: true }); emoteCache.set(key, s); }
   return s;
 }
-export function rebuildSprites() { Object.assign(sprites, buildSprites(S.player.look)); emoteSprites(S.player.look); }
+export function rebuildSprites() { Object.assign(sprites, buildSprites(S.player.look, { name: S.player.name })); emoteSprites(S.player.look); }
 
 export function setLook(part) {
+  if (customFor(S.player.name)) return;      // custom characters have a locked look
   Object.assign(S.player.look, part);
   rebuildSprites();
   document.dispatchEvent(new CustomEvent('bh-look'));

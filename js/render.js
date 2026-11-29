@@ -4,7 +4,7 @@ import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
 import { catalog, getImage } from './catalog.js';
 import * as W from './world.js';
-import { sprites, buildSprites, emoteSprites } from './player.js';
+import { sprites, buildSprites, emoteSprites, customReady } from './player.js';
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
@@ -177,8 +177,8 @@ function drawSliced(c, img, dw, dh, bob) {
 
 const remoteSprites = new Map();
 function drawRemote(c, r) {
-  const key = JSON.stringify(r.look || {});
-  let set = remoteSprites.get(key); if (!set) { set = buildSprites(r.look || S.player.look); remoteSprites.set(key, set); }
+  const key = JSON.stringify(r.look || {}) + '|' + (customReady(r.name) ? r.name : '');   // a custom character gets its own sprites once its pictures have loaded
+  let set = remoteSprites.get(key); if (!set) { set = buildSprites(r.look || S.player.look, { name: r.name }); remoteSprites.set(key, set); }
   r.moving = !!r.mv; if (!r.look) r.look = S.player.look;
   if (r.emote) emoteSprites(r.look);         // warm the emote sprites so a remote emote does not flicker on its first frames
   drawPlayer(c, r, set);
@@ -205,16 +205,17 @@ function drawRemoteTags(c) {
 function drawPlayer(c, P = S.player, spr = sprites) {
   if (P.seat && P.seat.swim) { drawSwimmer(c, P, spr); return; }
   if (P.seat && P.seat.stand && (!P.seat.glide || P.seat.glide.t > 0.55)) { drawTopDownPerson(c, P.look, P.x, P.y, !!P.seat.scrub); return; }   // in the shower: seen from above, fully inside the stall
+  const cust = customReady(P.name);          // custom character: a fixed picture, so no arm / face posing and no body reshaping
   const emo = !P.seat && !P.lock ? poseFor(P) : null, ex = emo && emo.pose;
   let useArms = false;
-  if (ex) {                                  // an emote draws its own arms and face on a stripped sprite; until that has loaded, fall back to the stock one
+  if (ex && !cust) {                                  // an emote draws its own arms and face on a stripped sprite; until that has loaded, fall back to the stock one
     const a = emoteSprites(P.look), dk = ex.dir || P.dir;
     if (a.down && a.down.complete && a[dk] && a[dk].complete) { spr = a; useArms = true; }
   }
   const dirKey = (ex && ex.dir) || P.dir;
   const img = spr[dirKey] || spr.down;
   if (!img || !img.complete) return;
-  const sc = 0.82 * (P.look.gender === 'female' ? 1.07 : 1), dw = 48 * sc, dh = 64 * sc;
+  const sc = 0.82 * (!cust && P.look.gender === 'female' ? 1.07 : 1), dw = 48 * sc, dh = 64 * sc;
   c.save();
   if (P.seat && P.seat.lying) {
     const it = W.byId('item', P.seat.id);
@@ -251,7 +252,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
   if (ex) { bob = 0; c.translate(ex.x || 0, ex.y || 0); c.rotate(ex.rot || 0); c.scale(ex.sx == null ? 1 : ex.sx, ex.sy == null ? 1 : ex.sy); }   // emote pose, around the feet
   c.rotate(tilt + extraRot);
   if (P.seat && !stand) { c.beginPath(); c.rect(-30, -70, 60, 70 - 5 + 0); c.clip(); }
-  if (P.look.gender === 'female' && !(P.seat && P.seat.lying) && !ex) drawSliced(c, img, dw, dh, bob);
+  if (!cust && P.look.gender === 'female' && !(P.seat && P.seat.lying) && !ex) drawSliced(c, img, dw, dh, bob);
   else c.drawImage(img, -dw / 2, -dh * 0.89 + bob, dw, dh);
   if (useArms) { drawFace(c, P.look, dirKey, ex.face, sc, emo.t); drawArms(c, P.look, dirKey, ex.arms || {}, sc); }
   c.restore();

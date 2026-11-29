@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Writes furniture/index.json and emotes/index.json: {folder: [files...]}.
-The game uses them to auto-recognise furniture / colour variations and emotes."""
+"""Writes furniture/index.json, emotes/index.json and img/player/custom/index.json: {folder: [files...]}.
+The game uses them to auto-recognise furniture / colour variations, emotes and custom characters."""
 import os, json
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for name in ('furniture', 'emotes'):
+for name in ('furniture', 'emotes', 'img/player/custom'):
     root = os.path.join(base, name)
     if not os.path.isdir(root):
         continue

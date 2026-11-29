@@ -8,7 +8,7 @@ import { loadCatalog, catalog, getImage, getFunction, previewUrl } from './catal
 import { stopMusic } from './music.js';
 import { loadEmotes, mountTray } from './emotes.js';
 import { initTogether, tickTogether, nearestPartner } from './together.js';
-import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites } from './player.js';
+import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites, customFor, loadCustomCharacters, applyCustomName } from './player.js';
 import { initRender, render, resize } from './render.js';
 import { initInput, setZoom, clampCamera } from './input.js';
 import { updateActions } from './actions.js';
@@ -110,7 +110,7 @@ function openSettings() {
     return h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, label), h('div', { class: 'bh-set-s' }, sub)), b);
   };
   const nameIn = h('input', { class: 'bh-input', type: 'text', maxlength: 16, value: S.player.name, placeholder: 'Guest' });
-  const applyName = () => { S.player.name = nameIn.value.trim() || 'Guest'; nameIn.value = S.player.name; savePlayer(); };
+  const applyName = () => { S.player.name = nameIn.value.trim() || 'Guest'; nameIn.value = S.player.name; savePlayer(); applyCustomName(); };
   nameIn.addEventListener('change', applyName);
   nameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { applyName(); nameIn.blur(); } });
   const body = h('div', { class: 'bh-stack' },
@@ -178,6 +178,7 @@ async function boot() {
     const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || 'null');
     if (saved) { S.player.name = saved.name || 'Guest'; Object.assign(S.player.look, saved.look || {}); $('nameInput').value = saved.name || ''; }
   } catch (e) { /* ignore */ }
+  $('nameInput').addEventListener('input', () => { S.player.name = $('nameInput').value.trim() || 'Guest'; applyCustomName(); });   // typing a custom character's name switches to it live
   try {
     const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (st) { S.settings.clickMove = st.clickMove !== false; if (st.sound === false) setSound(false); }
@@ -185,6 +186,7 @@ async function boot() {
   if (Math.min(window.innerWidth, window.innerHeight) < 600) S.camera.zoom = 0.6;
   await loadCatalog();
   await loadPlayerTemplates();
+  loadCustomCharacters();                    // custom character Easter eggs; resolves in the background
   loadEmotes().then(() => mountTray($('emoteTray'))).catch(e => console.warn('[emotes]', e));
   initTogether();
   W.listeners.push(B.refreshHistory);
@@ -282,7 +284,11 @@ function buildLook() {
   box.append(h('div', { class: 'bh-label' }, 'Gender'), chips('gender', GENDERS, 'male'), h('div', { class: 'bh-label' }, 'Build'), chips('build', BUILDS, 'average'),
     ...row('Skin', 'skin', SKIN_TONES), h('div', { class: 'bh-label' }, 'Hairstyle'), styleRow, ...row('Hair colour', 'hair', HAIR_COLORS), ...row('Shirt', 'shirt', SHIRT_COLORS), ...row('Pants', 'pants', PANTS_COLORS));
   document.addEventListener('bh-look', refreshPreview);
-  refreshPreview();
+  // custom characters (matched by name) have a locked look: the editor is greyed out and says why
+  const note = h('div', { class: 'bh-label' }, 'Custom character - the look is locked.'); note.style.display = 'none'; box.prepend(note);
+  const refreshLock = () => { const on = !!customFor(S.player.name); box.style.pointerEvents = on ? 'none' : ''; box.style.opacity = on ? '0.45' : ''; note.style.display = on ? '' : 'none'; };
+  document.addEventListener('bh-look', refreshLock);
+  refreshLock(); refreshPreview();
 }
 
 function savePlayer() { try { localStorage.setItem(PLAYER_KEY, JSON.stringify({ name: S.player.name, look: S.player.look })); } catch (e) { /* ignore */ } }
@@ -290,7 +296,7 @@ function savePlayer() { try { localStorage.setItem(PLAYER_KEY, JSON.stringify({ 
 function start() {
   stopMusic();
   S.player.name = $('nameInput').value.trim() || 'Guest';
-  savePlayer();
+  savePlayer(); applyCustomName();
   if (!Wm.get(curId)) curId = Wm.list()[0].id;
   Wm.setLast(curId);
   W.useKey(Wm.keyOf(curId));
