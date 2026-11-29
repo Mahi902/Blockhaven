@@ -8,7 +8,7 @@ import { loadCatalog, catalog, getImage, getFunction, previewUrl } from './catal
 import { stopMusic } from './music.js';
 import { loadEmotes, mountTray } from './emotes.js';
 import { initTogether, tickTogether, nearestPartner } from './together.js';
-import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites, customFor, loadCustomCharacters, applyCustomName } from './player.js';
+import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites, customFor, loadCustomCharacters, applyCustomName, customLoading } from './player.js';
 import { initRender, render, resize } from './render.js';
 import { initInput, setZoom, clampCamera } from './input.js';
 import { updateActions } from './actions.js';
@@ -286,7 +286,7 @@ function buildLook() {
   document.addEventListener('bh-look', refreshPreview);
   // custom characters (matched by name) have a locked look: the editor is greyed out and says why
   const note = h('div', { class: 'bh-label' }, 'Custom character - the look is locked.'); note.style.display = 'none'; box.prepend(note);
-  const refreshLock = () => { const on = !!customFor(S.player.name); box.style.pointerEvents = on ? 'none' : ''; box.style.opacity = on ? '0.45' : ''; note.style.display = on ? '' : 'none'; };
+  const refreshLock = () => { const on = !!customFor(S.player.name); box.style.pointerEvents = on ? 'none' : ''; box.style.opacity = on ? '0.45' : ''; note.style.display = on ? '' : 'none'; note.textContent = customLoading(S.player.name) ? 'Custom character - loading skin...' : 'Custom character - the look is locked.'; };
   document.addEventListener('bh-look', refreshLock);
   refreshLock(); refreshPreview();
 }

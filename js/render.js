@@ -4,7 +4,7 @@ import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
 import { catalog, getImage } from './catalog.js';
 import * as W from './world.js';
-import { sprites, buildSprites, emoteSprites, customReady } from './player.js';
+import { sprites, buildSprites, emoteSprites, customReady, customLoading } from './player.js';
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
@@ -183,6 +183,14 @@ function drawRemote(c, r) {
   if (r.emote) emoteSprites(r.look);         // warm the emote sprites so a remote emote does not flicker on its first frames
   drawPlayer(c, r, set);
 }
+/** Small spinning ring beside a name tag while a custom character's pictures are still loading. */
+function drawSkinLoading(c, x, y) {
+  const a = performance.now() / 260;
+  c.save(); c.lineWidth = 2.5; c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = '#fff'; c.beginPath(); c.arc(x, y, 6, a, a + Math.PI * 1.2); c.stroke();
+  c.restore();
+}
 function drawRemoteTags(c) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const r of S.remote) {
@@ -191,6 +199,7 @@ function drawRemoteTags(c) {
     const label = r.name || 'Guest', tw = c.measureText(label).width + 14;
     c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
     c.fillStyle = '#fff'; c.fillText(label, s.x, ty + 0.5);
+    if (customLoading(r.name)) drawSkinLoading(c, s.x + tw / 2 + 12, ty);
     const b = r.bubble; if (!b || b.ttl <= 0) continue;
     c.globalAlpha = Math.min(1, b.ttl / 0.6); c.font = '700 14px Fredoka, "Plus Jakarta Sans", sans-serif';
     const words = b.text.split(/\s+/), lines = []; let cur = '';
@@ -500,6 +509,7 @@ function drawTags(c) {
   const ty = s.y - 8 * z - (customReady(P.name) && !(P.seat && P.seat.lying) ? 18 * z : 0);
   c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
   c.fillStyle = '#fff'; c.fillText(label, s.x, ty + 0.5);
+  if (customLoading(P.name)) drawSkinLoading(c, s.x + tw / 2 + 12, ty);
   // speech bubble
   const b = S.bubbles[0];
   if (b) {

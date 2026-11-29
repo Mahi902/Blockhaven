@@ -30,6 +30,7 @@ const IMG_EXT = ['png', 'webp', 'jpg', 'jpeg', 'gif', 'avif', 'svg'];
 const customs = new Map();      // normalised name -> { name, files: {dir: url}, ready, sprites, loading }
 const normName = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
 export const customFor = name => customs.get(normName(name)) || null;
+export const customLoading = name => { const c = customFor(name); return !!(c && !c.ready && !c.failed); };
 export const customReady = name => { const c = customFor(name); return !!(c && c.ready); };
 
 async function listCustomFolders() {
@@ -99,7 +100,7 @@ async function ensureCustom(cu) {
     const any = sp.down || sp.up || sp.left || sp.right;
     for (const d of DIRS) if (!sp[d]) sp[d] = any;       // a missing direction falls back to one that exists
     cu.sprites = sp; cu.ready = true;
-  } catch (e) { console.warn('[custom character] could not load', cu.name, e); }
+  } catch (e) { cu.failed = true; console.warn('[custom character] could not load', cu.name, e); }
   cu.loading = false;
   applyCustomName();
 }
