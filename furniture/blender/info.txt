@@ -1,0 +1,4 @@
+name=Blender
+description=A glass jar, a lid and a very loud motor. Pick a drink, watch it whirl, then pour it out.
+block=1
+function=Blend a drink

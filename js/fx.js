@@ -74,6 +74,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'fan') { drawFan(c, it, st, now); return; }
   if (it.type === 'heater') { drawHeater(c, st, now); return; }
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
+  if (it.type === 'blender') { drawBlender(c, st, now); return; }
   if (it.type === 'lavalamp') { drawLava(c, st, now); return; }
   if (it.type === 'exbike') { drawBike(c, st, now); return; }
   if (it.type === 'gclock') { drawClockHands(c, now); return; }
@@ -314,6 +315,32 @@ function drawToaster(c, st, now) {
       c.beginPath(); c.roundRect(-13, y - lift, 26, 6, 2.5); c.fill(); c.stroke();
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-11, y - lift + 1, 14, 1.4);
     }
+  }
+}
+
+// ---- blender: the jar shakes and the drink swirls while it runs, then stays full until poured (local origin = tile centre; jar is x -10..10, y -16..6) ----
+function drawBlender(c, st, now) {
+  const M = st.mix; if (!M) return;
+  const p = (now - M.start) / M.dur, run = p < 1;
+  const sx = run ? Math.sin(now / 38) * 0.6 : 0;
+  c.save(); c.translate(sx, 0);
+  c.beginPath(); c.moveTo(-8, -15); c.lineTo(8, -15); c.lineTo(5.5, 5); c.lineTo(-5.5, 5); c.closePath(); c.clip();
+  const top = run ? 4 - 17 * Math.min(1, p * 4) : -11;
+  c.fillStyle = M.col; c.fillRect(-10, top, 20, 24);
+  if (run) {
+    for (let i = 0; i < 8; i++) {
+      const a = now / 90 + i * 0.8, r = 2 + (i % 3) * 1.6;
+      c.fillStyle = `rgba(255,255,255,${0.35 - (i % 3) * 0.08})`;
+      c.beginPath(); c.arc(Math.cos(a) * r, top + 3 + ((i * 5) % 12) + Math.sin(a) * 1.4, 1.3, 0, 7); c.fill();
+    }
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 0.9;
+    c.beginPath(); c.ellipse(0, top + 1.5, 6, 1.6, 0, 0, 7); c.stroke();
+  } else {
+    c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-7, top, 14, 1.6);
+  }
+  c.restore();
+  if (run) {   // motor light flicker
+    c.fillStyle = `rgba(143,240,164,${0.6 + Math.sin(now / 90) * 0.4})`; c.beginPath(); c.arc(7, 12.5, 1.6, 0, 7); c.fill();
   }
 }
 
