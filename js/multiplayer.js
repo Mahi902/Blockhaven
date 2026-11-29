@@ -212,7 +212,7 @@ function hostGot(p, m) {
     send(p.dc, { t: 'welcome', night: S.night, v: VERSION, id: p.id, role: p.role, started: MP.started, world: W.getSnapshot() });
     if (MP.started) send(p.dc, { t: 'start', night: S.night, world: W.getSnapshot() });
     toast(p.name + ' joined'); rebuildRemote(); openLobby();
-  } else if (m.t === 'pos') { p.x = m.x; p.y = m.y; p.dir = m.dir; p.mv = m.mv; p.look = m.look || p.look; p.seat = m.seat; p.lock = m.lock; p.emote = validEmote(m.emote); }
+  } else if (m.t === 'pos') { p.x = m.x; p.y = m.y; p.dir = m.dir; p.mv = m.mv; p.look = m.look || p.look; if (m.name) p.name = String(m.name).slice(0, 16); p.seat = m.seat; p.lock = m.lock; p.emote = validEmote(m.emote); }
   else if (m.t === 'chat') { const text = String(m.text || '').slice(0, 140); chatIn(p.id, p.name, text); toAll({ t: 'chat', from: p.id, name: p.name, text }, p.id); }
   else if (m.t === 'duo') { if (typeof m.to === 'string') routeDuo({ ...m, from: p.id }); }
   else if (m.t === 'nightReq') { if (p.role === 'editor') queueNight({ v: m.v }); }
@@ -324,7 +324,7 @@ function startLoops() {
       rebuildRemote();
       toAll({ t: 'players', list: [{ id: 'host', name: P.name, look: P.look, ...mine }, ...[...MP.peers.values()].filter(p => p.hello).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote }))] });
       if (++npcTick % 2 === 0) { const d = npcSnapshot(); if (Object.keys(d).length) toAll({ t: 'npc', d }); }
-    } else if (isGuest()) send(MP.dc, { t: 'pos', ...mine, look: P.look });
+    } else if (isGuest()) send(MP.dc, { t: 'pos', ...mine, name: P.name, look: P.look });
   }, 100);
   S.onSay = text => {
     if (isHost()) toAll({ t: 'chat', from: 'host', name: S.player.name, text });
