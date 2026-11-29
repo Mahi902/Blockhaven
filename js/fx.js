@@ -74,6 +74,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'fan') { drawFan(c, it, st, now); return; }
   if (it.type === 'heater') { drawHeater(c, st, now); return; }
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
+  if (it.type === 'printer') { drawPrinter(c, st, now); return; }
   if (it.type === 'popcorn') { drawPopcorn(c, st, now); return; }
   if (it.type === 'blender') { drawBlender(c, st, now); return; }
   if (it.type === 'lavalamp') { drawLava(c, st, now); return; }
@@ -317,6 +318,25 @@ function drawToaster(c, st, now) {
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-11, y - lift + 1, 14, 1.4);
     }
   }
+}
+
+// ---- printer: the page feeds out of the front slot while the head lights blink (local origin = tile centre; slot is y 5..9) ----
+function drawPrinter(c, st, now) {
+  const J = st.job; if (!J) return;
+  const p = Math.min(1, (now - J.start) / J.dur), run = p < 1, len = 2 + 11 * p;
+  c.fillStyle = '#fbfbf8'; c.strokeStyle = 'rgba(90,95,105,.8)'; c.lineWidth = 0.6;
+  c.beginPath(); c.rect(-10, 7, 20, len); c.fill(); c.stroke();
+  if (J.kind === 'text') {
+    c.fillStyle = '#4a4f5a'; for (let y = 9; y < 7 + len - 1; y += 2.4) c.fillRect(-8, y, 10 + ((y * 7) % 6), 0.9);
+  } else if (J.kind === 'photo') {
+    const g = c.createLinearGradient(0, 7, 0, 7 + len); g.addColorStop(0, '#7fc6f6'); g.addColorStop(0.6, '#f6d43c'); g.addColorStop(1, '#2fa953');
+    c.fillStyle = g; c.fillRect(-8, 8, 16, Math.max(0, len - 2));
+  } else {
+    c.fillStyle = '#e03c3c'; c.fillRect(-8, 8, 16, Math.max(0, len - 2));
+    c.fillStyle = '#ffffff'; c.fillRect(-5, 10, 10, 1.6); if (len > 7) c.fillRect(-3, 13, 6, 1.2);
+  }
+  if (run) { c.fillStyle = `rgba(143,240,164,${0.5 + Math.sin(now / 100) * 0.5})`; c.beginPath(); c.arc(9, 0, 1.6, 0, 7); c.fill();
+    c.fillStyle = `rgba(255,255,255,${0.35 + Math.sin(now / 60) * 0.2})`; c.fillRect(-10, 6, 20, 1); }
 }
 
 // ---- popcorn machine: kernels pop and bounce in the glass, then a heap stays until scooped (local origin = tile centre; glass x -14..14, y -14..12) ----

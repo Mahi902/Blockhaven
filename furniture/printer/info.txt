@@ -1,0 +1,4 @@
+name=Printer
+description=Whirs, blinks and slowly pushes out a page. Pick what to print, then grab it from the tray.
+block=1
+function=Print something
