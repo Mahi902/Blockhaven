@@ -186,7 +186,7 @@ function drawRemote(c, r) {
 function drawRemoteTags(c) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const r of S.remote) {
-    const s = worldToScreen(r.x, r.y - 50), ty = s.y - 8 * S.camera.zoom;
+    const s = worldToScreen(r.x, r.y - 50), ty = s.y - 8 * S.camera.zoom - (customReady(r.name) ? 18 * S.camera.zoom : 0);
     c.font = '700 12px "Plus Jakarta Sans", sans-serif';
     const label = r.name || 'Guest', tw = c.measureText(label).width + 14;
     c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
@@ -497,7 +497,7 @@ function drawTags(c) {
   c.font = '700 12px "Plus Jakarta Sans", sans-serif';
   const label = P.name || 'Guest';
   const tw = c.measureText(label).width + 14;
-  const ty = s.y - 8 * z;
+  const ty = s.y - 8 * z - (customReady(P.name) && !(P.seat && P.seat.lying) ? 18 * z : 0);
   c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
   c.fillStyle = '#fff'; c.fillText(label, s.x, ty + 0.5);
   // speech bubble
