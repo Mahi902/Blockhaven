@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Titan+One&display=block" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=2.28">
+<link rel="stylesheet" href="css/game.css?v=2.29">
 </head>
 <body>
 <div id="splash"><canvas id="spLogo" aria-label="mahi902"></canvas></div>
@@ -37,10 +37,11 @@
     o.textAlign='center';o.textBaseline='middle';o.font=c.font;o.fillStyle='#fff';o.fillText(T,cx,cy);
     o.globalCompositeOperation='source-in';o.fillStyle='#58b947';o.fillRect(0,0,W,H);
     o.globalCompositeOperation='source-atop';
-    var ok=imgs.filter(function(i){return !i.bad&&i.naturalWidth!==0;}),s=fs*0.26;
-    if(ok.length)for(var y=-s;y<H+s;y+=s*0.62)for(var x=-s;x<W+s;x+=s*0.62){
-      var im=ok[Math.floor(rnd()*ok.length)],a=(rnd()-0.5)*0.7,r=(im.naturalWidth||1)/(im.naturalHeight||1),w=r>=1?s:s*r,h=r>=1?s/r:s;
-      o.save();o.translate(x+(rnd()-0.5)*s*0.3,y+(rnd()-0.5)*s*0.3);o.rotate(a);o.drawImage(im,-w/2,-h/2,w,h);o.restore();}
+    var ok=imgs.filter(function(i){return !i.bad&&i.naturalWidth!==0;}),s=fs*0.34;
+    if(ok.length)for(var y=-s;y<H+s;y+=s*1.02)for(var x=-s;x<W+s;x+=s*1.02){
+      var im=ok[Math.floor(rnd()*ok.length)],a=(rnd()-0.5)*0.4,r=(im.naturalWidth||1)/(im.naturalHeight||1),w=r>=1?s:s*r,h=r>=1?s/r:s;
+      o.save();o.translate(x+(rnd()-0.5)*s*0.18,y+(rnd()-0.5)*s*0.18);o.rotate(a);o.drawImage(im,-w/2,-h/2,w,h);o.restore();}
+    o.globalCompositeOperation='source-atop';o.fillStyle='rgba(245,245,247,.4)';o.fillRect(0,0,W,H);
     c.drawImage(oc,0,0,W,H);
     cv.className='on';
   }
@@ -110,8 +111,8 @@
 </div>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/jsQR.js"></script>
-<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.28", "./js/audio.js": "./js/audio.js?v=2.28", "./js/build.js": "./js/build.js?v=2.28", "./js/catalog.js": "./js/catalog.js?v=2.28", "./js/config.js": "./js/config.js?v=2.28", "./js/emotes.js": "./js/emotes.js?v=2.28", "./js/together.js": "./js/together.js?v=2.28", "./js/actions.js": "./js/actions.js?v=2.28", "./js/fx.js": "./js/fx.js?v=2.28", "./js/hair.js": "./js/hair.js?v=2.28", "./js/input.js": "./js/input.js?v=2.28", "./js/npc.js": "./js/npc.js?v=2.28", "./js/multiplayer.js": "./js/multiplayer.js?v=2.28", "./js/minimap.js": "./js/minimap.js?v=2.28", "./js/music.js": "./js/music.js?v=2.28", "./js/player.js": "./js/player.js?v=2.28", "./js/render.js": "./js/render.js?v=2.28", "./js/starter.js": "./js/starter.js?v=2.28", "./js/state.js": "./js/state.js?v=2.28", "./js/ui.js": "./js/ui.js?v=2.28", "./js/world.js": "./js/world.js?v=2.28", "./js/worlds.js": "./js/worlds.js?v=2.28"}}</script>
-<script type="module" src="js/main.js?v=2.28"></script>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.28").catch(function(){})});</script>
+<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.29", "./js/audio.js": "./js/audio.js?v=2.29", "./js/build.js": "./js/build.js?v=2.29", "./js/catalog.js": "./js/catalog.js?v=2.29", "./js/config.js": "./js/config.js?v=2.29", "./js/emotes.js": "./js/emotes.js?v=2.29", "./js/together.js": "./js/together.js?v=2.29", "./js/actions.js": "./js/actions.js?v=2.29", "./js/fx.js": "./js/fx.js?v=2.29", "./js/hair.js": "./js/hair.js?v=2.29", "./js/input.js": "./js/input.js?v=2.29", "./js/npc.js": "./js/npc.js?v=2.29", "./js/multiplayer.js": "./js/multiplayer.js?v=2.29", "./js/minimap.js": "./js/minimap.js?v=2.29", "./js/music.js": "./js/music.js?v=2.29", "./js/player.js": "./js/player.js?v=2.29", "./js/render.js": "./js/render.js?v=2.29", "./js/starter.js": "./js/starter.js?v=2.29", "./js/state.js": "./js/state.js?v=2.29", "./js/ui.js": "./js/ui.js?v=2.29", "./js/world.js": "./js/world.js?v=2.29", "./js/worlds.js": "./js/worlds.js?v=2.29"}}</script>
+<script type="module" src="js/main.js?v=2.29"></script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.29").catch(function(){})});</script>
 </body>
 </html>
