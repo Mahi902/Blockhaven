@@ -71,6 +71,7 @@ export function washerPhase(L, now = Date.now()) {
 export function drawItemFx(c, it) {
   const st = it.state; if (!st) return;
   const now = Date.now();
+  if (it.type === 'sprinkler') { drawSprinkler(c, it, st, now); return; }
   if (it.type === 'fan') { drawFan(c, it, st, now); return; }
   if (it.type === 'heater') { drawHeater(c, st, now); return; }
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
@@ -150,6 +151,43 @@ export function drawScrub(c, P) {
     c.fillStyle = 'rgba(255,255,255,.85)'; c.strokeStyle = 'rgba(140,190,235,.8)'; c.lineWidth = 0.8;
     c.beginPath(); c.arc(P.x + Math.cos(a) * r, P.y - 14 - ((now / 40 + i * 9) % 18), 1.6 + (i % 3), 0, 7); c.fill(); c.stroke();
   }
+}
+
+// ---- sprinkler: a rotating jet or a full ring of water, drawn from the tile centre; reach matches player.js SPRAY_REACH ----
+const SPR_REACH = [0, 60, 84, 108];       // water reach in px from the centre (off / low / medium / high)
+const SPR_RPS = [0, 0.3, 0.55, 0.9];      // jet turns per second
+function drawSprinkler(c, it, st, now) {
+  const sp = Math.max(0, Math.min(3, (st.speed | 0))); if (!sp) return;
+  const ring = st.mode === 'ring', R = SPR_REACH[sp], t = now / 1000, col = COLOR_HEX[it.color] || '#8a919a';
+  const phi = t * SPR_RPS[sp] * Math.PI * 2;
+  // wet ground under the spray
+  if (ring) { c.fillStyle = 'rgba(70,130,200,0.13)'; c.beginPath(); c.arc(0, 0, R * 0.95, 0, 7); c.fill(); }
+  else {
+    c.fillStyle = 'rgba(70,130,200,0.12)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R * 0.92, phi - 0.9, phi); c.closePath(); c.fill();
+  }
+  const angles = [];
+  if (ring) for (let i = 0; i < 14; i++) angles.push(i * Math.PI * 2 / 14 + t * 0.15);
+  else angles.push(phi, phi - 0.12, phi - 0.24);
+  const n = 9, spd = 0.7 + sp * 0.25;
+  angles.forEach((a, j) => {
+    const ca = Math.cos(a), sa = Math.sin(a), w = ring ? 1 : (j === 0 ? 1 : 0.55 - j * 0.12);
+    for (let k = 0; k < n; k++) {
+      const ph = (t * spd + k / n + j * 0.07) % 1, r = 13 + ph * (R - 13), lift = Math.sin(ph * Math.PI) * 5;
+      const x = ca * r, y = sa * r - lift, rad = (2.3 - ph * 1.1) * (0.7 + w * 0.3), al = (0.95 - ph * 0.35) * w;
+      c.fillStyle = `rgba(70,130,200,${al * 0.7})`; c.beginPath(); c.arc(x, y, rad + 0.8, 0, 7); c.fill();
+      c.fillStyle = `rgba(255,255,255,${al})`; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
+      if (ph > 0.88) { c.strokeStyle = `rgba(255,255,255,${(1 - ph) * 6 * w * 0.8})`; c.lineWidth = 0.8; c.beginPath(); c.ellipse(ca * r, sa * r, 3, 1.6, 0, 0, 7); c.stroke(); }
+    }
+  });
+  // moving head: a spinning cross (ring) or a single arm (jet)
+  c.lineCap = 'round';
+  const arms = ring ? 4 : 1, hp = ring ? t * 3 * sp : phi;
+  for (let i = 0; i < arms; i++) {
+    const a = hp + i * Math.PI * 2 / arms, x = Math.cos(a) * 7, y = Math.sin(a) * 7;
+    c.strokeStyle = 'rgba(20,24,34,0.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(x, y); c.stroke();
+    c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(x, y); c.stroke();
+  }
+  c.fillStyle = '#e8f3ff'; c.strokeStyle = '#5a5e66'; c.lineWidth = 0.9; c.beginPath(); c.arc(0, 0, 2.4, 0, 7); c.fill(); c.stroke();
 }
 
 // ---- fan: blades seen edge-on from above, spinning with the speed setting, plus moving wind streaks in front ----

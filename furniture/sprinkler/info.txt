@@ -1,0 +1,4 @@
+name=Sprinkler
+description=A garden sprinkler, a different design in every colour. Pick a speed, then a rotating jet or a full ring of water. Made for outside.
+block=1
+function=Set sprinkler

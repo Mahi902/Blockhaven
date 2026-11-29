@@ -399,7 +399,8 @@ export function updatePlayer(dt) {
   }
 
   const len = Math.hypot(dx, dy) || 1;
-  const mx = dx / len * SPEED * dt, my = dy / len * SPEED * dt;
+  const drag = sprayDrag(dx, dy);
+  const mx = dx / len * SPEED * dt * drag, my = dy / len * SPEED * dt * drag;
   const moved = tryMove(mx, my);
   if (moved) {
     stuck = 0; P.moving = true; P.walk += dt * 11;
@@ -416,6 +417,29 @@ export function updatePlayer(dt) {
       else { S.path = null; S.pendingInteract = null; }
     }
   }
+}
+
+/** Walking toward a running sprinkler through its spray is slowed (water drag), never pushed back.
+ *  The rotating jet only slows you while it sweeps past your side; the full ring slows you all around. Higher speeds drag more. */
+export const SPRAY_REACH = [0, 60, 84, 108];     // px from the sprinkler centre (matches fx.js SPR_REACH)
+const SPRAY_RPS = [0, 0.3, 0.55, 0.9], SPRAY_K = [1, 0.7, 0.58, 0.46];
+function sprayDrag(dx, dy) {
+  const P = S.player; let k = 1;
+  const dl = Math.hypot(dx, dy) || 1, now = Date.now() / 1000;
+  for (const it of W.world.items) {
+    if (it.type !== 'sprinkler') continue;
+    const sp = Math.min(3, (it.state && it.state.speed) | 0); if (sp < 1) continue;
+    const c = W.itemCenter(it), rx = c.x - P.x, ry = c.y - P.y, d = Math.hypot(rx, ry);
+    if (d > SPRAY_REACH[sp] || d < 5) continue;
+    if ((dx * rx + dy * ry) / (d * dl) < 0.2) continue;            // only when heading in toward the centre
+    let w = 1;
+    if (it.state.mode !== 'ring') {                                 // jet: how close the beam is to where you stand
+      let diff = Math.abs(((Math.atan2(-ry, -rx) - now * SPRAY_RPS[sp] * Math.PI * 2) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+      w = Math.max(0, 1 - diff / 0.8);
+    }
+    k = Math.min(k, 1 - (1 - SPRAY_K[sp]) * w);
+  }
+  return k;
 }
 
 /** A running fan blows you straight back, at your own walking speed, while you stand in front of it.
