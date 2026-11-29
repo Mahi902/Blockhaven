@@ -1,0 +1,4 @@
+name=Popcorn Machine
+description=A glass cabinet of hot, popping kernels. Pick a flavour and listen for the crackle.
+block=1
+function=Make popcorn

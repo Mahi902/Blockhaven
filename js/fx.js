@@ -74,6 +74,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'fan') { drawFan(c, it, st, now); return; }
   if (it.type === 'heater') { drawHeater(c, st, now); return; }
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
+  if (it.type === 'popcorn') { drawPopcorn(c, st, now); return; }
   if (it.type === 'blender') { drawBlender(c, st, now); return; }
   if (it.type === 'lavalamp') { drawLava(c, st, now); return; }
   if (it.type === 'exbike') { drawBike(c, st, now); return; }
@@ -316,6 +317,28 @@ function drawToaster(c, st, now) {
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-11, y - lift + 1, 14, 1.4);
     }
   }
+}
+
+// ---- popcorn machine: kernels pop and bounce in the glass, then a heap stays until scooped (local origin = tile centre; glass x -14..14, y -14..12) ----
+function drawPopcorn(c, st, now) {
+  const P = st.pop; if (!P) return;
+  const p = (now - P.start) / P.dur, run = p < 1;
+  c.save(); c.beginPath(); c.rect(-14, -14, 28, 26); c.clip();
+  const heap = Math.min(1, p) * 9;
+  c.fillStyle = P.col; c.strokeStyle = 'rgba(120,80,20,.5)'; c.lineWidth = 0.4;
+  for (let i = 0; i < 26; i++) {
+    const hx = -12 + (i * 7) % 24, hy = 12 - heap * (0.35 + ((i * 3) % 7) / 10);
+    if (heap * (0.35 + ((i * 3) % 7) / 10) < 1) continue;
+    c.beginPath(); c.arc(hx, hy, 2.2, 0, 7); c.fill(); c.stroke();
+  }
+  if (run) {
+    for (let i = 0; i < 9; i++) {
+      const ph = (now / 520 + i * 0.37) % 1, x = -10 + ((i * 11) % 20) + Math.sin(now / 200 + i) * 2, y = 8 - Math.sin(ph * Math.PI) * 18;
+      c.beginPath(); c.arc(x, y, 1.9, 0, 7); c.fill(); c.stroke();
+    }
+  }
+  c.restore();
+  if (run) { c.fillStyle = `rgba(255,210,122,${0.6 + Math.sin(now / 110) * 0.4})`; c.beginPath(); c.arc(0, -22, 1.8, 0, 7); c.fill(); }
 }
 
 // ---- blender: the jar shakes and the drink swirls while it runs, then stays full until poured (local origin = tile centre; jar is x -10..10, y -16..6) ----
