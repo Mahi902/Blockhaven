@@ -52,11 +52,13 @@ async function wantCamera() {   // lets the browser show real LAN addresses; bes
 const newPc = () => new RTCPeerConnection({ iceServers: [] });
 
 // ---- messaging (chunked so big worlds fit) ------------------------------------
-function send(dc, obj) {
+function sendStr(dc, s) {
   if (!dc || dc.readyState !== 'open') return;
-  const s = JSON.stringify(obj), id = seq++, n = Math.ceil(s.length / 12000) || 1;
+  if (dc.bufferedAmount > 262144 && s.length < 4000) return;   // congested link: drop stale small updates (positions) instead of queueing lag
+  const id = seq++, n = Math.ceil(s.length / 12000) || 1;
   for (let i = 0; i < n; i++) dc.send(`${id}:${i}:${n}:${s.slice(i * 12000, (i + 1) * 12000)}`);
 }
+function send(dc, obj) { if (!dc || dc.readyState !== 'open') return; sendStr(dc, JSON.stringify(obj)); }
 function receiver(cb) {
   const parts = new Map();
   return ev => {
@@ -66,7 +68,7 @@ function receiver(cb) {
     p[i] = data; if (p.filter(x => x !== undefined).length === n) { parts.delete(id); try { cb(JSON.parse(p.join(''))); } catch (e) { console.error(e); } }
   };
 }
-const toAll = (obj, except = null) => { for (const p of MP.peers.values()) if (p.id !== except) send(p.dc, obj); };
+const toAll = (obj, except = null) => { const s = JSON.stringify(obj); for (const p of MP.peers.values()) if (p.id !== except) sendStr(p.dc, s); };   // serialise ONCE for all peers
 let beatTimer = 0;
 function startBeat() {
   clearInterval(beatTimer);
@@ -286,7 +288,7 @@ function guestGot(m) {
     if (m.started) enterGuest(m.world); else lobbyGuest();
   }
   else if (m.t === 'start') { if (m.night !== undefined) S.night = !!m.night; enterGuest(m.world || MP.snap); send(MP.dc, { t: 'ready' }); }
-  else if (m.t === 'players') { S.remote = m.list.filter(r => r.id !== MP.myId).map(r => { const old = S.remote.find(o => o.id === r.id); return { ...r, walk: old ? old.walk : 0, bubble: old && old.bubble }; }); }
+  else if (m.t === 'players') { const om = new Map(S.remote.map(o => [o.id, o])); S.remote = m.list.filter(r => r.id !== MP.myId).map(r => { const old = om.get(r.id); return { ...r, look: r.look || (old && old._realLook) || undefined, _realLook: r.look || (old && old._realLook), walk: old ? old.walk : 0, bubble: old && old.bubble, _set: old && old._set, _lk: old && old._lk, _cr: old && old._cr }; }); }
   else if (m.t === 'duo') { if (duoHandler) duoHandler(m); }
   else if (m.t === 'npc') npcApply(m.d);
   else if (m.t === 'night') { S.night = !!m.v; hooks.syncBar(); }
@@ -312,19 +314,27 @@ function lobbyGuest() {
 // ---- shared loops ---------------------------------------------------------------------------
 function rebuildRemote() {
   if (!isHost()) return;
-  S.remote = [...MP.peers.values()].filter(p => p.hello).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote, walk: (S.remote.find(o => o.id === p.id) || {}).walk || 0, bubble: (S.remote.find(o => o.id === p.id) || {}).bubble }));
+  const om = new Map(S.remote.map(o => [o.id, o])); S.remote = [...MP.peers.values()].filter(p => p.hello).map(p => { const o = om.get(p.id) || {}; return { id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote, walk: o.walk || 0, bubble: o.bubble, _set: o._set, _lk: o._lk, _cr: o._cr }; });
 }
 function seatOf(P) { if (!P.seat) return null; try { return JSON.parse(JSON.stringify(P.seat)); } catch (e) { return null; } }
 let npcTick = 0;
 function startLoops() {
   clearInterval(posTimer);
+  let lastPos = '', beat = 0, peerSig = '';
   posTimer = setInterval(() => {
-    const P = S.player, mine = { x: P.x, y: P.y, dir: P.dir, mv: !!P.moving, seat: seatOf(P), lock: P.lock ? { anim: P.lock.anim } : null, emote: emoteOut(P.emote) };
+    const P = S.player, mine = { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, dir: P.dir, mv: !!P.moving, seat: seatOf(P), lock: P.lock ? { anim: P.lock.anim } : null, emote: emoteOut(P.emote) };
+    const ps = isHost() ? [...MP.peers.values()].filter(p => p.hello).map(p => p.id).join() : '';
+    const withLook = (++beat % 20) === 0 || ps !== peerSig; peerSig = ps;   // also whenever someone joins/leaves   // looks are big and rarely change: send them every 2 s, not every tick
     if (isHost()) {
       rebuildRemote();
-      toAll({ t: 'players', list: [{ id: 'host', name: P.name, look: P.look, ...mine }, ...[...MP.peers.values()].filter(p => p.hello).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote }))] });
+      const list = [{ id: 'host', name: P.name, ...(withLook ? { look: P.look } : {}), ...mine }, ...[...MP.peers.values()].filter(p => p.hello).map(p => ({ id: p.id, name: p.name, ...(withLook ? { look: p.look } : {}), x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote }))];
+      const sig = JSON.stringify(list);
+      if (withLook || sig !== lastPos) { lastPos = sig; toAll({ t: 'players', list }); }   // nothing moved: send nothing
       if (++npcTick % 2 === 0) { const d = npcSnapshot(); if (Object.keys(d).length) toAll({ t: 'npc', d }); }
-    } else if (isGuest()) send(MP.dc, { t: 'pos', ...mine, name: P.name, look: P.look });
+    } else if (isGuest()) {
+      const sig = JSON.stringify(mine);
+      if (withLook || sig !== lastPos) { lastPos = sig; send(MP.dc, { t: 'pos', ...mine, name: P.name, ...(withLook ? { look: P.look } : {}) }); }
+    }
   }, 100);
   S.onSay = text => {
     if (isHost()) toAll({ t: 'chat', from: 'host', name: S.player.name, text });

@@ -40,7 +40,7 @@ function frame() {
   const cw = CW, ch = Math.round(CW * hh / w);
   if (cv.width !== cw * dpr || cv.height !== ch * dpr) { cv.width = cw * dpr; cv.height = ch * dpr; cv.style.height = ch + 'px'; }
   const now = performance.now();
-  if (!base || (baseVer !== W.version && now - baseAt > 400)) { baseVer = W.version; baseAt = now; buildBase(); }
+  if (!base || (baseVer !== W.version && now - baseAt > 1500)) { baseVer = W.version; baseAt = now; buildBase(); }
   const wpx = w * T, hpx = hh * T, sc = cw / wpx * zoom, P = S.player;
   let cx = wpx / 2, cy = hpx / 2;
   if (zoom > 1) { cx = P.x + pan.x; cy = P.y + pan.y; const vw = cw / sc / 2, vh = ch / sc / 2; cx = Math.max(vw, Math.min(wpx - vw, cx)); cy = Math.max(vh, Math.min(hpx - vh, cy)); }

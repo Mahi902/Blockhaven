@@ -81,6 +81,60 @@ function floorChunk(cx, cy) {
 }
 const bufI = [], bufE = [];
 
+// ---------------------------------------------------------------- ULTRA-2 caches
+// Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
+// instead of every frame; per frame only the few moving things (players, bots) are merged into it.
+const SB = 192, sc = { w: null, v: -1, n: -1, k: '', ents: [], edges: [], showers: [] };
+function staticSet(vx0, vy0, vx1, vy1) {
+  const a = Math.floor(vx0 / SB) * SB, b = Math.floor(vy0 / SB) * SB, c2 = Math.ceil(vx1 / SB) * SB, d2 = Math.ceil(vy1 / SB) * SB;
+  const k = a + ',' + b + ',' + c2 + ',' + d2;
+  if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size && sc.k === k) return sc;
+  sc.w = W.world; sc.v = W.version; sc.n = catalog.size; sc.k = k;
+  const its = [], eds = []; W.queryRect(a, b, c2, d2, its, eds);
+  const ents = [], showers = [];
+  for (const it of its) {
+    const d = catalog.get(it.type); if (!d) continue;
+    const f = W.footprint(it);
+    const e = { it, d, y: (f.y + f.h) * TILE, cx: (f.x + f.w / 2) * TILE, cy: (f.y + f.h / 2) * TILE, r: Math.max(d.w, d.h) * TILE * 0.75 + 34, w: d.w * TILE, h: d.h * TILE, rot: (it.rot || 0), shower: it.type === 'shower' };
+    ents.push(e); if (e.shower) showers.push(e);
+  }
+  ents.sort((p1, p2) => p1.y - p2.y);
+  const edges = [];
+  for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
+  sc.ents = ents; sc.edges = edges; sc.showers = showers; return sc;
+}
+function drawEnt(c, E) {
+  const it = E.it;
+  if (it.state || it.type === 'hammock') { drawItem(c, it); return; }   // animated / stateful pieces keep the full path
+  if (it.type === 'cat') return;
+  const img = getImage(E.d, it.color); if (!img) return;
+  const im = spr(img, E.w, E.h);
+  if ((E.rot & 3) === 0) c.drawImage(im, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h);   // no save/translate/rotate for the common case
+  else { c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(im, -E.w / 2, -E.h / 2, E.w, E.h); c.restore(); }
+}
+// Lamp glows / night holes are pre-rendered gradient sprites, so a light is one drawImage, not a new gradient per frame.
+const glowSp = new Map();
+function glowSprite(color, nightOn) {
+  const key = color + (nightOn ? 'n' : 'd'); let cv = glowSp.get(key); if (cv) return cv;
+  if (glowSp.size > 96) glowSp.clear();
+  cv = document.createElement('canvas'); cv.width = cv.height = 96; const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(48, 48, 2, 48, 48, 48);
+  grd.addColorStop(0, hexA(color, nightOn ? 0.42 : 0.2)); grd.addColorStop(1, hexA(color, 0));
+  g.fillStyle = grd; g.fillRect(0, 0, 96, 96); glowSp.set(key, cv); return cv;
+}
+let holeSp = null;
+function holeSprite() {
+  if (holeSp) return holeSp;
+  holeSp = document.createElement('canvas'); holeSp.width = holeSp.height = 128; const g = holeSp.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 6.4, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(0,0,0,1)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128); return holeSp;
+}
+const twCache = new Map();
+function tagW(c, label) { let w = twCache.get(label); if (w === undefined) { if (twCache.size > 400) twCache.clear(); w = c.measureText(label).width; twCache.set(label, w); } return w; }
+const hexCache = new Map();
+
+
 function rr(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -242,7 +296,7 @@ function drawRemoteTags(c) {
     if (s.x < -150 || s.x > S.view.w + 150 || s.y < -150 || s.y > S.view.h + 150) continue;
     const ty = s.y - 8 * S.camera.zoom - (customReady(r.name) ? 18 * S.camera.zoom : 0);
     c.font = '700 12px "Plus Jakarta Sans", sans-serif';
-    const label = r.name || 'Guest', tw = c.measureText(label).width + 14;
+    const label = r.name || 'Guest', tw = tagW(c, label) + 14;
     c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
     c.fillStyle = '#fff'; c.fillText(label, s.x, ty + 0.5);
     if (customLoading(r.name)) drawSkinLoading(c, s.x + tw / 2 + 12, ty);
@@ -363,49 +417,54 @@ export function render() {
     drawRooms(c, z);
   }
 
-  // only what is on screen: walls, then furniture + players depth sorted
-  bufI.length = 0; bufE.length = 0; W.queryRect(vx0, vy0, vx1, vy1, bufI, bufE);
-  visItems = bufI;
-  for (const e of bufE) drawEdge(c, e);
-  const list = [];
-  for (const it of bufI) {
-    const d = catalog.get(it.type); if (!d) continue;
-    const f = W.footprint(it);
-    list.push({ y: (f.y + f.h) * TILE, k: 0, o: it });
-    if (it.type === 'shower' && it.state && it.state._shower) list.push({ y: (f.y + f.h) * TILE + 0.9, k: 2, o: it });   // water falls over whoever is inside
-  }
-  for (const it of W.npcItems()) if (catalog.get(it.type)) list.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
+  // only what is on screen: cached static list + the handful of moving things merged in depth order
+  const SS = staticSet(vx0, vy0, vx1, vy1);
+  visItems = SS.ents;
+  const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
+  const tiny = z < 0.12;
+  for (const E of SS.edges) { if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
+  const dyn = [];
+  for (const it of W.npcItems()) if (catalog.get(it.type)) dyn.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
+  for (const E of SS.showers) if (E.it.state && E.it.state._shower) dyn.push({ y: E.y + 0.9, k: 2, o: E.it });   // water falls over whoever is inside
   const P = S.player;
   let py = P.y + 10;
   if (P.seat) { const it = W.byId('item', P.seat.id); if (it) py = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
-  list.push({ y: py, k: 3, o: P });
+  dyn.push({ y: py, k: 3, o: P });
   for (const r of S.remote) {
     if (r.x < vx0 || r.x > vx1 || r.y < vy0 - 40 || r.y > vy1 + 40) continue;   // other players off screen cost nothing
     let ry = r.y + 10;
     if (r.seat) { const it = W.byId('item', r.seat.id); if (it) ry = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
-    list.push({ y: ry, k: 4, o: r });
+    dyn.push({ y: ry, k: 4, o: r });
   }
-  list.push({ y: 1e9, k: 5, o: null });
-  list.sort((a, b) => a.y - b.y);
-  for (const o of list) {
+  dyn.push({ y: 1e9, k: 5, o: null });
+  dyn.sort((p1, p2) => p1.y - p2.y);
+  const drawDyn = o => {
     switch (o.k) {
-      case 0: drawItem(c, o.o); break;
       case 1: drawBot(c, o.o); break;
       case 2: drawShowerWater(c, o.o, W.itemCenter(o.o)); break;
       case 3: drawPlayer(c); break;
       case 4: drawRemote(c, o.o); break;
       default: drawFlies(c);
     }
+  };
+  let di = 0;
+  const ents = SS.ents;
+  for (let i = 0; i < ents.length; i++) {
+    const E = ents[i];
+    while (di < dyn.length && dyn[di].y < E.y) drawDyn(dyn[di++]);
+    if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue;
+    if (tiny && !E.it.state) continue;
+    drawEnt(c, E);
   }
+  while (di < dyn.length) drawDyn(dyn[di++]);
 
-  // soft light from lamps / screens
-  c.save(); c.globalCompositeOperation = 'lighter';
-  for (const g of glows()) {
-    const grd = c.createRadialGradient(g.x, g.y, 4, g.x, g.y, g.r);
-    grd.addColorStop(0, hexA(g.color, S.night ? 0.42 : 0.2)); grd.addColorStop(1, hexA(g.color, 0));
-    c.fillStyle = grd; c.fillRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
+  // soft light from lamps / screens (cached gradient sprites)
+  const gl = glows(ex0, ey0, ex1, ey1);
+  if (gl.length) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (const g of gl) c.drawImage(glowSprite(g.color, S.night), g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
+    c.restore();
   }
-  c.restore();
 
   drawCeilings(c, build);
 
@@ -424,7 +483,7 @@ export function render() {
 
   // night
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (S.night) drawNight(c, z);
+  if (S.night) drawNight(c, z, gl);
 
   // screen-space overlays: name tag + speech bubble
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -432,19 +491,26 @@ export function render() {
   drawBotTags(c);
 }
 
-function glows() {
-  const out = [];
-  for (const it of visItems) {
-    const g = it.state && (it.state.glow || it.state._glow); if (!g || !catalog.get(it.type)) continue;
-    if (g.until && Date.now() > g.until) continue;
-    const ctr = W.itemCenter(it);
-    const col = Array.isArray(g.color) ? g.color[Math.floor(performance.now() / 650) % g.color.length] : g.color;
-    out.push({ x: ctr.x, y: ctr.y, r: g.r * TILE, color: col });
+function glows(x0, y0, x1, y1) {
+  const out = [], now = performance.now(), dn = Date.now();
+  for (const E of visItems) {
+    const it = E.it, st = it.state; if (!st) continue;
+    const g = st.glow || st._glow; if (!g) continue;
+    if (g.until && dn > g.until) continue;
+    const R = g.r * TILE;
+    if (E.cx + R < x0 || E.cx - R > x1 || E.cy + R < y0 || E.cy - R > y1) continue;
+    const col = Array.isArray(g.color) ? g.color[Math.floor(now / 650) % g.color.length] : g.color;
+    out.push({ x: E.cx, y: E.cy, r: R, color: col });
   }
   return out;
 }
 
 function hexA(hex, a) {
+  const ck = hex + a, hit = hexCache.get(ck); if (hit) return hit;
+  if (hexCache.size > 500) hexCache.clear();
+  const v = hexA0(hex, a); hexCache.set(ck, v); return v;
+}
+function hexA0(hex, a) {
   const h = hex.replace('#', '');
   const n = h.length === 3 ? h.split('').map(x => x + x).join('') : h;
   return `rgba(${parseInt(n.slice(0, 2), 16)},${parseInt(n.slice(2, 4), 16)},${parseInt(n.slice(4, 6), 16)},${a})`;
@@ -473,21 +539,21 @@ function drawCeilings(c, build) {
   }
 }
 
-function drawNight(c, z) {
+function drawNight(c, z, gl) {
   const V = S.view, dpr = V.dpr, n = night.getContext('2d');
   n.setTransform(1, 0, 0, 1, 0, 0);
   n.globalCompositeOperation = 'source-over';
   n.clearRect(0, 0, night.width, night.height);
   n.fillStyle = 'rgba(6,10,38,0.66)'; n.fillRect(0, 0, night.width, night.height);
   n.globalCompositeOperation = 'destination-out';
+  const hs = holeSprite();
   const hole = (wx, wy, r, a) => {
-    const s = worldToScreen(wx, wy), R = r * z * dpr, x = s.x * dpr, y = s.y * dpr;
-    const g = n.createRadialGradient(x, y, R * 0.1, x, y, R);
-    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    n.fillStyle = g; n.fillRect(x - R, y - R, R * 2, R * 2);
+    const sp = worldToScreen(wx, wy), R = r * z * dpr;
+    n.globalAlpha = a; n.drawImage(hs, sp.x * dpr - R, sp.y * dpr - R, R * 2, R * 2);
   };
-  for (const g of glows()) hole(g.x, g.y, g.r * 1.15, 0.92);
+  for (const g of gl) hole(g.x, g.y, g.r * 1.15, 0.92);
   hole(S.player.x, S.player.y, 120, 0.42);          // you can always see a little around yourself
+  n.globalAlpha = 1;
   c.drawImage(night, 0, 0);
 }
 
@@ -567,7 +633,7 @@ function drawTags(c) {
   // name tag
   c.font = '700 12px "Plus Jakarta Sans", sans-serif';
   const label = P.name || 'Guest';
-  const tw = c.measureText(label).width + 14;
+  const tw = tagW(c, label) + 14;
   const ty = s.y - 8 * z - (customReady(P.name) && !(P.seat && P.seat.lying) ? 18 * z : 0);
   c.fillStyle = 'rgba(2,6,23,.72)'; rr(c, s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
   c.fillStyle = '#fff'; c.fillText(label, s.x, ty + 0.5);
