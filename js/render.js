@@ -215,7 +215,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
   const dirKey = (ex && ex.dir) || P.dir;
   const img = spr[dirKey] || spr.down;
   if (!img || !img.complete) return;
-  const sc = 0.82 * (cust ? 1.3 : (P.look.gender === 'female' ? 1.07 : 1)), dw = 48 * sc, dh = 64 * sc;
+  const sc = 0.82 * (cust ? 1.56 : (P.look.gender === 'female' ? 1.07 : 1)), dw = 48 * sc, dh = 64 * sc;
   c.save();
   if (P.seat && P.seat.lying) {
     const it = W.byId('item', P.seat.id);
