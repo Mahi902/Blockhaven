@@ -77,6 +77,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
   if (it.type === 'vending') { drawVending(c, st, now); return; }
   if (it.type === 'printer') { drawPrinter(c, st, now); return; }
+  if (it.type === 'dishwasher') { drawDishwasher(c, st, now); return; }
   if (it.type === 'popcorn') { drawPopcorn(c, st, now); return; }
   if (it.type === 'blender') { drawBlender(c, st, now); return; }
   if (it.type === 'lavalamp') { drawLava(c, st, now); return; }
@@ -387,6 +388,39 @@ function drawPrinter(c, st, now) {
   }
   if (run) { c.fillStyle = `rgba(143,240,164,${0.5 + Math.sin(now / 100) * 0.5})`; c.beginPath(); c.arc(9, 0, 1.6, 0, 7); c.fill();
     c.fillStyle = `rgba(255,255,255,${0.35 + Math.sin(now / 60) * 0.2})`; c.fillRect(-10, 6, 20, 1); }
+}
+
+// ---- dishwasher: spray arm whirls and water falls behind the glass (local origin = tile centre; glass x -13.5..13.5, y -4.5..11.5), then steam, then sparkles ----
+function drawDishwasher(c, st, now) {
+  const J = st.dw; if (!J) return;
+  const p = (now - J.start) / J.dur, run = p < 1, wash = p < 0.75;
+  c.save(); c.beginPath(); c.roundRect(-13.5, -4.5, 27, 16, 2); c.clip();
+  if (run && wash) {
+    c.fillStyle = 'rgba(150,210,255,.3)'; c.fillRect(-14, -5, 28, 17);
+    const len = 11 * Math.cos(now / 170);
+    c.strokeStyle = '#6b7684'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-len, 0); c.lineTo(len, 0); c.stroke();
+    c.fillStyle = '#e8f6ff';
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 ? 1 : -1, x = side * len * (0.35 + (i % 5) * 0.16) + Math.sin(now / 200 + i) * 1.2;
+      const y = ((now / 28) * (0.5 + (i % 3) * 0.25) + i * 7) % 14;
+      c.beginPath(); c.arc(x, y - 1, 0.6 + (i % 3) * 0.2, 0, 7); c.fill();
+    }
+  } else if (run) {
+    for (let i = 0; i < 7; i++) {
+      const t = ((now / 900) + i / 7) % 1, x = -10 + i * 3.4 + Math.sin(now / 400 + i) * 1.5;
+      c.fillStyle = `rgba(255,255,255,${0.5 * (1 - t)})`; c.beginPath(); c.arc(x, 11 - t * 15, 1.6 + t * 1.8, 0, 7); c.fill();
+    }
+  } else {
+    for (let i = 0; i < 6; i++) {
+      const tw = (Math.sin(now / 260 + i * 1.9) + 1) / 2, x = -11 + i * 4.4, y = 6 + ((i * 5) % 5);
+      c.strokeStyle = `rgba(255,255,255,${0.35 + tw * 0.65})`; c.lineWidth = 0.7;
+      const s = 0.8 + tw * 1.2; c.beginPath(); c.moveTo(x - s, y); c.lineTo(x + s, y); c.moveTo(x, y - s); c.lineTo(x, y + s); c.stroke();
+    }
+  }
+  c.restore();
+  // progress bar in the display + status light (amber blinking while running, green when done)
+  c.fillStyle = run ? '#6f8cff' : '#8ff0a4'; c.fillRect(-13, -13.8, 12 * Math.min(1, p), 1.6);
+  c.fillStyle = run ? `rgba(255,190,70,${0.45 + Math.sin(now / 220) * 0.45})` : '#8ff0a4'; c.beginPath(); c.arc(14, -13, 1.6, 0, 7); c.fill();
 }
 
 // ---- popcorn machine: kernels pop and bounce in the glass, then a heap stays until scooped (local origin = tile centre; glass x -14..14, y -14..12) ----

@@ -1,0 +1,4 @@
+name=Dishwasher
+description=Hums, sloshes and sparkles. Pick a cycle and watch the spray arm go, then take out the clean dishes.
+block=1
+function=Wash dishes
