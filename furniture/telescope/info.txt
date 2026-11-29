@@ -1,0 +1,4 @@
+name=Telescope
+description=Peer at the night sky. Pick a target, zoom and drag the view, and log every object you find.
+block=1
+function=Look through the telescope
