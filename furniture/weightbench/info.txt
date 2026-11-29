@@ -1,0 +1,4 @@
+name=Weight Bench
+description=Lie back under the barbell and press. Pick how heavy, and the bar rises and falls as you rep.
+block=2
+function=Lift weights

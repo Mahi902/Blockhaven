@@ -77,6 +77,7 @@ export function drawItemFx(c, it) {
   if (it.type === 'toaster') { drawToaster(c, st, now); return; }
   if (it.type === 'vending') { drawVending(c, st, now); return; }
   if (it.type === 'printer') { drawPrinter(c, st, now); return; }
+  if (it.type === 'weightbench') { drawBench(c, st, now); return; }
   if (it.type === 'dishwasher') { drawDishwasher(c, st, now); return; }
   if (it.type === 'popcorn') { drawPopcorn(c, st, now); return; }
   if (it.type === 'blender') { drawBlender(c, st, now); return; }
@@ -388,6 +389,20 @@ function drawPrinter(c, st, now) {
   }
   if (run) { c.fillStyle = `rgba(143,240,164,${0.5 + Math.sin(now / 100) * 0.5})`; c.beginPath(); c.arc(9, 0, 1.6, 0, 7); c.fill();
     c.fillStyle = `rgba(255,255,255,${0.35 + Math.sin(now / 60) * 0.2})`; c.fillRect(-10, 6, 20, 1); }
+}
+
+// ---- weight bench: while someone lifts, the barbell swells (towards the camera) and shrinks again each rep (local origin = tile centre; bar sits at y = +6.5) ----
+function drawBench(c, st, now) {
+  const L = st._lift; if (!L) return;
+  const k = 0.5 - 0.5 * Math.cos(((now - L.start) / L.per) * Math.PI * 2), s = 1 + 0.16 * k;
+  c.save(); c.translate(0, 6.5); c.scale(s, s);
+  c.fillStyle = `rgba(0,0,0,${0.12 + 0.1 * k})`; c.fillRect(-24, 2, 48, 3);
+  c.fillStyle = '#c7ccd3'; c.strokeStyle = '#8b919a'; c.lineWidth = 0.5; c.fillRect(-24, -1.5, 48, 3); c.strokeRect(-24, -1.5, 48, 3);
+  for (const sx of [-1, 1]) {
+    c.fillStyle = '#2a2d34'; c.fillRect(sx < 0 ? -21 : 17, -9.5, 4, 19);
+    c.fillStyle = '#3a3e48'; c.fillRect(sx < 0 ? -16 : 12, -7.5, 3, 15);
+  }
+  c.restore();
 }
 
 // ---- dishwasher: spray arm whirls and water falls behind the glass (local origin = tile centre; glass x -13.5..13.5, y -4.5..11.5), then steam, then sparkles ----
