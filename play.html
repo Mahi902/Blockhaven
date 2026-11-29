@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Titan+One&display=block" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=2.30">
+<link rel="stylesheet" href="css/game.css?v=2.31">
 </head>
 <body>
 <div id="splash"><canvas id="spLogo" aria-label="mahi902"></canvas></div>
@@ -31,8 +31,8 @@
     var c=cv.getContext('2d');c.scale(dpr,dpr);c.textAlign='center';c.textBaseline='middle';
     c.font='100px '+FONT;var fs=Math.min(100*W*0.94/c.measureText(T).width,H*0.86);c.font=fs+'px '+FONT;
     var cx=W/2,cy=H/2+fs*0.04,sh=fs*0.05;
-    c.fillStyle='#0a3a19';c.fillText(T,cx+sh,cy+sh);
-    c.lineJoin='round';c.lineWidth=fs*0.075;c.strokeStyle='#f5f5f7';c.strokeText(T,cx,cy);
+    c.fillStyle='#041c0a';c.fillText(T,cx+sh,cy+sh);
+    c.lineJoin='round';c.lineWidth=fs*0.075;c.strokeStyle='#07300f';c.strokeText(T,cx,cy);
     var oc=document.createElement('canvas');oc.width=W*dpr;oc.height=H*dpr;var o=oc.getContext('2d');o.scale(dpr,dpr);
     o.textAlign='center';o.textBaseline='middle';o.font=c.font;o.fillStyle='#fff';o.fillText(T,cx,cy);
     o.globalCompositeOperation='source-in';o.fillStyle='#58b947';o.fillRect(0,0,W,H);
@@ -110,8 +110,8 @@
 </div>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/jsQR.js"></script>
-<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.30", "./js/audio.js": "./js/audio.js?v=2.30", "./js/build.js": "./js/build.js?v=2.30", "./js/catalog.js": "./js/catalog.js?v=2.30", "./js/config.js": "./js/config.js?v=2.30", "./js/emotes.js": "./js/emotes.js?v=2.30", "./js/together.js": "./js/together.js?v=2.30", "./js/actions.js": "./js/actions.js?v=2.30", "./js/fx.js": "./js/fx.js?v=2.30", "./js/hair.js": "./js/hair.js?v=2.30", "./js/input.js": "./js/input.js?v=2.30", "./js/npc.js": "./js/npc.js?v=2.30", "./js/multiplayer.js": "./js/multiplayer.js?v=2.30", "./js/minimap.js": "./js/minimap.js?v=2.30", "./js/music.js": "./js/music.js?v=2.30", "./js/player.js": "./js/player.js?v=2.30", "./js/render.js": "./js/render.js?v=2.30", "./js/starter.js": "./js/starter.js?v=2.30", "./js/state.js": "./js/state.js?v=2.30", "./js/ui.js": "./js/ui.js?v=2.30", "./js/world.js": "./js/world.js?v=2.30", "./js/worlds.js": "./js/worlds.js?v=2.30"}}</script>
-<script type="module" src="js/main.js?v=2.30"></script>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.30").catch(function(){})});</script>
+<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.31", "./js/audio.js": "./js/audio.js?v=2.31", "./js/build.js": "./js/build.js?v=2.31", "./js/catalog.js": "./js/catalog.js?v=2.31", "./js/config.js": "./js/config.js?v=2.31", "./js/emotes.js": "./js/emotes.js?v=2.31", "./js/together.js": "./js/together.js?v=2.31", "./js/actions.js": "./js/actions.js?v=2.31", "./js/fx.js": "./js/fx.js?v=2.31", "./js/hair.js": "./js/hair.js?v=2.31", "./js/input.js": "./js/input.js?v=2.31", "./js/npc.js": "./js/npc.js?v=2.31", "./js/multiplayer.js": "./js/multiplayer.js?v=2.31", "./js/minimap.js": "./js/minimap.js?v=2.31", "./js/music.js": "./js/music.js?v=2.31", "./js/player.js": "./js/player.js?v=2.31", "./js/render.js": "./js/render.js?v=2.31", "./js/starter.js": "./js/starter.js?v=2.31", "./js/state.js": "./js/state.js?v=2.31", "./js/ui.js": "./js/ui.js?v=2.31", "./js/world.js": "./js/world.js?v=2.31", "./js/worlds.js": "./js/worlds.js?v=2.31"}}</script>
+<script type="module" src="js/main.js?v=2.31"></script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.31").catch(function(){})});</script>
 </body>
 </html>
