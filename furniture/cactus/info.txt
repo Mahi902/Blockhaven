@@ -1,0 +1,4 @@
+name=Cactus
+description=A prickly little desert friend in a coloured pot. Decoration only.
+block=1
+function=
