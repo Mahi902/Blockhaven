@@ -25,59 +25,59 @@ def black(c, d):   # oscillating bar
     for i in range(7): b += circ(9 + i * 5, 35.5, 1.5, '#9aa0aa', DK, .8)
     b += path('M10 31 C10 17 38 17 38 31', 'none', d, 3) + path('M10 31 C10 17 38 17 38 31', 'none', c, 1.4) + rect(2.5, 33, 4, 5, d, 1.5) + rect(41.5, 33, 4, 5, d, 1.5)
     return b
-def brown(c, d):   # wooden stake with rotor
-    b = SH + path('M21 26 L27 26 L27 38 L24 44 L21 38 Z', c, d, 1.6) + rect(22.5, 28, 1, 8, d, .5, op=.5) + rect(25, 30, 1, 6, d, .5, op=.5)
-    b += rect(14, 20, 20, 8, shade(c, .15), 3, d, 1.7) + rect(16, 22, 16, 1.6, '#ffffff', .8, op=.25) + circ(24, 18, 5, '#c9a36b', d, 1.5) + rect(20, 17, 8, 2.2, d, 1)
+BRASS, HOSE = '#c9a14a', '#2f5d34'
+def brown(c, d):   # spike-mounted rotary
+    b = SH + path('M22 34 L26 34 L24 45 Z', GRAY, DK, 1.3) + rect(22, 25, 4, 10, c, 1.5, d, 1.4) + path('M19 33 L22 31 L22 36 Z M29 33 L26 31 L26 36 Z', c, d, 1)
+    b += circ(24, 22, 6, c, d, 1.7) + rect(13, 19.5, 22, 3.4, c, 1.7, d, 1.4) + rect(11, 18.5, 3, 5.4, BRASS, 1.2, d, 1) + rect(21, 17, 6, 2, '#ffffff', 1, op=.3)
     return b
-def red(c, d):   # hydrant
-    b = SH + rect(15, 38, 18, 5, c, 2, d, 1.6) + rect(17, 22, 14, 17, c, 3, d, 1.8)
-    b += path('M16 22 C16 12 32 12 32 22 Z', c, d, 1.8) + circ(24, 12, 2.4, shade(c, -.2), d, 1.2) + circ(13, 29, 3.6, shade(c, -.1), d, 1.5) + circ(35, 29, 3.6, shade(c, -.1), d, 1.5)
-    return b + rect(16, 24, 16, 2, '#ffffff', 1, op=.3) + circ(24, 31, 2.2, '#ffd27a', d, 1)
-def orange(c, d):   # traffic-cone sprinkler
-    b = SH + rect(9, 38, 30, 5, '#3a3d45', 2, '#1c1e24', 1.4) + path('M24 9 L35 39 L13 39 Z', c, d, 1.8)
-    b += path('M20 21 L28 21 L30 27 L18 27 Z', '#ffffff', 'none', 0) + circ(24, 9, 2.8, '#d9dde3', d, 1.4)
-    return b + path('M18 14 L21 32', 'none', '#ffffff', 1.2, 'opacity=".35"')
-def yellow(c, d):   # sun
-    b = SH
-    for a in range(0, 360, 45): b += rot(a, 24, 25, path('M24 8 L27 15 L21 15 Z', shade(c, .05), d, 1.3))
-    return b + circ(24, 25, 10, c, d, 1.8) + circ(24, 25, 3.4, '#ffffff', GRAY, 1.2) + circ(20, 21, 2.2, '#ffffff', op=.4)
-def lime(c, d):   # frog
-    b = SH + ell(12, 38, 6, 3, c, d, 1.4) + ell(36, 38, 6, 3, c, d, 1.4) + ell(24, 31, 15, 11, c, d, 1.8)
-    b += circ(16, 19, 5.2, c, d, 1.6) + circ(32, 19, 5.2, c, d, 1.6) + circ(16, 19, 3, '#ffffff', d, .8) + circ(32, 19, 3, '#ffffff', d, .8) + circ(16.6, 19.4, 1.5, DK) + circ(32.6, 19.4, 1.5, DK)
-    return b + ell(24, 32, 6, 3.2, DK) + ell(24, 33.2, 4.4, 1.6, '#e8767c')
-def green(c, d):   # lily pad
-    b = SH + circ(24, 31, 14, c, d, 1.8) + path('M24 31 L39 26 L39 36 Z', '#4a8fc2', 'none', 0) + path('M24 31 L38 27 M24 31 L38 35', 'none', d, 1.4)
-    b += path('M14 31 L24 31 M24 31 L21 41 M24 31 L16 22', 'none', shade(c, -.3), 1, 'opacity=".5"')
-    b += rect(23, 14, 2.4, 16, '#4f9d4a', 1) + circ(24, 14, 4.6, '#f7a9c8', '#c96b92', 1.3) + circ(24, 14, 1.9, '#ffd54a') + circ(15, 36, 1.6, '#ffffff', op=.5)
+def red(c, d):   # big-gun rain cannon
+    b = SH + rect(11, 38, 26, 5, GRAY, 2, DK, 1.4) + rect(20, 28, 8, 11, c, 2, d, 1.6) + circ(24, 27, 5.5, GRAY, DK, 1.5)
+    b += rot(-28, 24, 27, rect(24, 23.5, 16, 7, c, 2, d, 1.6) + rect(38, 22, 4.5, 10, BRASS, 1.5, d, 1.2) + rect(26, 25, 9, 1.6, '#ffffff', .8, op=.3))
     return b
-def cyan(c, d):   # crystal
-    b = SH + path('M24 8 L34 21 L29 41 L19 41 L14 21 Z', c, d, 1.8) + path('M24 8 L24 41 M14 21 L34 21 M14 21 L19 41 M34 21 L29 41', 'none', '#ffffff', 1, 'opacity=".45"')
-    b += path('M24 8 L34 21 L24 21 Z', '#ffffff', 'none', 0, 'opacity=".35"') + circ(24, 21, 2.2, '#ffffff', GRAY, 1)
+def orange(c, d):   # sled-base rotary
+    b = SH + rect(6, 41, 36, 2.6, '#3a3d45', 1.3) + rect(8, 35, 32, 6.5, c, 2.5, d, 1.7) + rect(20, 25, 8, 11, '#d9dde3', 2, GRAY, 1.3)
+    b += circ(24, 22, 5.5, c, d, 1.6) + rect(14, 19.5, 20, 3.2, c, 1.6, d, 1.3) + rect(12, 18.7, 3, 4.8, BRASS, 1.2, d, 1)
     return b
-def light_blue(c, d):   # cloud
-    b = SH + rect(21, 33, 6, 9, GRAY, 2, '#5a5e66', 1.3) + rect(15, 40, 18, 3, GRAY, 1.5, '#5a5e66', 1.2)
-    for x, y, r in ((15, 25, 7), (24, 20, 8.5), (33, 25, 7)): b += circ(x, y, r, c, d, 1.6)
-    b += rect(15, 25, 18, 7, c, 3, 'none', 0) + circ(21, 17, 2.6, '#ffffff', op=.5) + circ(29, 13, 1.4, '#ffffff', op=.0)
-    for x in (16, 24, 32): b += path(f'M{x} 33 q-1.6 3 0 4 q1.6 -1 0 -4', '#5aa6e0', 'none', 0)
+def yellow(c, d):   # three-arm spinner
+    b = SH + rect(16, 38, 16, 5, GRAY, 2, DK, 1.4) + rect(22, 27, 4, 12, GRAY, 1.5, DK, 1.2)
+    for a in (-90, 30, 150): b += rot(a, 24, 24, rect(24, 22.6, 15, 2.8, c, 1.4, d, 1.3) + circ(40, 24, 2.6, BRASS, d, 1.2))
+    return b + circ(24, 24, 4.2, c, d, 1.6) + circ(24, 24, 1.5, '#ffffff')
+def lime(c, d):   # gear-drive rotor
+    b = SH + rect(16, 27, 16, 15, c, 3, d, 1.7) + rect(15, 27, 18, 3.2, DK, 1.4) + rect(21, 17, 6, 11, GRAY, 1.5, DK, 1.2)
+    b += rect(16, 12, 16, 6, c, 2.5, d, 1.6) + rect(30, 13, 4, 4, BRASS, 1.2, d, 1) + rect(19, 34, 10, 1.6, '#ffffff', .8, op=.3) + path('M18 30 L30 30', 'none', '#ffffff', .8, 'opacity=".4"')
     return b
-def blue(c, d):   # whale
-    b = SH + ell(22, 32, 16, 9, c, d, 1.8) + path('M36 29 C42 24 46 24 45 18 C41 21 38 21 34 24 Z', c, d, 1.6)
-    b += ell(20, 36, 10, 3.4, '#e8f3ff') + circ(13, 29, 1.7, DK) + circ(13.5, 28.5, .6, '#ffffff') + rect(22, 17, 2.6, 14, '#9fd2ff', 1.2, '#5aa6e0', 1) + circ(23.3, 16, 2.6, '#bfe3ff', '#5aa6e0', 1)
+def green(c, d):   # micro-sprinkler on a stake
+    b = SH + path('M22.4 30 L25.6 30 L24 45 Z', c, d, 1.2) + rect(22.6, 21, 2.8, 11, c, 1.2, d, 1.2)
+    b += path('M24 40 C16 38 10 42 4 41', 'none', '#1c2a1e', 3.6) + path('M24 40 C16 38 10 42 4 41', 'none', HOSE, 2) + circ(24, 20, 3.6, c, d, 1.5)
+    b += path('M18 17 L24 20 L30 17 M24 20 L24 14', 'none', GRAY, 1.5) + circ(24, 14, 1.6, '#e8f3ff', GRAY, 1)
     return b
-def purple(c, d):   # crystal orb
-    b = SH + rect(13, 38, 22, 5, c, 2, d, 1.6) + rect(18, 32, 12, 7, shade(c, -.2), 2, d, 1.5) + circ(24, 22, 11, c, d, 1.8)
-    b += circ(24, 22, 8, '#ffffff', op=.1) + path('M19 17 C20 14 23 13 25 13', 'none', '#ffffff', 1.8, 'opacity=".6"')
-    for x, y in ((28, 25), (21, 27), (27, 19)): b += circ(x, y, 1, '#ffe27a')
+def cyan(c, d):   # misting ring on a stand
+    b = SH + rect(16, 40, 16, 3.4, GRAY, 1.7, DK, 1.3) + rect(22.2, 28, 3.6, 13, GRAY, 1.4, DK, 1.2) + circ(24, 25, 4, c, d, 1.5)
+    b += ell(24, 20, 14, 5, 'none', d, 4.4) + ell(24, 20, 14, 5, 'none', c, 2.6)
+    for i in range(10):
+        import math; a = i * math.tau / 10; b += circ(round(24 + math.cos(a) * 14, 1), round(20 + math.sin(a) * 5, 1), 1.5, '#e8f3ff', GRAY, .8)
     return b
-def magenta(c, d):   # flower
-    b = SH
-    for a in range(0, 360, 45): b += rot(a, 24, 25, ell(24, 13.5, 4.4, 6.4, c, d, 1.4))
-    return b + circ(24, 25, 6, '#ffd54a', '#c99a20', 1.4) + circ(24, 25, 2.2, '#ffffff', GRAY, 1) + circ(22, 23, 1.2, '#ffffff', op=.6)
-def pink(c, d):   # flamingo
-    b = SH + path('M25 30 L25 43 M31 30 L33 43', 'none', '#e07aa0', 1.6) + path('M33 43 L36 43', 'none', '#e07aa0', 1.6)
-    b += ell(28, 27, 11, 7, c, d, 1.8) + path('M20 25 C12 24 14 13 21 12', 'none', d, 4.6) + path('M20 25 C12 24 14 13 21 12', 'none', c, 2.6)
-    b += circ(21, 12, 3.4, c, d, 1.4) + path('M23 12 L28 14 L23 15 Z', '#2a2c33') + circ(20.4, 11.4, .9, DK)
-    return b + path('M34 27 C38 25 40 28 38 31 Z', shade(c, -.15), d, 1.2)
+def light_blue(c, d):   # tall riser pipe sprinkler
+    b = SH + rect(14, 40, 20, 3.4, c, 1.7, d, 1.4) + rect(22.3, 14, 3.4, 27, GRAY, 1.4, DK, 1.2) + rect(21, 36, 6, 3.4, c, 1.3, d, 1.2)
+    b += rect(17, 8, 14, 7, c, 2.5, d, 1.6) + rect(30, 9, 5, 4.4, BRASS, 1.3, d, 1.1) + rect(19, 9.4, 8, 1.6, '#ffffff', .8, op=.35)
+    return b
+def blue(c, d):   # irrigation boom span with drop nozzles
+    b = SH + path('M10 21 L5 42 M10 21 L15 42 M38 21 L33 42 M38 21 L43 42', 'none', GRAY, 2.2) + rect(3, 17, 42, 5, c, 2, d, 1.7) + rect(3, 17, 42, 1.8, '#ffffff', 1, op=.3)
+    for x in (13, 24, 35): b += rect(x - .8, 22, 1.6, 9, GRAY, .8) + circ(x, 32.5, 2.6, '#e8f3ff', GRAY, 1.2) + circ(x, 32.5, .9, c)
+    return b
+def purple(c, d):   # dome turret rotor
+    b = SH + rect(14, 36, 20, 6.4, c, 2.5, d, 1.7) + path('M14 36 C14 18 34 18 34 36 Z', c, d, 1.8)
+    for x in (19, 24, 29): b += path(f'M{x} 33 L{x} 25', 'none', DK, 1.3)
+    return b + path('M18 26 C20 22 24 21 26 21', 'none', '#ffffff', 1.6, 'opacity=".45"') + circ(24, 20, 2, BRASS, d, 1)
+def magenta(c, d):   # wobbler head on a stake
+    b = SH + path('M22.4 33 L25.6 33 L24 45 Z', GRAY, DK, 1.1) + rect(22.4, 25, 3.2, 9, GRAY, 1.2, DK, 1.1)
+    b += path('M16 24 L32 24 L28 31 L20 31 Z', c, d, 1.6) + ell(24, 20, 10, 4, c, d, 1.7) + ell(24, 19.2, 6, 1.8, '#ffffff') + path('M21 16 L27 16 L26 20 L22 20 Z', shade(c, -.2), d, 1.2)
+    return b
+def pink(c, d):   # traveling sprinkler cart
+    b = SH + rect(9, 29, 30, 9, c, 3, d, 1.8) + rect(9, 29, 30, 3, '#ffffff', 3, op=.25) + rect(36, 31, 9, 3.4, '#1c2a1e', 1.4) + rect(36.4, 31.6, 8, 2.2, HOSE, 1)
+    for x in (14, 34): b += circ(x, 41, 4.2, '#2a2c33', '#555a63', 1.4) + circ(x, 41, 1.4, GRAY)
+    b += rect(22, 22, 4, 8, GRAY, 1.2, DK, 1.1) + circ(24, 20, 4.8, c, d, 1.6) + rect(13, 18.4, 22, 3, c, 1.5, d, 1.3) + rect(11, 17.6, 3, 4.6, BRASS, 1.2, d, 1)
+    return b
 
 DESIGNS = {'white': white, 'light gray': light_gray, 'gray': gray, 'black': black, 'brown': brown, 'red': red, 'orange': orange, 'yellow': yellow,
            'lime': lime, 'green': green, 'cyan': cyan, 'light blue': light_blue, 'blue': blue, 'purple': purple, 'magenta': magenta, 'pink': pink}
