@@ -194,7 +194,7 @@ html,body{background:#020617!important}
 /* loading screen: flat green, dark green name (Mojang-style) */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#58b947;transition:opacity .6s ease,visibility .6s}
 #splash.out{opacity:0;visibility:hidden;pointer-events:none}
-#splash .sp-name{font:700 min(15vw,104px)/1 Fredoka,'Plus Jakarta Sans',sans-serif;letter-spacing:.02em;color:#0f4d22;animation:spIn .9s ease both}
+#splash .sp-name{font:400 min(8.5vw,64px)/1 'Press Start 2P',Fredoka,monospace;letter-spacing:.02em;color:#f5f5f7;text-shadow:.07em .07em 0 #0f4d22;animation:spIn .9s ease both}
 @keyframes spIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 
 /* emotes together */
