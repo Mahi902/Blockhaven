@@ -10,10 +10,12 @@ const MAX_UNDO = 60;
 
 // ---- ULTRA spatial index: every lookup below is O(1) / O(nearby) instead of O(all items)
 const BK = 4 * TILE, KEY = (x, y) => y * 4096 + x;
+let floorAll = true; const floorDirty = new Set();   // which floor chunks changed since the renderer last looked (null = everything)
 let dirty = true, floorVer = 0, idxWorld = null, idxCat = -1;
 let X = null;   // { occ, emap, byId:{item,edge,room}, bItems, bEdges, npcs, fns, types }
 export const invalidate = () => { dirty = true; };
 export const floorVersion = () => floorVer;
+export function takeFloorDirty() { const r = floorAll ? null : [...floorDirty]; floorAll = false; floorDirty.clear(); return r; }
 function ensure() {
   const cs = catalog.size || 0;
   if (X && !dirty && idxWorld === world && idxCat === cs) return X;
@@ -75,10 +77,10 @@ export function touch() {
 export function begin() { undoStack.push(snap()); if (undoStack.length > MAX_UNDO) undoStack.shift(); redoStack = []; }
 export const canUndo = () => undoStack.length > 0;
 export const canRedo = () => redoStack.length > 0;
-export function undo() { if (!undoStack.length) return false; redoStack.push(snap()); world = JSON.parse(undoStack.pop()); floorVer++; touch(); return true; }
-export function redo() { if (!redoStack.length) return false; undoStack.push(snap()); world = JSON.parse(redoStack.pop()); floorVer++; touch(); return true; }
+export function undo() { if (!undoStack.length) return false; redoStack.push(snap()); world = JSON.parse(undoStack.pop()); floorAll = true; floorVer++; touch(); return true; }
+export function redo() { if (!redoStack.length) return false; undoStack.push(snap()); world = JSON.parse(redoStack.pop()); floorAll = true; floorVer++; touch(); return true; }
 export function clearHistory() { undoStack = []; redoStack = []; }
-export function clearAll() { world = fresh(); floorVer++; dirty = true; clearHistory(); }
+export function clearAll() { world = fresh(); floorAll = true; floorVer++; dirty = true; clearHistory(); }
 export function save() { if (!saveKey) return; try { localStorage.setItem(saveKey, snap()); } catch (e) { /* storage full or blocked */ } }
 /** Switch to another world's save slot (flushes the current one first). */
 export function useKey(k) { clearTimeout(saveTimer); save(); saveKey = k; }
@@ -86,7 +88,7 @@ export function load() {
   try {
     const raw = saveKey && localStorage.getItem(saveKey); if (!raw) return false;
     const w = JSON.parse(raw); if (!w || !Array.isArray(w.items)) return false;
-    world = Object.assign(fresh(), w); clearHistory(); version++; floorVer++; dirty = true; return true;
+    world = Object.assign(fresh(), w); clearHistory(); version++; floorAll = true; floorVer++; dirty = true; return true;
   } catch (e) { return false; }
 }
 
@@ -179,6 +181,7 @@ export function paintFloor(cells, name) {
   let refused = 0;
   if (name === 'water') { const ix = ensure(), ok = []; for (const c of cells) { const a = ix.occ.get(KEY(c[0], c[1])); if (a && a.some(it => it.type !== 'cat')) refused++; else ok.push(c); } cells = ok; }
   floorVer++;
+  for (const [x, y] of cells) floorDirty.add(((y >> 3) * 1024) + (x >> 3));   // chunk = 8x8 tiles
   for (const [x, y] of cells) { if (!inBounds(x, y)) continue; if (name) world.floors[ckey(x, y)] = name; else delete world.floors[ckey(x, y)]; }
   return refused;
 }
@@ -208,5 +211,5 @@ export function setRoomWalls(room, color) {
 export const getSnapshot = () => snap();
 export function applySnapshot(str) {
   const w = JSON.parse(str); if (!w || !Array.isArray(w.items)) return false;
-  world = Object.assign(fresh(), w); clearHistory(); version++; floorVer++; dirty = true; return true;
+  world = Object.assign(fresh(), w); clearHistory(); version++; floorAll = true; floorVer++; dirty = true; return true;
 }

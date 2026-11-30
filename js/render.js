@@ -62,7 +62,14 @@ function spr(img, w, h) {
   rast.set(img, { cv, w: W2, h: H2 }); return cv;
 }
 // Floors: painted once per 8x8-tile chunk into an offscreen canvas, then one blit per chunk.
-const CH = 8, CS = 1.5, chunks = new Map(); let chunkFloorVer = -1;
+const CH = 8, chunks = new Map(); let CS = 1.5, chunkFloorVer = -1;
+// Everything stays resident: no eviction. The chunk resolution shrinks for huge worlds so the WHOLE floor always fits in ~160 MB.
+function syncFloors() {
+  const fv = W.floorVersion(); if (chunkFloorVer === fv) return; chunkFloorVer = fv;
+  const d = W.takeFloorDirty();
+  if (d === null) { chunks.clear(); const px = W.world.w * TILE * W.world.h * TILE; CS = Math.max(0.5, Math.min(1.5, Math.sqrt(160e6 / 4 / px))); }
+  else { for (const k of d) chunks.delete(k); floorBudget = Math.max(floorBudget, d.length + 1); }   // only the chunks you painted are redone, immediately
+}
 function floorChunk(cx, cy) {
   const k = cy * 1024 + cx; let rec = chunks.get(k);
   if (rec && rec.ok) { rec.used = S.tick; return rec; }
@@ -70,7 +77,6 @@ function floorChunk(cx, cy) {
   if (floorBudget <= 0) return rec || null;   // build a few chunks per frame, not all of a new area at once
   floorBudget--;
   if (!rec) {
-    if (chunks.size >= 120) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     rec = { cv, ok: false, tried: 0, used: 0, any: false }; chunks.set(k, rec);
   }
@@ -93,12 +99,13 @@ const bufI = [], bufE = [];
 // ---------------------------------------------------------------- ULTRA-2 caches
 // Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
 // instead of every frame; per frame only the few moving things (players, bots) are merged into it.
-const SB = 384, sc = { w: null, v: -1, n: -1, k: '', ents: [], edges: [], showers: [] };
-function staticSet(vx0, vy0, vx1, vy1) {
-  const a = Math.floor((vx0 - 200) / SB) * SB, b = Math.floor((vy0 - 200) / SB) * SB, c2 = Math.ceil((vx1 + 200) / SB) * SB, d2 = Math.ceil((vy1 + 200) / SB) * SB;   // extra ring = items ahead of you are indexed and warmed before you arrive
-  const k = a + ',' + b + ',' + c2 + ',' + d2;
-  if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size && sc.k === k) return sc;
-  sc.w = W.world; sc.v = W.version; sc.n = catalog.size; sc.k = k;
+const sc = { w: null, v: -1, n: -1, ents: [], edges: [], showers: [], maxR: 0 };
+let sLo = 0, sHi = 0;
+// The WHOLE world's draw list is built once (sorted by depth) and stays resident; a frame only reads the visible slice of it.
+function staticSet() {
+  if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size) return sc;
+  sc.w = W.world; sc.v = W.version; sc.n = catalog.size;
+  const a = -TILE, b = -TILE, c2 = W.world.w * TILE + TILE, d2 = W.world.h * TILE + TILE;
   const its = [], eds = []; W.queryRect(a, b, c2, d2, its, eds);
   const ents = [], showers = [];
   for (const it of its) {
@@ -108,6 +115,7 @@ function staticSet(vx0, vy0, vx1, vy1) {
     ents.push(e); if (e.shower) showers.push(e);
   }
   ents.sort((p1, p2) => p1.y - p2.y);
+  let maxR = 0; for (const e of ents) if (e.r > maxR) maxR = e.r; sc.maxR = maxR;
   const edges = [];
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
   sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
@@ -435,7 +443,7 @@ export function render() {
 
   // floors: one blit per cached 8x8 chunk
   const fv = W.floorVersion();
-  if (chunkFloorVer !== fv) { chunkFloorVer = fv; chunks.clear(); }
+  syncFloors();
   const CW = CH * TILE;
   for (let cy = Math.max(0, Math.floor(gy0 / CW)); cy <= Math.floor(gy1 / CW); cy++) {
     for (let cx = Math.max(0, Math.floor(gx0 / CW)); cx <= Math.floor(gx1 / CW); cx++) {
@@ -458,8 +466,7 @@ export function render() {
   }
 
   // only what is on screen: cached static list + the handful of moving things merged in depth order
-  const SS = staticSet(vx0, vy0, vx1, vy1);
-  visItems = SS.ents;
+  const SS = staticSet();
   const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
   const tiny = z < 0.12;
   for (const E of SS.edges) { if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
@@ -488,14 +495,19 @@ export function render() {
     }
   };
   let di = 0;
-  const ents = SS.ents;
-  for (let i = 0; i < ents.length; i++) {
+  const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
+  let lo = 0, hi = ents.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (ents[mid].y < yMin) lo = mid + 1; else hi = mid; }   // first entry that can be on screen
+  sLo = lo; let i = lo;
+  for (; i < ents.length; i++) {
     const E = ents[i];
+    if (E.y > yMax) break;                                       // everything after is below the screen
     while (di < dyn.length && dyn[di].y < E.y) drawDyn(dyn[di++]);
     if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue;
     if (tiny && !E.it.state) continue;
     drawEnt(c, E);
   }
+  sHi = i;
   while (di < dyn.length) drawDyn(dyn[di++]);
   warmSprites();
 
@@ -533,9 +545,10 @@ export function render() {
 }
 
 function glows(x0, y0, x1, y1) {
+  visItems = sc.ents;
   const out = [], now = performance.now(), dn = Date.now();
-  for (const E of visItems) {
-    const it = E.it, st = it.state; if (!st) continue;
+  for (let i = sLo; i < sHi; i++) {
+    const E = visItems[i], it = E.it, st = it.state; if (!st) continue;
     const g = st.glow || st._glow; if (!g) continue;
     if (g.until && dn > g.until) continue;
     const R = g.r * TILE;
@@ -708,7 +721,6 @@ export async function preloadWorld(cb = () => {}) {
   for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH, 0);
   const CW = CH * TILE, cxN = Math.ceil(w.w * TILE / CW), cyN = Math.ceil(w.h * TILE / CW);
   const chunkList = []; for (let cy = 0; cy < cyN; cy++) for (let cx = 0; cx < cxN; cx++) chunkList.push([cx, cy]);
-  if (chunkList.length > 110) chunkList.length = 110;   // the floor cache holds ~120 chunks; the rest are built on demand
   const zz = S.camera.zoom, vw = S.view.w / zz, vh = S.view.h / zz, worldW = w.w * TILE, worldH = w.h * TILE;
   let cols = Math.max(1, Math.ceil(worldW / vw)), rows = Math.max(1, Math.ceil(worldH / vh));
   while (cols * rows > 400) { cols = Math.ceil(cols * 0.8); rows = Math.ceil(rows * 0.8); }   // very large worlds: bigger steps
@@ -729,7 +741,7 @@ export async function preloadWorld(cb = () => {}) {
   }
   k = 0;
   for (const n of floors) { await until(() => floorImg(n)); await step('Floors ' + (++k) + ' / ' + floors.size); }
-  const fv = W.floorVersion(); if (chunkFloorVer !== fv) { chunkFloorVer = fv; chunks.clear(); }
+  syncFloors();
   k = 0;
   for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
   // Draw the entire world, region by region, exactly as the game will: this decodes everything, fills every cache and
