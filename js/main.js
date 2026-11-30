@@ -155,7 +155,7 @@ function setLite(v) { S.lite = !!v; rEma = 0; rSlow = 0; try { localStorage.setI
 function frame(t) {
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
   // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
-  if (S.started && raw < 0.5) { ema += (raw - ema) * 0.05; slow = ema > 0.024 ? slow + 1 : 0; if (slow > 45 && (S.q || 1) > 0.5) { S.q = Math.max(0.5, (S.q || 1) * 0.8); slow = 0; ema = 0.016; resize(); } }
+  if (S.started) { ema += (Math.min(raw, 0.5) - ema) * 0.15; slow = ema > 0.032 ? slow + 1 : 0; if (slow > 10 && (S.q || 1) > 0.3) { S.q = Math.max(0.3, (S.q || 1) * Math.max(0.5, Math.sqrt(0.025 / ema))); slow = 0; ema = 0.016; resize(); } }   // fast + proportional: even 2-4 fps (frames > 0.5 s count too) drops resolution within a second or two, down to 30%
   S.tick++;
   const tf0 = performance.now();
   if (S.started) {
