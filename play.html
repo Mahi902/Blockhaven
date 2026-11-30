@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Titan+One&display=block" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=2.43">
+<link rel="stylesheet" href="css/game.css?v=2.44">
 </head>
 <body>
 <div id="splash"><canvas id="spLogo" aria-label="mahi902"></canvas></div>
@@ -50,6 +50,23 @@
   var fl=document.fonts&&document.fonts.load?document.fonts.load('100px "Titan One"',T):Promise.resolve();
   fl.then(function(){fontOk=1;tryGo();},function(){fontOk=1;tryGo();});
   setTimeout(go,2500);
+})();
+</script>
+<script>/* boot failsafe: never leave the player on the splash screen. If the game has not started in 15s, or a script fails to load, drop the splash and show what went wrong with a Reload button */
+(function(){
+  window.__bhFail=function(msg){
+    if(window.__bhReady||window.__bhFailed)return;window.__bhFailed=1;
+    var s=document.getElementById('splash');if(s)s.classList.add('out');
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0f172a;color:#e2e8f0;font:600 16px sans-serif;text-align:center;padding:24px';
+    var t=document.createElement('div');t.textContent='Blockhaven could not start';
+    var m=document.createElement('div');m.style.cssText='font:400 13px monospace;color:#fda4af;max-width:90vw;word-break:break-word';m.textContent=String(msg||'Timed out while loading');
+    var b=document.createElement('button');b.textContent='Reload';b.style.cssText='padding:10px 22px;border:0;border-radius:10px;background:#22c55e;color:#04210d;font:700 16px sans-serif';
+    b.onclick=function(){try{if(window.caches)caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x);}));}).finally(function(){location.reload();});else location.reload();}catch(e){location.reload();}};
+    d.appendChild(t);d.appendChild(m);d.appendChild(b);document.body.appendChild(d);
+  };
+  setTimeout(function(){window.__bhFail('Timed out while loading (check your connection)');},15000);
+  addEventListener('error',function(e){if(e&&e.target&&e.target.tagName==='SCRIPT')window.__bhFail('Failed to load '+(e.target.src||'a script'));},true);
 })();
 </script>
 <div id="app">
@@ -113,11 +130,11 @@
 </div>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/jsQR.js"></script>
-<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.43", "./js/audio.js": "./js/audio.js?v=2.43", "./js/build.js": "./js/build.js?v=2.43", "./js/catalog.js": "./js/catalog.js?v=2.43", "./js/config.js": "./js/config.js?v=2.43", "./js/emotes.js": "./js/emotes.js?v=2.43", "./js/together.js": "./js/together.js?v=2.43", "./js/actions.js": "./js/actions.js?v=2.43", "./js/fx.js": "./js/fx.js?v=2.43", "./js/hair.js": "./js/hair.js?v=2.43", "./js/input.js": "./js/input.js?v=2.43", "./js/npc.js": "./js/npc.js?v=2.43", "./js/multiplayer.js": "./js/multiplayer.js?v=2.43", "./js/minimap.js": "./js/minimap.js?v=2.43", "./js/music.js": "./js/music.js?v=2.43", "./js/player.js": "./js/player.js?v=2.43", "./js/render.js": "./js/render.js?v=2.43", "./js/starter.js": "./js/starter.js?v=2.43", "./js/state.js": "./js/state.js?v=2.43", "./js/ui.js": "./js/ui.js?v=2.43", "./js/world.js": "./js/world.js?v=2.43", "./js/worlds.js": "./js/worlds.js?v=2.43"}}</script>
-<script type="module" src="js/main.js?v=2.43"></script>
+<script type="importmap">{"imports": {"./js/api.js": "./js/api.js?v=2.44", "./js/audio.js": "./js/audio.js?v=2.44", "./js/build.js": "./js/build.js?v=2.44", "./js/catalog.js": "./js/catalog.js?v=2.44", "./js/config.js": "./js/config.js?v=2.44", "./js/emotes.js": "./js/emotes.js?v=2.44", "./js/together.js": "./js/together.js?v=2.44", "./js/actions.js": "./js/actions.js?v=2.44", "./js/fx.js": "./js/fx.js?v=2.44", "./js/hair.js": "./js/hair.js?v=2.44", "./js/input.js": "./js/input.js?v=2.44", "./js/npc.js": "./js/npc.js?v=2.44", "./js/multiplayer.js": "./js/multiplayer.js?v=2.44", "./js/minimap.js": "./js/minimap.js?v=2.44", "./js/music.js": "./js/music.js?v=2.44", "./js/player.js": "./js/player.js?v=2.44", "./js/render.js": "./js/render.js?v=2.44", "./js/starter.js": "./js/starter.js?v=2.44", "./js/state.js": "./js/state.js?v=2.44", "./js/ui.js": "./js/ui.js?v=2.44", "./js/world.js": "./js/world.js?v=2.44", "./js/worlds.js": "./js/worlds.js?v=2.44"}}</script>
+<script type="module" src="js/main.js?v=2.44"></script>
 <script>/* stale-copy guard: if the server has a newer game version than this page is running, reload once to pick it up */
 addEventListener("load",function(){try{var m=document.querySelector('script[src*="main.js"]').src.match(/v=([\d.]+)/);if(!m)return;fetch("play.html?web&_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var n=t.match(/main\.js\?v=([\d.]+)/);if(n&&n[1]!==m[1]&&sessionStorage.getItem("bh-upd")!==n[1]){sessionStorage.setItem("bh-upd",n[1]);location.reload()}}).catch(function(){})}catch(e){}});
 </script>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.43").catch(function(){})});</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=2.44").catch(function(){})});</script>
 </body>
 </html>

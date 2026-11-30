@@ -253,7 +253,7 @@ async function boot() {
   requestAnimationFrame(frame);
   await warmUp();
   const left = Math.max(0, 2600 - (performance.now() - bootT0));
-  setTimeout(() => $('splash').classList.add('out'), left);
+  setTimeout(() => { window.__bhReady = true; $('splash').classList.add('out'); }, left);
 }
 
 // Everything the game needs for normal play, loaded while the splash screen is up.
@@ -460,4 +460,4 @@ function buildHome() {
   renderWorlds();
 }
 
-boot().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', '<pre style="position:fixed;inset:auto 8px 8px;color:#fda4af;z-index:99">Blockhaven failed to start: ' + String(e.message).replace(/</g, '&lt;') + '</pre>'); });
+boot().catch(e => { console.error(e); if (window.__bhFail) window.__bhFail(e && e.message ? e.message : e); });
