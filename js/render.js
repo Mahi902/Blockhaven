@@ -46,15 +46,16 @@ function floorImg(name) {
 // ---------------------------------------------------------------- ULTRA caches
 // Sprites: SVGs are rasterised once to a bitmap (2x) so drawing 1000s of them is a plain blit.
 const rast = new WeakMap();
-let rastBudget = 4, floorBudget = 3;
+let rastBudget = 4, floorBudget = 3, loadingPhase = false, rastBytes = 0;
+const RAST_MAX = 320e6;   // never hold more than ~320 MB of sprite bitmaps: a phone browser would kill the tab
 function spr(img, w, h) {
   if (S.camera.zoom * S.view.dpr > 2) return img;                   // zoomed far in: keep the crisp vector
   const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
   let r = rast.get(img);
   if (r && r.w === W2 && r.h === H2) return r.cv;
   if (W2 * H2 > 1.2e6) return img;
-  if (rastBudget <= 0) return img;   // too many new sprites this frame: spread the work over the next frames
-  rastBudget--;
+  if (rastBudget <= 0 || rastBytes > RAST_MAX) return img;   // too many new sprites this frame (or too much memory): spread the work / fall back
+  rastBudget--; rastBytes += W2 * H2 * 4;
   const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
   try { cv.getContext('2d').drawImage(img, 0, 0, W2, H2); } catch (e) { return img; }
   rast.set(img, { cv, w: W2, h: H2 }); return cv;
@@ -68,7 +69,7 @@ function floorChunk(cx, cy) {
   if (floorBudget <= 0) return rec || null;   // build a few chunks per frame, not all of a new area at once
   floorBudget--;
   if (!rec) {
-    if (chunks.size >= 220) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
+    if (chunks.size >= 120) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     rec = { cv, ok: false, tried: 0, used: 0, any: false }; chunks.set(k, rec);
   }
@@ -116,8 +117,8 @@ function sprRot(img, w, h, rot) {
   let m = rastR.get(img); if (!m) { m = [null, null, null, null]; rastR.set(img, m); }
   let cv = m[rot]; if (cv) return cv;
   const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
-  if (W2 * H2 > 1.2e6 || rastBudget <= 0) return null;
-  rastBudget--;
+  if (W2 * H2 > 1.2e6 || rastBudget <= 0 || rastBytes > RAST_MAX) return null;
+  rastBudget--; rastBytes += W2 * H2 * 4;
   const odd = rot & 1; cv = document.createElement('canvas'); cv.width = odd ? H2 : W2; cv.height = odd ? W2 : H2;
   try { const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); g.rotate(rot * Math.PI / 2); g.drawImage(img, -W2 / 2, -H2 / 2, W2, H2); } catch (e) { return null; }
   m[rot] = cv; return cv;
@@ -409,7 +410,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
 export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
   const build = S.mode === 'build';
-  rastBudget = 4; floorBudget = 3;
+  if (!loadingPhase) { rastBudget = 4; floorBudget = 3; }
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = '#0b1220'; c.fillRect(0, 0, canvas.width, canvas.height);
   c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (V.w / 2 - S.camera.x * z), dpr * (V.h / 2 - S.camera.y * z));
@@ -702,12 +703,16 @@ export async function preloadWorld(cb = () => {}) {
   for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH, 0);
   const CW = CH * TILE, cxN = Math.ceil(w.w * TILE / CW), cyN = Math.ceil(w.h * TILE / CW);
   const chunkList = []; for (let cy = 0; cy < cyN; cy++) for (let cx = 0; cx < cxN; cx++) chunkList.push([cx, cy]);
-  if (chunkList.length > 200) chunkList.length = 200;
-  const total = wanted.size + floors.size + chunkList.length || 1; let done = 0;
+  if (chunkList.length > 110) chunkList.length = 110;   // the floor cache holds ~120 chunks; the rest are built on demand
+  const zz = S.camera.zoom, vw = S.view.w / zz, vh = S.view.h / zz, worldW = w.w * TILE, worldH = w.h * TILE;
+  let cols = Math.max(1, Math.ceil(worldW / vw)), rows = Math.max(1, Math.ceil(worldH / vh));
+  while (cols * rows > 400) { cols = Math.ceil(cols * 0.8); rows = Math.ceil(rows * 0.8); }   // very large worlds: bigger steps
+  const total = wanted.size + floors.size + chunkList.length + cols * rows || 1; let done = 0;
+  const deadline = performance.now() + 90000;   // safety net: never hang the loading screen longer than 90 s
   let sliceAt = performance.now();
   const yieldNow = async (force) => { if (force || performance.now() - sliceAt > 8) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
   const step = async (label) => { done++; cb(done / total, label); await yieldNow(); };
-  const until = async (get, ms = 8000) => { const t0 = performance.now(); let v; while (!(v = get()) && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 25)); return v; };
+  const until = async (get, ms = 8000) => { const t0 = performance.now(); if (typeof deadline !== 'undefined' && t0 > deadline) ms = 0; let v; while (!(v = get()) && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 25)); return v; };
   cb(0, 'Starting...');
   for (const v of wanted.values()) getImage(v.d, v.color);        // start every download at once; processing below is one by one
   for (const n of floors) floorImg(n);
@@ -722,5 +727,19 @@ export async function preloadWorld(cb = () => {}) {
   const fv = W.floorVersion(); if (chunkFloorVer !== fv) { chunkFloorVer = fv; chunks.clear(); }
   k = 0;
   for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
+  // Draw the entire world, region by region, exactly as the game will: this decodes everything, fills every cache and
+  // warms the GPU textures, so playing afterwards never has to build anything.
+  const cam0 = { x: S.camera.x, y: S.camera.y }; loadingPhase = true; k = 0;
+  try {
+    for (let r = 0; r < rows; r++) for (let c2 = 0; c2 < cols; c2++) {
+      k++;
+      if (performance.now() < deadline) {
+        S.camera.x = Math.min(worldW, (c2 + 0.5) * worldW / cols); S.camera.y = Math.min(worldH, (r + 0.5) * worldH / rows);
+        rastBudget = 1e9; floorBudget = 1e9;
+        try { render(); } catch (e) { /* ignore */ }
+      }
+      await step('Drawing the world ' + k + ' / ' + cols * rows); await yieldNow(true);
+    }
+  } finally { loadingPhase = false; S.camera.x = cam0.x; S.camera.y = cam0.y; }
   rastBudget = 4; floorBudget = 3; cb(1, 'Ready'); await yieldNow(true);
 }
