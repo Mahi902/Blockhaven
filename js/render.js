@@ -187,8 +187,16 @@ function bakeChunk(k, force) {
   if (ok) { bake.sig.set(k, sc.sigs.get(k)); sc.stale.delete(k); bake.tries.delete(k); }
   return ok;
 }
+function drawFloorsLite(c, gx0, gy0, gx1, gy1) {   // LITE: the old per-tile floors, touching only the pixels that really have floor
+  const f = W.world.floors, x0 = Math.max(0, Math.floor(gx0 / TILE)), x1 = Math.min(W.world.w - 1, Math.floor(gx1 / TILE)), y0 = Math.max(0, Math.floor(gy0 / TILE)), y1 = Math.min(W.world.h - 1, Math.floor(gy1 / TILE));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const n = f[x + ',' + y]; if (!n) continue;
+    const img = floorImg(n);
+    if (img) c.drawImage(img, x * TILE, y * TILE, TILE + 0.6, TILE + 0.6); else { c.fillStyle = COLOR_HEX[n] || '#777'; c.fillRect(x * TILE, y * TILE, TILE, TILE); }
+  }
+}
 function prepareBake(x0, y0, x1, y1, z) {
-  if (S.mode === 'build') return false;                                       // while building, items change constantly: draw them live
+  if (S.lite || S.mode === 'build') return false;     // lite / build: items are drawn directly                                       // while building, items change constantly: draw them live
   if (z * (S.view.dpr || 1) > bake.scale * 1.3) return false;                  // zoomed past the baked resolution: draw sharp vectors (few items on screen then)
   const t0 = performance.now(), lim = loadingPhase ? 1e9 : 9; let ok = true;
   const cx0 = Math.max(0, Math.floor(x0 / BCW)), cx1 = Math.floor(x1 / BCW), cy0 = Math.max(0, Math.floor(y0 / BCW)), cy1 = Math.floor(y1 / BCW);
@@ -484,6 +492,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
 // ---------------------------------------------------------------- main render
 export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
+  const PH = S.ph || (S.ph = {}); let _pt = performance.now(); const mark = n => { const t = performance.now(); PH[n] = t - _pt; _pt = t; };
   const build = S.mode === 'build';
   if (!loadingPhase) { rastBudget = 4; floorBudget = 3; }
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -504,10 +513,12 @@ export function render() {
   if (gx1 > gx0 && gy1 > gy0) c.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
   c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 4 / z; c.strokeRect(0, 0, worldW, worldH);
 
-  // floors: one blit per cached 8x8 chunk
-  const fv = W.floorVersion();
-  syncFloors();
+  mark('ground');
   const CW = CH * TILE;
+  if (S.lite) { drawFloorsLite(c, gx0, gy0, gx1, gy1); Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
+  else {
+  // floors: one blit per cached 8x8 chunk
+  syncFloors();
   for (let cy = Math.max(0, Math.floor(gy0 / CW)); cy <= Math.floor(gy1 / CW); cy++) {
     for (let cx = Math.max(0, Math.floor(gx0 / CW)); cx <= Math.floor(gx1 / CW); cx++) {
       const rec = floorChunk(cx, cy);
@@ -518,6 +529,8 @@ export function render() {
   // prefetch: paint the ring of chunks just outside the view with whatever budget is left, so running into them is free
   { const x0 = Math.max(0, Math.floor(gx0 / CW) - 1), x1 = Math.floor(gx1 / CW) + 1, y0 = Math.max(0, Math.floor(gy0 / CW) - 1), y1 = Math.floor(gy1 / CW) + 1;
     for (let cy = y0; cy <= y1 && floorBudget > 0; cy++) for (let cx = x0; cx <= x1 && floorBudget > 0; cx++) if (cx * CW < worldW && cy * CW < worldH) floorChunk(cx, cy); }
+  }
+  mark('floors');
 
   // grid (build mode), only the visible lines
   if (build) {
@@ -529,10 +542,12 @@ export function render() {
   }
 
   // only what is on screen: cached static list + the handful of moving things merged in depth order
+  mark('grid');
   const SS = staticSet();
   const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
   const tiny = z < 0.12;
   for (const E of SS.edges) { if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
+  mark('edges');
   const dyn = [];
   const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
   const lb = y => { let a = 0, b = ents.length; while (a < b) { const m = (a + b) >> 1; if (ents[m].y < y) a = m + 1; else b = m; } return a; };
@@ -589,6 +604,7 @@ export function render() {
     while (di < dyn.length) drawDyn(dyn[di++]);
   }
   warmSprites();
+  mark('items');
 
   // soft light from lamps / screens (cached gradient sprites)
   const gl = glows(ex0, ey0, ex1, ey1);
@@ -598,6 +614,7 @@ export function render() {
     c.restore();
   }
 
+  mark('lights');
   drawCeilings(c, build);
 
   // selection / build helpers
@@ -803,6 +820,7 @@ export async function preloadWorld(cb = () => {}) {
   const zz = S.camera.zoom, vw = S.view.w / zz, vh = S.view.h / zz, worldW = w.w * TILE, worldH = w.h * TILE;
   let cols = Math.max(1, Math.ceil(worldW / vw)), rows = Math.max(1, Math.ceil(worldH / vh));
   while (cols * rows > 400) { cols = Math.ceil(cols * 0.8); rows = Math.ceil(rows * 0.8); }   // very large worlds: bigger steps
+  if (S.lite) { chunkList.length = 0; cols = 0; rows = 0; }   // lite mode draws floors/items directly: nothing to pre-build
   let total = wanted.size + floors.size + chunkList.length + cols * rows || 1; let done = 0;
   const deadline = performance.now() + 90000;   // safety net: never hang the loading screen longer than 90 s
   let sliceAt = performance.now();
@@ -823,7 +841,7 @@ export async function preloadWorld(cb = () => {}) {
   syncFloors();
   k = 0;
   for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
-  {   // bake every still piece of furniture into the world layer, chunk by chunk
+  if (!S.lite) {   // bake every still piece of furniture into the world layer, chunk by chunk
     const SSp = staticSet(); const bk = [...SSp.lists.keys()]; total += bk.length; k = 0;
     for (const key of bk) { try { bakeChunk(key, true); } catch (e) { /* ignore */ } await step('Painting the world ' + (++k) + ' / ' + bk.length); await yieldNow(true); }
   }

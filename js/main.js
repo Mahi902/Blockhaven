@@ -150,6 +150,8 @@ function closeChat() { chatOpen = false; applyChat(); $('chatInput').blur(); }
 
 
 let last = 0, ema = 0.016, slow = 0;
+let rEma = 0, rSlow = 0;
+function setLite(v) { S.lite = !!v; rEma = 0; rSlow = 0; try { localStorage.setItem('bh_lite', v ? '1' : '0'); } catch (e) { /* ignore */ } }
 function frame(t) {
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
   // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
@@ -174,7 +176,10 @@ function frame(t) {
   }
   const tf1 = performance.now();
   render();
-  perfTick(raw, tf1 - tf0, performance.now() - tf1);
+  const rms = performance.now() - tf1;
+  perfTick(raw, tf1 - tf0, rms);
+  // auto LITE: if drawing itself keeps taking >20 ms (CPU-rendered canvas, big screen...) switch to the lighter renderer for good on this device
+  if (S.started && !S.lite && rms < 400) { rEma += (rms - rEma) * 0.1; rSlow = rEma > 20 ? rSlow + (rEma > 50 ? 3 : 1) : 0; if (rSlow > 40) { setLite(true); rSlow = 0; } }
   requestAnimationFrame(frame);
 }
 
@@ -182,6 +187,8 @@ const bootT0 = performance.now();
 async function boot() {
   const canvas = $('game');
   initRender(canvas);
+  try { S.lite = localStorage.getItem('bh_lite') === '1'; } catch (e) { /* ignore */ }
+  if (/[?&]lite\b/.test(location.search)) S.lite = true; if (/[?&]full\b/.test(location.search)) S.lite = false;
   window.addEventListener('resize', () => { resize(); clampCamera(); });
   try {
     const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || 'null');
@@ -222,7 +229,7 @@ async function boot() {
   document.querySelectorAll('img[src^="img/"]').forEach(im => { const s = im.getAttribute('src'); if (!s.includes('?')) im.setAttribute('src', s + '?v=' + VERSION); });   // static images too
   try { localStorage.setItem('bh_app_version', VERSION); } catch (e) {}   // lets the website tell whether this installed app is outdated
   const vt = $('verTag'); vt.style.cursor = 'pointer'; vt.style.pointerEvents = 'auto'; vt.title = 'Click to check for updates';
-  perfInit(); let taps = 0, tapT = 0;
+  perfInit(() => setLite(!S.lite)); let taps = 0, tapT = 0;
   vt.addEventListener('click', () => { const n = performance.now(); taps = n - tapT < 1500 ? taps + 1 : 1; tapT = n; if (taps >= 5) { taps = 0; perfToggle(); } });   // 5 taps: performance overlay
   let checking = false;
   vt.addEventListener('click', async () => {      // check for a newer version; if there is one, refresh every cached file and reload
