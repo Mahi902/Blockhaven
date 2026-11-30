@@ -110,22 +110,37 @@ function staticSet(vx0, vy0, vx1, vy1) {
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
   sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
 }
+const rastR = new WeakMap();   // img -> [_, rot90, rot180, rot270] pre-rotated bitmaps: rotated items become a plain blit (no save/rotate/restore)
+function sprRot(img, w, h, rot) {
+  if (S.camera.zoom * S.view.dpr > 2) return null;
+  let m = rastR.get(img); if (!m) { m = [null, null, null, null]; rastR.set(img, m); }
+  let cv = m[rot]; if (cv) return cv;
+  const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
+  if (W2 * H2 > 1.2e6 || rastBudget <= 0) return null;
+  rastBudget--;
+  const odd = rot & 1; cv = document.createElement('canvas'); cv.width = odd ? H2 : W2; cv.height = odd ? W2 : H2;
+  try { const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); g.rotate(rot * Math.PI / 2); g.drawImage(img, -W2 / 2, -H2 / 2, W2, H2); } catch (e) { return null; }
+  m[rot] = cv; return cv;
+}
 let warmAt = 0;
 function warmSprites() {   // idle work: request + rasterise sprites of everything around the view (incl. the ring ahead), a few per frame
   rastBudget = 3; const ents = sc.ents; let n = 0;
   while (warmAt < ents.length && rastBudget > 0 && n++ < 40) {
     const E = ents[warmAt++], it = E.it; if (it.state || it.type === 'hammock') continue;
-    const img = getImage(E.d, it.color); if (img) spr(img, E.w, E.h);
+    const img = getImage(E.d, it.color); if (!img) continue;
+    if (E.rot & 3) sprRot(img, E.w, E.h, E.rot & 3); else spr(img, E.w, E.h);
   }
 }
 function drawEnt(c, E) {
   const it = E.it;
   if (it.state || it.type === 'hammock') { drawItem(c, it); return; }   // animated / stateful pieces keep the full path
   if (it.type === 'cat') return;
-  const img = getImage(E.d, it.color); if (!img) return;
-  const im = spr(img, E.w, E.h);
-  if ((E.rot & 3) === 0) c.drawImage(im, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h);   // no save/translate/rotate for the common case
-  else { c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(im, -E.w / 2, -E.h / 2, E.w, E.h); c.restore(); }
+  let img = E.img; if (!img) { img = getImage(E.d, it.color); if (!img) return; E.img = img; }   // resolved once per entry, not per frame
+  const r = E.rot & 3;
+  if (r === 0) { c.drawImage(spr(img, E.w, E.h), E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); return; }
+  const rc = sprRot(img, E.w, E.h, r);
+  if (rc) { if (r === 2) c.drawImage(rc, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); else c.drawImage(rc, E.cx - E.h / 2, E.cy - E.w / 2, E.h, E.w); return; }
+  c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(spr(img, E.w, E.h), -E.w / 2, -E.h / 2, E.w, E.h); c.restore();
 }
 // Lamp glows / night holes are pre-rendered gradient sprites, so a light is one drawImage, not a new gradient per frame.
 const glowSp = new Map();
@@ -682,9 +697,9 @@ function drawTags(c) {
  *  (time-sliced so the loading screen keeps animating). Afterwards nothing is built on the fly, so entering causes no lag. */
 export async function preloadWorld(cb = () => {}) {
   const w = W.world, wanted = new Map(), floors = new Set(Object.values(w.floors || {}));
-  const add = (type, color, wf, hf) => { const d = catalog.get(type); if (!d) return; const k = type + '|' + color; if (!wanted.has(k)) wanted.set(k, { d, color, w: wf(d), h: hf(d) }); };
-  for (const it of w.items) add(it.type, it.color, d => d.w * TILE, d => d.h * TILE);
-  for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH);
+  const add = (type, color, wf, hf, rot) => { const d = catalog.get(type); if (!d) return; const k = type + '|' + color; let v = wanted.get(k); if (!v) { v = { d, color, w: wf(d), h: hf(d), rots: new Set() }; wanted.set(k, v); } v.rots.add(rot); };
+  for (const it of w.items) add(it.type, it.color, d => d.w * TILE, d => d.h * TILE, (it.rot || 0) & 3);
+  for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH, 0);
   const CW = CH * TILE, cxN = Math.ceil(w.w * TILE / CW), cyN = Math.ceil(w.h * TILE / CW);
   const chunkList = []; for (let cy = 0; cy < cyN; cy++) for (let cx = 0; cx < cxN; cx++) chunkList.push([cx, cy]);
   if (chunkList.length > 200) chunkList.length = 200;
@@ -699,7 +714,7 @@ export async function preloadWorld(cb = () => {}) {
   const prevZ = S.camera.zoom; let k = 0;
   for (const v of wanted.values()) {
     const img = await until(() => getImage(v.d, v.color));
-    if (img) { rastBudget = 1e9; try { spr(img, v.w, v.h); } catch (e) { /* ignore */ } }
+    if (img) { rastBudget = 1e9; try { for (const r of v.rots) { if (r) sprRot(img, v.w, v.h, r); else spr(img, v.w, v.h); } } catch (e) { /* ignore */ } }
     await step('Furniture ' + (++k) + ' / ' + wanted.size);
   }
   k = 0;
