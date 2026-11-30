@@ -46,12 +46,15 @@ function floorImg(name) {
 // ---------------------------------------------------------------- ULTRA caches
 // Sprites: SVGs are rasterised once to a bitmap (2x) so drawing 1000s of them is a plain blit.
 const rast = new WeakMap();
+let rastBudget = 4, floorBudget = 3;
 function spr(img, w, h) {
   if (S.camera.zoom * S.view.dpr > 2) return img;                   // zoomed far in: keep the crisp vector
   const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
   let r = rast.get(img);
   if (r && r.w === W2 && r.h === H2) return r.cv;
   if (W2 * H2 > 1.2e6) return img;
+  if (rastBudget <= 0) return img;   // too many new sprites this frame: spread the work over the next frames
+  rastBudget--;
   const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
   try { cv.getContext('2d').drawImage(img, 0, 0, W2, H2); } catch (e) { return img; }
   rast.set(img, { cv, w: W2, h: H2 }); return cv;
@@ -62,12 +65,16 @@ function floorChunk(cx, cy) {
   const k = cy * 1024 + cx; let rec = chunks.get(k);
   if (rec && rec.ok) { rec.used = S.tick; return rec; }
   if (rec && S.tick - rec.tried < 8) { rec.used = S.tick; return rec; }
+  if (floorBudget <= 0) return rec || null;   // build a few chunks per frame, not all of a new area at once
+  floorBudget--;
   if (!rec) {
-    if (chunks.size >= 48) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
-    const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(CH * TILE * CS);
+    if (chunks.size >= 220) { let old = null; for (const [kk, v] of chunks) if (!old || v.used < old[1].used) old = [kk, v]; chunks.delete(old[0]); }
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     rec = { cv, ok: false, tried: 0, used: 0, any: false }; chunks.set(k, rec);
   }
   rec.tried = S.tick; rec.used = S.tick;
+  if (rec.empty === undefined) { rec.empty = true; for (let y = 0; y < CH && rec.empty; y++) for (let x = 0; x < CH; x++) if (W.world.floors[`${cx * CH + x},${cy * CH + y}`]) { rec.empty = false; break; } if (rec.empty) { rec.cv.width = rec.cv.height = 1; rec.ok = true; rec.any = false; return rec; } }
+  if (rec.cv.width < 4) rec.cv.width = rec.cv.height = Math.ceil(CH * TILE * CS);
   const g = rec.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, rec.cv.width, rec.cv.height);
   g.setTransform(CS, 0, 0, CS, 0, 0);
   let ready = true; rec.any = false;
@@ -84,9 +91,9 @@ const bufI = [], bufE = [];
 // ---------------------------------------------------------------- ULTRA-2 caches
 // Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
 // instead of every frame; per frame only the few moving things (players, bots) are merged into it.
-const SB = 192, sc = { w: null, v: -1, n: -1, k: '', ents: [], edges: [], showers: [] };
+const SB = 384, sc = { w: null, v: -1, n: -1, k: '', ents: [], edges: [], showers: [] };
 function staticSet(vx0, vy0, vx1, vy1) {
-  const a = Math.floor(vx0 / SB) * SB, b = Math.floor(vy0 / SB) * SB, c2 = Math.ceil(vx1 / SB) * SB, d2 = Math.ceil(vy1 / SB) * SB;
+  const a = Math.floor((vx0 - 200) / SB) * SB, b = Math.floor((vy0 - 200) / SB) * SB, c2 = Math.ceil((vx1 + 200) / SB) * SB, d2 = Math.ceil((vy1 + 200) / SB) * SB;   // extra ring = items ahead of you are indexed and warmed before you arrive
   const k = a + ',' + b + ',' + c2 + ',' + d2;
   if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size && sc.k === k) return sc;
   sc.w = W.world; sc.v = W.version; sc.n = catalog.size; sc.k = k;
@@ -101,7 +108,15 @@ function staticSet(vx0, vy0, vx1, vy1) {
   ents.sort((p1, p2) => p1.y - p2.y);
   const edges = [];
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
-  sc.ents = ents; sc.edges = edges; sc.showers = showers; return sc;
+  sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
+}
+let warmAt = 0;
+function warmSprites() {   // idle work: request + rasterise sprites of everything around the view (incl. the ring ahead), a few per frame
+  rastBudget = 3; const ents = sc.ents; let n = 0;
+  while (warmAt < ents.length && rastBudget > 0 && n++ < 40) {
+    const E = ents[warmAt++], it = E.it; if (it.state || it.type === 'hammock') continue;
+    const img = getImage(E.d, it.color); if (img) spr(img, E.w, E.h);
+  }
 }
 function drawEnt(c, E) {
   const it = E.it;
@@ -379,6 +394,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
 export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
   const build = S.mode === 'build';
+  rastBudget = 4; floorBudget = 3;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = '#0b1220'; c.fillRect(0, 0, canvas.width, canvas.height);
   c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (V.w / 2 - S.camera.x * z), dpr * (V.h / 2 - S.camera.y * z));
@@ -404,9 +420,12 @@ export function render() {
   for (let cy = Math.max(0, Math.floor(gy0 / CW)); cy <= Math.floor(gy1 / CW); cy++) {
     for (let cx = Math.max(0, Math.floor(gx0 / CW)); cx <= Math.floor(gx1 / CW); cx++) {
       const rec = floorChunk(cx, cy);
-      if (rec.any) c.drawImage(rec.cv, cx * CW, cy * CW, CW, CW);
+      if (rec && rec.any) c.drawImage(rec.cv, cx * CW, cy * CW, CW, CW);
     }
   }
+  // prefetch: paint the ring of chunks just outside the view with whatever budget is left, so running into them is free
+  { const x0 = Math.max(0, Math.floor(gx0 / CW) - 1), x1 = Math.floor(gx1 / CW) + 1, y0 = Math.max(0, Math.floor(gy0 / CW) - 1), y1 = Math.floor(gy1 / CW) + 1;
+    for (let cy = y0; cy <= y1 && floorBudget > 0; cy++) for (let cx = x0; cx <= x1 && floorBudget > 0; cx++) if (cx * CW < worldW && cy * CW < worldH) floorChunk(cx, cy); }
 
   // grid (build mode), only the visible lines
   if (build) {
@@ -457,6 +476,7 @@ export function render() {
     drawEnt(c, E);
   }
   while (di < dyn.length) drawDyn(dyn[di++]);
+  warmSprites();
 
   // soft light from lamps / screens (cached gradient sprites)
   const gl = glows(ex0, ey0, ex1, ey1);
