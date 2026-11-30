@@ -9,7 +9,7 @@ import { stopMusic } from './music.js';
 import { loadEmotes, mountTray } from './emotes.js';
 import { initTogether, tickTogether, nearestPartner } from './together.js';
 import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites, customFor, loadCustomCharacters, applyCustomName, customLoading } from './player.js';
-import { initRender, render, resize } from './render.js';
+import { initRender, render, resize, preloadWorld } from './render.js';
 import { initInput, setZoom, clampCamera } from './input.js';
 import { updateActions } from './actions.js';
 import * as B from './build.js';
@@ -208,7 +208,7 @@ async function boot() {
   syncBar();
   Wm.init(); curId = Wm.last(); buildLook(); buildHome();
   $('startBtn').addEventListener('click', start);
-  MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start(); MPm.onHostStart(); }, startGuest });
+  MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
   const tabs = { Play: ['tabPlay', 'panePlayTitle'], Look: ['tabLook', 'paneLook'] };
@@ -298,7 +298,23 @@ function buildLook() {
 
 function savePlayer() { try { localStorage.setItem(PLAYER_KEY, JSON.stringify({ name: S.player.name, look: S.player.look })); } catch (e) { /* ignore */ } }
 
-function start() {
+let loadEl = null, entering = false;
+async function loadingScreen() {
+  if (!loadEl) {
+    loadEl = document.createElement('div'); loadEl.id = 'loadScreen';
+    loadEl.innerHTML = '<div class="ls-box"><div class="ls-title">Loading world...</div><div class="ls-bar"><i></i></div><div class="ls-sub"></div></div>';
+    document.body.appendChild(loadEl);
+  }
+  const bar = loadEl.querySelector('i'), sub = loadEl.querySelector('.ls-sub');
+  bar.style.width = '0%'; loadEl.classList.remove('out');
+  try { await preloadWorld((f, t) => { bar.style.width = Math.round(f * 100) + '%'; sub.textContent = t; }); } catch (e) { console.warn('[load]', e); }
+}
+function finishLoading() { if (loadEl) loadEl.classList.add('out'); }
+async function start() {
+  if (entering) return; entering = true;
+  try { await start0(); } finally { entering = false; }
+}
+async function start0() {
   stopMusic();
   S.player.name = $('nameInput').value.trim() || 'Guest';
   savePlayer(); applyCustomName();
@@ -310,18 +326,22 @@ function start() {
   B.setMode('play'); placeAtSpawn();
   S.camera.x = S.player.x; S.camera.y = S.player.y;
   syncBar();
+  await loadingScreen();
   S.started = true;
   $('intro').classList.add('hidden');
+  finishLoading();
 }
 
-function startGuest(snap) {
+async function startGuest(snap) {
   stopMusic(); closeModal();
   W.useKey(null); W.applySnapshot(snap);
   S.player.seat = null; S.player.emote = null; S.path = null; S.pendingInteract = null; S.selected = null;
   B.setMode('play'); placeAtSpawn();
   S.camera.x = S.player.x; S.camera.y = S.player.y;
+  await loadingScreen();
   S.started = true; syncBar();
   $('intro').classList.add('hidden');
+  finishLoading();
 }
 
 function exitToMenu() {

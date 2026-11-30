@@ -299,10 +299,15 @@ function guestGot(m) {
   else if (m.t === 'kick') { toast('You were removed by the host', 3500); leave(true); }
   else if (m.t === 'end') { toast('The host ended the session', 3500); leave(true); }
 }
+let joining = false;
 function enterGuest(snap) {
-  if (S.started) return;
-  try { MP.starting = true; closeModal(); hooks.startGuest(snap || MP.snap); S.npcGuest = true; startLoops(); W.listeners.push(onWorldChange); send(MP.dc, { t: 'ready' }); }
-  catch (e) { console.error(e); MP.starting = false; toast('Could not enter the world: ' + e.message, 6000); }
+  if (S.started || joining) return;   // the host re-sends 'start' until we are ready: ignore it while the world is still loading
+  joining = true;
+  const fail = e => { joining = false; console.error(e); MP.starting = false; toast('Could not enter the world: ' + e.message, 6000); };
+  try {
+    MP.starting = true; closeModal();
+    Promise.resolve(hooks.startGuest(snap || MP.snap)).then(() => { joining = false; S.npcGuest = true; startLoops(); W.listeners.push(onWorldChange); send(MP.dc, { t: 'ready' }); }).catch(fail);   // joins once the world has fully loaded
+  } catch (e) { fail(e); }
 }
 function lobbyGuest() {
   if (S.started) return;

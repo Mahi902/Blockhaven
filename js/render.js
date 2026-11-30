@@ -677,3 +677,35 @@ function drawTags(c) {
     c.globalAlpha = 1;
   }
 }
+
+/** Loads a whole world before the player joins: every sprite and floor picture is fetched, then rasterised / painted ONE BY ONE
+ *  (time-sliced so the loading screen keeps animating). Afterwards nothing is built on the fly, so entering causes no lag. */
+export async function preloadWorld(cb = () => {}) {
+  const w = W.world, wanted = new Map(), floors = new Set(Object.values(w.floors || {}));
+  const add = (type, color, wf, hf) => { const d = catalog.get(type); if (!d) return; const k = type + '|' + color; if (!wanted.has(k)) wanted.set(k, { d, color, w: wf(d), h: hf(d) }); };
+  for (const it of w.items) add(it.type, it.color, d => d.w * TILE, d => d.h * TILE);
+  for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH);
+  const CW = CH * TILE, cxN = Math.ceil(w.w * TILE / CW), cyN = Math.ceil(w.h * TILE / CW);
+  const chunkList = []; for (let cy = 0; cy < cyN; cy++) for (let cx = 0; cx < cxN; cx++) chunkList.push([cx, cy]);
+  if (chunkList.length > 200) chunkList.length = 200;
+  const total = wanted.size + floors.size + chunkList.length || 1; let done = 0;
+  let sliceAt = performance.now();
+  const yieldNow = async (force) => { if (force || performance.now() - sliceAt > 8) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
+  const step = async (label) => { done++; cb(done / total, label); await yieldNow(); };
+  const until = async (get, ms = 8000) => { const t0 = performance.now(); let v; while (!(v = get()) && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 25)); return v; };
+  cb(0, 'Starting...');
+  for (const v of wanted.values()) getImage(v.d, v.color);        // start every download at once; processing below is one by one
+  for (const n of floors) floorImg(n);
+  const prevZ = S.camera.zoom; let k = 0;
+  for (const v of wanted.values()) {
+    const img = await until(() => getImage(v.d, v.color));
+    if (img) { rastBudget = 1e9; try { spr(img, v.w, v.h); } catch (e) { /* ignore */ } }
+    await step('Furniture ' + (++k) + ' / ' + wanted.size);
+  }
+  k = 0;
+  for (const n of floors) { await until(() => floorImg(n)); await step('Floors ' + (++k) + ' / ' + floors.size); }
+  const fv = W.floorVersion(); if (chunkFloorVer !== fv) { chunkFloorVer = fv; chunks.clear(); }
+  k = 0;
+  for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
+  rastBudget = 4; floorBudget = 3; cb(1, 'Ready'); await yieldNow(true);
+}
