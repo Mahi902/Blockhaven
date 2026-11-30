@@ -99,7 +99,7 @@ const bufI = [], bufE = [];
 // ---------------------------------------------------------------- ULTRA-2 caches
 // Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
 // instead of every frame; per frame only the few moving things (players, bots) are merged into it.
-const sc = { w: null, v: -1, n: -1, ents: [], edges: [], showers: [], maxR: 0 };
+const sc = { w: null, v: -1, n: -1, ents: [], edges: [], showers: [], maxR: 0, lists: new Map(), sigs: new Map(), stale: new Set() };
 let sLo = 0, sHi = 0;
 // The WHOLE world's draw list is built once (sorted by depth) and stays resident; a frame only reads the visible slice of it.
 function staticSet() {
@@ -116,6 +116,17 @@ function staticSet() {
   }
   ents.sort((p1, p2) => p1.y - p2.y);
   let maxR = 0; for (const e of ents) if (e.r > maxR) maxR = e.r; sc.maxR = maxR;
+  const lists = new Map(), sigs = new Map();
+  for (const E of ents) {
+    E.dyn = E.it.type === 'hammock' || live(E.it); E.baked = !E.dyn && E.it.type !== 'cat';
+    if (!E.baked) continue;
+    const x0 = Math.max(0, Math.floor((E.cx - E.r) / BCW)), x1 = Math.floor((E.cx + E.r) / BCW), y0 = Math.max(0, Math.floor((E.cy - E.r) / BCW)), y1 = Math.floor((E.cy + E.r) / BCW);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const k = cy * 1024 + cx; let l = lists.get(k); if (!l) { l = []; lists.set(k, l); sigs.set(k, ''); } l.push(E); sigs.set(k, sigs.get(k) + E.it.id + ':' + E.it.x + ',' + E.it.y + ',' + E.it.rot + ',' + E.it.color + ',' + E.it.type + '|'); }
+  }
+  sc.lists = lists; sc.sigs = sigs;
+  const bs = bakeScale(); if (bake.w !== W.world || bake.scale !== bs) bakeReset(bs);
+  sc.stale = new Set(); for (const [k, sg] of sigs) if (bake.sig.get(k) !== sg) sc.stale.add(k);   // only chunks whose furniture really changed get repainted
+  for (const k of [...bake.cv.keys()]) if (!lists.has(k)) { bake.cv.delete(k); bake.sig.delete(k); }
   const edges = [];
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
   sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
@@ -132,25 +143,72 @@ function sprRot(img, w, h, rot) {
   try { const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); g.rotate(rot * Math.PI / 2); g.drawImage(img, -W2 / 2, -H2 / 2, W2, H2); } catch (e) { return null; }
   m[rot] = cv; return cv;
 }
+// An item whose state is just {} (every freshly placed piece) is NOT stateful: only a non-empty state needs the slow animated path.
+function live(it) { const st = it.state; if (!st) return false; for (const k in st) return true; return false; }
 let warmAt = 0;
 function warmSprites() {   // idle work: request + rasterise sprites of everything around the view (incl. the ring ahead), a few per frame
   rastBudget = 3; const ents = sc.ents; let n = 0;
   while (warmAt < ents.length && rastBudget > 0 && n++ < 40) {
-    const E = ents[warmAt++], it = E.it; if (it.state || it.type === 'hammock') continue;
+    const E = ents[warmAt++], it = E.it; if (it.type === 'hammock' || live(it)) continue;
     const img = getImage(E.d, it.color); if (!img) continue;
     if (E.rot & 3) sprRot(img, E.w, E.h, E.rot & 3); else spr(img, E.w, E.h);
   }
 }
 function drawEnt(c, E) {
   const it = E.it;
-  if (it.state || it.type === 'hammock') { drawItem(c, it); return; }   // animated / stateful pieces keep the full path
-  if (it.type === 'cat') return;
-  let img = E.img; if (!img) { img = getImage(E.d, it.color); if (!img) return; E.img = img; }   // resolved once per entry, not per frame
+  if (it.type === 'hammock' || live(it)) { drawItem(c, it); return true; }   // animated / stateful pieces keep the full path
+  if (it.type === 'cat') return true;
+  let img = E.img; if (!img) { img = getImage(E.d, it.color); if (!img) return false; E.img = img; }   // resolved once per entry, not per frame
   const r = E.rot & 3;
-  if (r === 0) { c.drawImage(spr(img, E.w, E.h), E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); return; }
+  if (r === 0) { c.drawImage(spr(img, E.w, E.h), E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); return true; }
   const rc = sprRot(img, E.w, E.h, r);
-  if (rc) { if (r === 2) c.drawImage(rc, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); else c.drawImage(rc, E.cx - E.h / 2, E.cy - E.w / 2, E.h, E.w); return; }
-  c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(spr(img, E.w, E.h), -E.w / 2, -E.h / 2, E.w, E.h); c.restore();
+  if (rc) { if (r === 2) c.drawImage(rc, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); else c.drawImage(rc, E.cx - E.h / 2, E.cy - E.w / 2, E.h, E.w); return true; }
+  c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(spr(img, E.w, E.h), -E.w / 2, -E.h / 2, E.w, E.h); c.restore(); return true;
+}
+// ---- BAKED WORLD LAYER: all still furniture is painted once into 16x16-tile chunk bitmaps; a frame blits the few visible chunks
+// and only draws the moving / animated things live (re-drawing any furniture standing in front of them so depth stays right).
+const BCT = 16, BCW = BCT * TILE, bake = { w: null, scale: 0, cv: new Map(), sig: new Map() };
+function bakeScale() { const px = W.world.w * TILE * W.world.h * TILE; return Math.max(0.4, Math.min(Math.min(2, Math.max(1, window.devicePixelRatio || 1)), Math.sqrt(220e6 / 4 / px))); }
+function bakeReset(sc2) { bake.cv.clear(); bake.sig.clear(); bake.scale = sc2; bake.w = W.world; }
+function bakeChunk(k) {
+  const l = sc.lists.get(k); if (!l) { bake.cv.delete(k); bake.sig.delete(k); sc.stale.delete(k); return true; }
+  const cx = k & 1023, cy = k >> 10, px = Math.ceil(BCW * bake.scale);
+  let cv = bake.cv.get(k); if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; bake.cv.set(k, cv); }
+  const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px);
+  g.setTransform(bake.scale, 0, 0, bake.scale, -cx * BCW * bake.scale, -cy * BCW * bake.scale);
+  const rb = rastBudget; rastBudget = 1e9; let ok = true;
+  for (const E of l) if (!drawEnt(g, E)) ok = false;
+  rastBudget = rb;
+  if (ok) { bake.sig.set(k, sc.sigs.get(k)); sc.stale.delete(k); }
+  return ok;
+}
+function prepareBake(x0, y0, x1, y1, z) {
+  if (S.mode === 'build') return false;                                       // while building, items change constantly: draw them live
+  if (z * (S.view.dpr || 1) > bake.scale * 1.3) return false;                  // zoomed past the baked resolution: draw sharp vectors (few items on screen then)
+  const t0 = performance.now(), lim = loadingPhase ? 1e9 : 9; let ok = true;
+  const cx0 = Math.max(0, Math.floor(x0 / BCW)), cx1 = Math.floor(x1 / BCW), cy0 = Math.max(0, Math.floor(y0 / BCW)), cy1 = Math.floor(y1 / BCW);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+    const k = cy * 1024 + cx; if (!sc.lists.has(k)) continue;
+    if (sc.stale.has(k)) { if (performance.now() - t0 < lim) bakeChunk(k); if (sc.stale.has(k)) ok = false; }
+  }
+  if (ok) for (const k of sc.stale) { if (performance.now() - t0 > 12) break; bakeChunk(k); }   // idle time: keep the rest of the world baked too
+  return ok;
+}
+function redrawFront(c, d, ents, lb, maxR) {                                 // furniture that stands IN FRONT of a moving thing must cover it
+  let dx, dy, R = 55, y0 = d.y;
+  switch (d.k) {
+    case 1: { const r = botRect(d.o); dx = r.x + 20; dy = r.y + 20; R = 60; break; }
+    case 2: { const m = W.itemCenter(d.o); dx = m.x; dy = m.y; R = 70; break; }
+    case 3: dx = S.player.x; dy = S.player.y - 30; break;
+    case 4: dx = d.o.x; dy = d.o.y - 30; break;
+    case 6: dx = d.o.cx; dy = d.o.cy; R = d.o.r; break;
+    default: return;
+  }
+  for (let i = lb(y0 + 0.001); i < ents.length; i++) {
+    const E = ents[i]; if (E.y > y0 + 2 * maxR + R) break;
+    if (!E.baked || Math.abs(E.cx - dx) > E.r + R || Math.abs(E.cy - dy) > E.r + R) continue;
+    drawEnt(c, E);
+  }
 }
 // Lamp glows / night holes are pre-rendered gradient sprites, so a light is one drawImage, not a new gradient per frame.
 const glowSp = new Map();
@@ -471,6 +529,10 @@ export function render() {
   const tiny = z < 0.12;
   for (const E of SS.edges) { if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
   const dyn = [];
+  const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
+  const lb = y => { let a = 0, b = ents.length; while (a < b) { const m = (a + b) >> 1; if (ents[m].y < y) a = m + 1; else b = m; } return a; };
+  const lo = lb(yMin), hiI = lb(yMax + 0.001); sLo = lo; sHi = hiI;
+  const useBake = prepareBake(ex0, ey0, ex1, ey1, z);
   for (const it of W.npcItems()) if (catalog.get(it.type)) dyn.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
   for (const E of SS.showers) if (E.it.state && E.it.state._shower) dyn.push({ y: E.y + 0.9, k: 2, o: E.it });   // water falls over whoever is inside
   const P = S.player;
@@ -484,6 +546,14 @@ export function render() {
     dyn.push({ y: ry, k: 4, o: r });
   }
   dyn.push({ y: 1e9, k: 5, o: null });
+  if (useBake) {
+    // animated / stateful pieces are the only items drawn live; a piece that just changed kind forces a re-bake next frame
+    for (let i = lo; i < hiI; i++) {
+      const E = ents[i], isDyn = E.it.type === 'hammock' || live(E.it);
+      if (isDyn !== E.dyn) sc.v = -1;
+      if (!E.baked && E.it.type !== 'cat') { if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue; dyn.push({ y: E.y, k: 6, o: E }); }
+    }
+  }
   dyn.sort((p1, p2) => p1.y - p2.y);
   const drawDyn = o => {
     switch (o.k) {
@@ -491,24 +561,27 @@ export function render() {
       case 2: drawShowerWater(c, o.o, W.itemCenter(o.o)); break;
       case 3: drawPlayer(c); break;
       case 4: drawRemote(c, o.o); break;
+      case 6: drawEnt(c, o.o); break;
       default: drawFlies(c);
     }
   };
   let di = 0;
-  const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
-  let lo = 0, hi = ents.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (ents[mid].y < yMin) lo = mid + 1; else hi = mid; }   // first entry that can be on screen
-  sLo = lo; let i = lo;
-  for (; i < ents.length; i++) {
-    const E = ents[i];
-    if (E.y > yMax) break;                                       // everything after is below the screen
-    while (di < dyn.length && dyn[di].y < E.y) drawDyn(dyn[di++]);
-    if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue;
-    if (tiny && !E.it.state) continue;
-    drawEnt(c, E);
+  if (useBake) {
+    const cx0 = Math.max(0, Math.floor(ex0 / BCW)), cx1 = Math.floor(ex1 / BCW), cy0 = Math.max(0, Math.floor(ey0 / BCW)), cy1 = Math.floor(ey1 / BCW);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const cv = bake.cv.get(cy * 1024 + cx); if (cv) c.drawImage(cv, cx * BCW, cy * BCW, BCW, BCW); }   // the whole still world: a few blits
+    for (const d of dyn) { drawDyn(d); redrawFront(c, d, ents, lb, SS.maxR); }
+    di = dyn.length;
+  } else {
+    let i = lo;
+    for (; i < hiI; i++) {
+      const E = ents[i];
+      while (di < dyn.length && dyn[di].y < E.y) drawDyn(dyn[di++]);
+      if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue;
+      if (tiny && !live(E.it)) continue;
+      drawEnt(c, E);
+    }
+    while (di < dyn.length) drawDyn(dyn[di++]);
   }
-  sHi = i;
-  while (di < dyn.length) drawDyn(dyn[di++]);
   warmSprites();
 
   // soft light from lamps / screens (cached gradient sprites)
@@ -548,7 +621,7 @@ function glows(x0, y0, x1, y1) {
   visItems = sc.ents;
   const out = [], now = performance.now(), dn = Date.now();
   for (let i = sLo; i < sHi; i++) {
-    const E = visItems[i], it = E.it, st = it.state; if (!st) continue;
+    const E = visItems[i], it = E.it, st = it.state; if (!st || !live(it)) continue;
     const g = st.glow || st._glow; if (!g) continue;
     if (g.until && dn > g.until) continue;
     const R = g.r * TILE;
@@ -724,7 +797,7 @@ export async function preloadWorld(cb = () => {}) {
   const zz = S.camera.zoom, vw = S.view.w / zz, vh = S.view.h / zz, worldW = w.w * TILE, worldH = w.h * TILE;
   let cols = Math.max(1, Math.ceil(worldW / vw)), rows = Math.max(1, Math.ceil(worldH / vh));
   while (cols * rows > 400) { cols = Math.ceil(cols * 0.8); rows = Math.ceil(rows * 0.8); }   // very large worlds: bigger steps
-  const total = wanted.size + floors.size + chunkList.length + cols * rows || 1; let done = 0;
+  let total = wanted.size + floors.size + chunkList.length + cols * rows || 1; let done = 0;
   const deadline = performance.now() + 90000;   // safety net: never hang the loading screen longer than 90 s
   let sliceAt = performance.now();
   const yieldNow = async (force) => { if (force || performance.now() - sliceAt > 8) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
@@ -744,6 +817,10 @@ export async function preloadWorld(cb = () => {}) {
   syncFloors();
   k = 0;
   for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
+  {   // bake every still piece of furniture into the world layer, chunk by chunk
+    const SSp = staticSet(); const bk = [...SSp.lists.keys()]; total += bk.length; k = 0;
+    for (const key of bk) { try { bakeChunk(key); } catch (e) { /* ignore */ } await step('Painting the world ' + (++k) + ' / ' + bk.length); await yieldNow(true); }
+  }
   // Draw the entire world, region by region, exactly as the game will: this decodes everything, fills every cache and
   // warms the GPU textures, so playing afterwards never has to build anything.
   const cam0 = { x: S.camera.x, y: S.camera.y }; loadingPhase = true; k = 0;
