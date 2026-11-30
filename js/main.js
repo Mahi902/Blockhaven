@@ -150,7 +150,7 @@ function closeChat() { chatOpen = false; applyChat(); $('chatInput').blur(); }
 
 
 let last = 0, ema = 0.016, slow = 0;
-let rEma = 0, rSlow = 0;
+let rEma = 0, rSlow = 0, lSlow = 0;
 function setLite(v) { S.lite = !!v; rEma = 0; rSlow = 0; try { localStorage.setItem('bh_lite', v ? '1' : '0'); } catch (e) { /* ignore */ } }
 function frame(t) {
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
@@ -178,6 +178,8 @@ function frame(t) {
   render();
   const rms = performance.now() - tf1;
   perfTick(raw, tf1 - tf0, rms);
+  // still crawling although the resolution is already at its minimum and our own JS is cheap: the cost is the big cached layers (GPU memory / re-uploads), so fall back to LITE for good on this device
+  if (S.started && !S.lite && (S.q || 1) <= 0.31 && ema > 0.08 && rms < 400) { if (++lSlow > 40) { setLite(true); lSlow = 0; } } else lSlow = 0;
   // auto LITE: if drawing itself keeps taking >20 ms (CPU-rendered canvas, big screen...) switch to the lighter renderer for good on this device
   if (S.started && !S.lite && rms < 400) { rEma += (rms - rEma) * 0.1; rSlow = rEma > 20 ? rSlow + (rEma > 50 ? 3 : 1) : 0; if (rSlow > 40) { setLite(true); rSlow = 0; } }
   requestAnimationFrame(frame);
