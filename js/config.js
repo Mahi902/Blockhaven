@@ -3,7 +3,7 @@ export const TILE = 48;          // world pixels per grid cell
 export const WALL_T = 12;        // wall thickness in world pixels
 export const WORLD_W = 40;       // plot size in cells
 export const WORLD_H = 30;
-export const VERSION = '2.37';
+export const VERSION = '2.38';
 export const REPO = 'mahi902/Blockhaven';   // used by the GitHub-API catalog fallback
 
 export const SAVE_KEY = 'blockhaven.world.v1';
@@ -15,7 +15,9 @@ export const COLOR_NAMES = [
   'white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow',
   'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink',
 ];
+export const FLOOR_NAMES = ['water', ...COLOR_NAMES];   // the floor palette: Water first, then the 16 colours
 export const COLOR_HEX = {
+  'water': '#2f8fdc',
   'white': '#f4f4f2', 'light gray': '#c9cdd3', 'gray': '#8b919a', 'black': '#33353c',
   'brown': '#8a5a3b', 'red': '#e03c3c', 'orange': '#f28a2e', 'yellow': '#f6d43c',
   'lime': '#9ee03a', 'green': '#2fa953', 'cyan': '#2bc9d8', 'light blue': '#7fc6f6',

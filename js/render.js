@@ -7,6 +7,7 @@ import * as W from './world.js';
 import { sprites, buildSprites, emoteSprites, customReady, customLoading } from './player.js';
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
+import * as Water from './water.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 
 let canvas, ctx, night;
@@ -309,6 +310,7 @@ function drawRemote(c, r) {
     r._set = set; r._lk = r.look; r._cr = cr;
   }
   r.moving = !!r.mv; if (!r.look) r.look = S.player.look;
+  Water.tick(r, r.moving, false);
   if (r.emote) emoteSprites(r.look);         // warm the emote sprites so a remote emote does not flicker on its first frames
   drawPlayer(c, r, set);
 }
@@ -343,6 +345,7 @@ function drawRemoteTags(c) {
 }
 
 function drawPlayer(c, P = S.player, spr = sprites) {
+  if (P._sw && !P.swimming) Water.drawTrail(c, P);      // ripples fading after climbing out
   if (P.seat && P.seat.swim) { drawSwimmer(c, P, spr); return; }
   if (P.seat && P.seat.stand && (!P.seat.glide || P.seat.glide.t > 0.55)) { drawTopDownPerson(c, P.look, P.x, P.y, !!P.seat.scrub); return; }   // in the shower: seen from above, fully inside the stall
   const cust = customReady(P.name);          // custom character: a fixed picture, so no arm / face posing and no body reshaping
@@ -356,6 +359,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
   const img = spr[dirKey] || spr.down;
   if (!img || !img.complete) return;
   const sc = 0.82 * (cust ? 1.56 : (P.look.gender === 'female' ? 1.07 : 1)), dw = 48 * sc, dh = 64 * sc;
+  if (!P.seat && P.swimming && P._sw) { Water.drawSwimmer(c, P, img, sc, P.look); return; }   // in water: the swimming animation
   c.save();
   if (P.seat && P.seat.lying) {
     const it = W.byId('item', P.seat.id);
@@ -439,6 +443,7 @@ export function render() {
       if (rec && rec.any) c.drawImage(rec.cv, cx * CW, cy * CW, CW, CW);
     }
   }
+  Water.drawSurface(c, vx0, vy0, vx1, vy1, z);   // animated glints on water tiles
   // prefetch: paint the ring of chunks just outside the view with whatever budget is left, so running into them is free
   { const x0 = Math.max(0, Math.floor(gx0 / CW) - 1), x1 = Math.floor(gx1 / CW) + 1, y0 = Math.max(0, Math.floor(gy0 / CW) - 1), y1 = Math.floor(gy1 / CW) + 1;
     for (let cy = y0; cy <= y1 && floorBudget > 0; cy++) for (let cx = x0; cx <= x1 && floorBudget > 0; cx++) if (cx * CW < worldW && cy * CW < worldH) floorChunk(cx, cy); }

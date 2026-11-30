@@ -7,6 +7,7 @@ import * as W from './world.js';
 import { sound } from './audio.js';
 import { botDist } from './npc.js';
 import { tickEmote } from './emotes.js';
+import * as Water from './water.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
 export const RADIUS = 12;
@@ -372,6 +373,7 @@ let stepClock = 0, stuck = 0;
 
 export function updatePlayer(dt) {
   const P = S.player;
+  Water.tick(P, P.moving, true);              // swimming state, ripples, splashes
   if (P.emote) tickEmote(P);
   if (S.modalOpen || document.activeElement === document.getElementById('chatInput')) { P.moving = false; return; }
   const k = S.keys, t = S.touchDir;
@@ -488,14 +490,14 @@ export function updatePlayer(dt) {
   }
 
   const len = Math.hypot(dx, dy) || 1;
-  const drag = sprayDrag(dx, dy);
+  const drag = sprayDrag(dx, dy) * (P.swimming ? Water.SWIM_FACTOR : 1);
   const mx = dx / len * SPEED * dt * drag, my = dy / len * SPEED * dt * drag;
   const moved = tryMove(mx, my);
   if (moved) {
     stuck = 0; P.moving = true; P.walk += dt * 11;
     if (Math.abs(dx) > Math.abs(dy)) P.dir = dx > 0 ? 'right' : 'left'; else P.dir = dy > 0 ? 'down' : 'up';
     stepClock -= dt;
-    if (stepClock <= 0) { sound('step'); stepClock = 0.3; }
+    if (stepClock <= 0) { if (!P.swimming) sound('step'); stepClock = 0.3; }   // no footsteps while swimming
   } else {
     P.moving = false;
     if (S.path && S.path.length && ++stuck > 8) {

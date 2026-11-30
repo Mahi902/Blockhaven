@@ -1,5 +1,5 @@
 // Blockhaven - build mode: placing furniture, walls, floors and rooms
-import { TILE, COLOR_NAMES } from './config.js';
+import { TILE, COLOR_NAMES, FLOOR_NAMES } from './config.js';
 import { S } from './state.js';
 import { catalog, order, previewUrl } from './catalog.js';
 import * as W from './world.js';
@@ -195,7 +195,9 @@ export function onUp(wp) {
     if (d.kind === 'floor') {
       const cells = [];
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) cells.push([x, y]);
-      W.begin(); W.paintFloor(cells, S.floorChoice); W.touch(); sound('place');
+      if (S.floorChoice === 'water' && cells.length && W.waterBlocked(cells) === cells.length) { sound('error'); toast('You have furniture on top - move it off the floor first.'); return; }
+      W.begin(); const refused = W.paintFloor(cells, S.floorChoice); W.touch(); sound('place');
+      if (refused) { sound('error'); toast('Some tiles stayed as they were: you have furniture on top.'); }
     } else {
       W.begin(); const room = W.addRoom(r.x, r.y, r.w, r.h); W.touch(); sound('good');
       S.selected = { kind: 'room', id: room.id }; refreshPanels();
@@ -278,7 +280,7 @@ function renderStrip() {
     el.classList.remove('hidden');
     el.append(
       h('div', { class: 'bh-strip-row' }, h('span', { class: 'bh-label' }, 'Floor'),
-        swatches({ colors: COLOR_NAMES, kind: 'floor', none: true, value: S.floorChoice, onPick: c => { S.floorChoice = c; } })),
+        swatches({ colors: FLOOR_NAMES, kind: 'floor', none: true, value: S.floorChoice, onPick: c => { S.floorChoice = c; } })),
       h('p', { class: 'bh-hint' }, 'Drag over tiles to paint them. Pick the cross to clear the floor.'));
   } else if (S.tool === 'room') {
     el.classList.remove('hidden');
@@ -308,7 +310,7 @@ function renderProps() {
     el.append(head('Room', `${o.w} x ${o.h} tiles`),
       h('label', { class: 'bh-label' }, 'Name'), input,
       h('div', { class: 'bh-label' }, 'Floor'),
-      swatches({ colors: COLOR_NAMES, kind: 'floor', none: true, value: o.floor, onPick: c => { W.begin(); W.setRoomFloor(o, c); W.touch(); } }),
+      swatches({ colors: FLOOR_NAMES, kind: 'floor', none: true, value: o.floor, onPick: c => { W.begin(); const b = W.setRoomFloor(o, c); W.touch(); if (b) { sound('error'); toast('You have furniture on top - move it off the floor first.'); refreshPanels(); } } }),
       h('div', { class: 'bh-label' }, 'Walls'),
       swatches({ colors: COLOR_NAMES, none: true, value: o.wall, onPick: c => { W.begin(); W.setRoomWalls(o, c); W.touch(); } }),
       h('div', { class: 'bh-label' }, 'Ceiling'),

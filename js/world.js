@@ -109,6 +109,7 @@ export function canPlace(type, x, y, rot, ignoreId = null) {
   if (!catalog.get(type)) return false;
   const f = footprintFor(type, x, y, rot);
   if (x < 0 || y < 0 || x + f.w > world.w || y + f.h > world.h) return false;
+  for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) if (world.floors[ckey(x, y)] === 'water') return false;   // nothing can be placed on water
   const ix = ensure();
   for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) { const a = ix.occ.get(KEY(x, y)); if (a) for (const it of a) if (it.id !== ignoreId) return false; }
   for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x + 1; x < f.x + f.w; x++) if (ix.emap.has(`v${x},${y}`)) return false;   // a wall may not run through the middle of a piece
@@ -167,9 +168,19 @@ export function circleHits(px, py, r) {
 export function near(px, py, r) { const its = [], eds = []; queryRect(px - r, py - r, px + r, py + r, its, eds); return { items: its, edges: eds }; }
 
 // ---- floors + rooms
+/** How many of these cells have furniture on top (they cannot become water). */
+export function waterBlocked(cells) {
+  const ix = ensure(); let n = 0;
+  for (const [x, y] of cells) { const a = ix.occ.get(KEY(x, y)); if (a && a.some(it => it.type !== 'cat')) n++; }
+  return n;
+}
+/** Paints cells; water is refused on any cell that has furniture on it. Returns how many cells were refused. */
 export function paintFloor(cells, name) {
+  let refused = 0;
+  if (name === 'water') { const ix = ensure(), ok = []; for (const c of cells) { const a = ix.occ.get(KEY(c[0], c[1])); if (a && a.some(it => it.type !== 'cat')) refused++; else ok.push(c); } cells = ok; }
   floorVer++;
   for (const [x, y] of cells) { if (!inBounds(x, y)) continue; if (name) world.floors[ckey(x, y)] = name; else delete world.floors[ckey(x, y)]; }
+  return refused;
 }
 export function addRoom(x, y, w, h) {
   dirty = true;
@@ -178,9 +189,10 @@ export function addRoom(x, y, w, h) {
 }
 export const roomAt = (cx, cy) => [...world.rooms].reverse().find(r => cx >= r.x && cy >= r.y && cx < r.x + r.w && cy < r.y + r.h) || null;
 export function setRoomFloor(room, name) {
-  room.floor = name || null;
   const cells = []; for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) cells.push([x, y]);
-  paintFloor(cells, name);
+  if (name === 'water') { const b = waterBlocked(cells); if (b) return b; }   // furniture in the room: do nothing at all
+  room.floor = name || null;
+  paintFloor(cells, name); return 0;
 }
 export function setRoomWalls(room, color) {
   room.wall = color || null; if (!color) return;
