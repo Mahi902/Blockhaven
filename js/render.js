@@ -8,6 +8,7 @@ import { sprites, buildSprites, emoteSprites, customReady, customLoading } from 
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
 import * as Water from './water.js';
+import { glInit, glDispose, glFrame, edgeOpen } from './glworld.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 
 let canvas, ctx, night;
@@ -22,6 +23,7 @@ export function initRender(c) {
   groundImg = new Image();
   groundImg.src = new URL('../img/ground.svg', import.meta.url).href + '?v=' + VERSION;
   resize();
+  if (/[?&]gl\b/.test(location.search)) glInit(c).then(() => { S.gl = true; console.info('[gl] WebGL world renderer on'); }).catch(e => { console.warn('[gl] unavailable, using canvas renderer:', e.message); glDispose(); });
 }
 
 export function resize() {
@@ -496,7 +498,8 @@ export function render() {
   const build = S.mode === 'build';
   if (!loadingPhase) { rastBudget = 4; floorBudget = 3; }
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.fillStyle = '#0b1220'; c.fillRect(0, 0, canvas.width, canvas.height);
+  const GL = !!S.gl;
+  if (GL) c.clearRect(0, 0, canvas.width, canvas.height); else { c.fillStyle = '#0b1220'; c.fillRect(0, 0, canvas.width, canvas.height); }
   c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (V.w / 2 - S.camera.x * z), dpr * (V.h / 2 - S.camera.y * z));
   const worldW = W.world.w * TILE, worldH = W.world.h * TILE;
 
@@ -509,13 +512,16 @@ export function render() {
     groundPattern = c.createPattern(groundImg, 'repeat');
     if (groundPattern.setTransform) groundPattern.setTransform(new DOMMatrix().scale(0.5));
   }
+  if (!GL) {
   c.fillStyle = groundPattern || '#2f6b45';
   if (gx1 > gx0 && gy1 > gy0) c.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
   c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 4 / z; c.strokeRect(0, 0, worldW, worldH);
+  }
 
   mark('ground');
   const CW = CH * TILE;
-  if (S.lite) { drawFloorsLite(c, gx0, gy0, gx1, gy1); Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
+  if (GL) { Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
+  else if (S.lite) { drawFloorsLite(c, gx0, gy0, gx1, gy1); Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
   else {
   // floors: one blit per cached 8x8 chunk
   syncFloors();
@@ -546,13 +552,14 @@ export function render() {
   const SS = staticSet();
   const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
   const tiny = z < 0.12;
-  for (const E of SS.edges) { if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
+  if (GL) { try { glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, ey0, ex1, ey1); } catch (err) { console.warn('[gl] failed, back to canvas renderer:', err); S.gl = false; glDispose(); } }
+  for (const E of SS.edges) { if (GL && !edgeOpen(E.e)) continue; if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
   mark('edges');
   const dyn = [];
   const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
   const lb = y => { let a = 0, b = ents.length; while (a < b) { const m = (a + b) >> 1; if (ents[m].y < y) a = m + 1; else b = m; } return a; };
   const lo = lb(yMin), hiI = lb(yMax + 0.001); sLo = lo; sHi = hiI;
-  const useBake = prepareBake(ex0, ey0, ex1, ey1, z);
+  const useBake = GL ? true : prepareBake(ex0, ey0, ex1, ey1, z);
   for (const it of W.npcItems()) if (catalog.get(it.type)) dyn.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
   for (const E of SS.showers) if (E.it.state && E.it.state._shower) dyn.push({ y: E.y + 0.9, k: 2, o: E.it });   // water falls over whoever is inside
   const P = S.player;
