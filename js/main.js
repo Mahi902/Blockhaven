@@ -10,6 +10,7 @@ import { loadEmotes, mountTray } from './emotes.js';
 import { initTogether, tickTogether, nearestPartner } from './together.js';
 import { loadPlayerTemplates, updatePlayer, nearestInteractive, setLook, sprites, customFor, loadCustomCharacters, applyCustomName, customLoading } from './player.js';
 import { initRender, render, resize, preloadWorld } from './render.js';
+import { perfInit, perfToggle, perfTick } from './perf.js';
 import { initInput, setZoom, clampCamera } from './input.js';
 import { updateActions } from './actions.js';
 import * as B from './build.js';
@@ -152,8 +153,9 @@ let last = 0, ema = 0.016, slow = 0;
 function frame(t) {
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
   // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
-  if (S.started && raw < 0.5) { ema += (raw - ema) * 0.05; slow = ema > 0.026 ? slow + 1 : 0; if (slow > 90 && (S.q || 1) > 0.5) { S.q = Math.max(0.5, (S.q || 1) * 0.8); slow = 0; ema = 0.016; resize(); } }
+  if (S.started && raw < 0.5) { ema += (raw - ema) * 0.05; slow = ema > 0.024 ? slow + 1 : 0; if (slow > 45 && (S.q || 1) > 0.5) { S.q = Math.max(0.5, (S.q || 1) * 0.8); slow = 0; ema = 0.016; resize(); } }
   S.tick++;
+  const tf0 = performance.now();
   if (S.started) {
     if (S.mode === 'play') {
       updatePlayer(dt);
@@ -170,7 +172,9 @@ function frame(t) {
     S.bubbles.forEach(b => { b.ttl -= dt; });
     S.bubbles = S.bubbles.filter(b => b.ttl > 0);
   }
+  const tf1 = performance.now();
   render();
+  perfTick(raw, tf1 - tf0, performance.now() - tf1);
   requestAnimationFrame(frame);
 }
 
@@ -218,6 +222,8 @@ async function boot() {
   document.querySelectorAll('img[src^="img/"]').forEach(im => { const s = im.getAttribute('src'); if (!s.includes('?')) im.setAttribute('src', s + '?v=' + VERSION); });   // static images too
   try { localStorage.setItem('bh_app_version', VERSION); } catch (e) {}   // lets the website tell whether this installed app is outdated
   const vt = $('verTag'); vt.style.cursor = 'pointer'; vt.style.pointerEvents = 'auto'; vt.title = 'Click to check for updates';
+  perfInit(); let taps = 0, tapT = 0;
+  vt.addEventListener('click', () => { const n = performance.now(); taps = n - tapT < 1500 ? taps + 1 : 1; tapT = n; if (taps >= 5) { taps = 0; perfToggle(); } });   // 5 taps: performance overlay
   let checking = false;
   vt.addEventListener('click', async () => {      // check for a newer version; if there is one, refresh every cached file and reload
     if (checking) return; checking = true;

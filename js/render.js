@@ -26,8 +26,10 @@ export function initRender(c) {
 
 export function resize() {
   const app = canvas.parentElement;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2) * (S.q || 1);
-  S.view.w = app.clientWidth; S.view.h = app.clientHeight; S.view.dpr = dpr;
+  const cssW = app.clientWidth, cssH = app.clientHeight;
+  // never ask the GPU to fill more than ~2.4 megapixels per frame (a 2560x1600 tablet would otherwise draw 4+ MP every frame)
+  const dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / Math.max(1, cssW * cssH))) * (S.q || 1));
+  S.view.w = cssW; S.view.h = cssH; S.view.dpr = dpr;
   canvas.width = Math.round(S.view.w * dpr); canvas.height = Math.round(S.view.h * dpr);
   night.width = canvas.width; night.height = canvas.height;
 }
@@ -51,7 +53,7 @@ let rastBudget = 4, floorBudget = 3, loadingPhase = false, rastBytes = 0;
 const RAST_MAX = 320e6;   // never hold more than ~320 MB of sprite bitmaps: a phone browser would kill the tab
 function spr(img, w, h) {
   if (S.camera.zoom * S.view.dpr > 2) return img;                   // zoomed far in: keep the crisp vector
-  const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
+  const W2 = Math.ceil(w * 1.5), H2 = Math.ceil(h * 1.5);
   let r = rast.get(img);
   if (r && r.w === W2 && r.h === H2) return r.cv;
   if (W2 * H2 > 1.2e6) return img;
@@ -136,7 +138,7 @@ function sprRot(img, w, h, rot) {
   if (S.camera.zoom * S.view.dpr > 2) return null;
   let m = rastR.get(img); if (!m) { m = [null, null, null, null]; rastR.set(img, m); }
   let cv = m[rot]; if (cv) return cv;
-  const W2 = Math.ceil(w * 2), H2 = Math.ceil(h * 2);
+  const W2 = Math.ceil(w * 1.5), H2 = Math.ceil(h * 1.5);
   if (W2 * H2 > 1.2e6 || rastBudget <= 0 || rastBytes > RAST_MAX) return null;
   rastBudget--; rastBytes += W2 * H2 * 4;
   const odd = rot & 1; cv = document.createElement('canvas'); cv.width = odd ? H2 : W2; cv.height = odd ? W2 : H2;
@@ -167,10 +169,12 @@ function drawEnt(c, E) {
 }
 // ---- BAKED WORLD LAYER: all still furniture is painted once into 16x16-tile chunk bitmaps; a frame blits the few visible chunks
 // and only draws the moving / animated things live (re-drawing any furniture standing in front of them so depth stays right).
-const BCT = 16, BCW = BCT * TILE, bake = { w: null, scale: 0, cv: new Map(), sig: new Map() };
-function bakeScale() { const px = W.world.w * TILE * W.world.h * TILE; return Math.max(0.4, Math.min(Math.min(2, Math.max(1, window.devicePixelRatio || 1)), Math.sqrt(220e6 / 4 / px))); }
-function bakeReset(sc2) { bake.cv.clear(); bake.sig.clear(); bake.scale = sc2; bake.w = W.world; }
-function bakeChunk(k) {
+const BCT = 16, BCW = BCT * TILE, bake = { w: null, scale: 0, cv: new Map(), sig: new Map(), tries: new Map(), at: new Map() };
+function bakeScale() { const px = W.world.w * TILE * W.world.h * TILE; return Math.max(0.4, Math.min(Math.min(1.5, Math.max(1, window.devicePixelRatio || 1)), Math.sqrt(220e6 / 4 / px))); }
+function bakeReset(sc2) { bake.cv.clear(); bake.sig.clear(); bake.tries.clear(); bake.at.clear(); bake.scale = sc2; bake.w = W.world; }
+function bakeChunk(k, force) {
+  if (!force) { const a = bake.at.get(k); if (a !== undefined && S.tick - a < 45) return false; }   // a chunk waiting for a slow image is retried twice a second, not every frame
+  bake.at.set(k, S.tick);
   const l = sc.lists.get(k); if (!l) { bake.cv.delete(k); bake.sig.delete(k); sc.stale.delete(k); return true; }
   const cx = k & 1023, cy = k >> 10, px = Math.ceil(BCW * bake.scale);
   let cv = bake.cv.get(k); if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; bake.cv.set(k, cv); }
@@ -179,7 +183,8 @@ function bakeChunk(k) {
   const rb = rastBudget; rastBudget = 1e9; let ok = true;
   for (const E of l) if (!drawEnt(g, E)) ok = false;
   rastBudget = rb;
-  if (ok) { bake.sig.set(k, sc.sigs.get(k)); sc.stale.delete(k); }
+  if (!ok) { const n = (bake.tries.get(k) || 0) + 1; bake.tries.set(k, n); if (n >= 6) ok = true; }   // an image that never loads is simply skipped (the live path skipped it too)
+  if (ok) { bake.sig.set(k, sc.sigs.get(k)); sc.stale.delete(k); bake.tries.delete(k); }
   return ok;
 }
 function prepareBake(x0, y0, x1, y1, z) {
@@ -189,7 +194,7 @@ function prepareBake(x0, y0, x1, y1, z) {
   const cx0 = Math.max(0, Math.floor(x0 / BCW)), cx1 = Math.floor(x1 / BCW), cy0 = Math.max(0, Math.floor(y0 / BCW)), cy1 = Math.floor(y1 / BCW);
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
     const k = cy * 1024 + cx; if (!sc.lists.has(k)) continue;
-    if (sc.stale.has(k)) { if (performance.now() - t0 < lim) bakeChunk(k); if (sc.stale.has(k)) ok = false; }
+    if (sc.stale.has(k)) { if (performance.now() - t0 < lim) bakeChunk(k, loadingPhase); if (sc.stale.has(k)) ok = false; }
   }
   if (ok) for (const k of sc.stale) { if (performance.now() - t0 > 12) break; bakeChunk(k); }   // idle time: keep the rest of the world baked too
   return ok;
@@ -565,6 +570,7 @@ export function render() {
       default: drawFlies(c);
     }
   };
+  S.dbg = { baked: useBake, stale: sc.stale.size, vis: hiI - lo, ents: ents.length, chunks: bake.cv.size };
   let di = 0;
   if (useBake) {
     const cx0 = Math.max(0, Math.floor(ex0 / BCW)), cx1 = Math.floor(ex1 / BCW), cy0 = Math.max(0, Math.floor(ey0 / BCW)), cy1 = Math.floor(ey1 / BCW);
@@ -819,7 +825,7 @@ export async function preloadWorld(cb = () => {}) {
   for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
   {   // bake every still piece of furniture into the world layer, chunk by chunk
     const SSp = staticSet(); const bk = [...SSp.lists.keys()]; total += bk.length; k = 0;
-    for (const key of bk) { try { bakeChunk(key); } catch (e) { /* ignore */ } await step('Painting the world ' + (++k) + ' / ' + bk.length); await yieldNow(true); }
+    for (const key of bk) { try { bakeChunk(key, true); } catch (e) { /* ignore */ } await step('Painting the world ' + (++k) + ' / ' + bk.length); await yieldNow(true); }
   }
   // Draw the entire world, region by region, exactly as the game will: this decodes everything, fills every cache and
   // warms the GPU textures, so playing afterwards never has to build anything.
