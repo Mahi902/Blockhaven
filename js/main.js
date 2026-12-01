@@ -228,6 +228,7 @@ async function boot() {
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
   const tabs = { Play: ['tabPlay', 'panePlayTitle'], Look: ['tabLook', 'paneLook'] };
   Object.values(tabs).forEach(([t]) => $(t).addEventListener('click', () => Object.values(tabs).forEach(([tt, pp]) => { $(tt).classList.toggle('on', tt === t); $(pp).classList.toggle('hidden', tt !== t); })));
+  $('goLook').addEventListener('click', () => $('tabLook').click()); $('goPlay').addEventListener('click', () => $('tabPlay').click());
   $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
   $('verTag').textContent = 'v' + VERSION;
   document.querySelectorAll('img[src^="img/"]').forEach(im => { const s = im.getAttribute('src'); if (!s.includes('?')) im.setAttribute('src', s + '?v=' + VERSION); });   // static images too
@@ -371,6 +372,7 @@ function ago(t) {
 
 function renderWorlds() {
   const box = $('worldList'); box.innerHTML = '';
+  { const pw = $('playWorld'), cw = Wm.get(curId); if (pw) pw.textContent = cw ? cw.name : ''; }
   for (const w of Wm.list()) {
     const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
     const row = h('div', { class: 'world' + (w.id === curId ? ' on' : '') }, main,

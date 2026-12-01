@@ -113,28 +113,6 @@ canvas{display:block;width:100%;height:100%}
 .b4{left:72%;top:14%;background:#c084fc;animation-delay:-.5s;width:20px;height:20px}.b5{left:92%;top:60%;background:#38bdf8;animation-delay:-3s;width:18px;height:18px}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-14px) rotate(8deg)}}
 .town{position:absolute;left:0;right:0;bottom:0;width:100%;height:34%;object-fit:cover;object-position:bottom}
-.title-wrap{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;padding:clamp(10px,5vh,48px) 14px 44px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.title-logo{text-align:center}
-@keyframes pop{from{transform:scale(.4) translateY(-30px);opacity:0}}
-.title-logo img{width:72px;height:auto}
-.title-logo h1{margin:0;font:700 clamp(40px,9vw,72px)/1 Fredoka,sans-serif;color:#fff;letter-spacing:.04em;-webkit-text-stroke:5px #0f172a;paint-order:stroke fill;text-shadow:0 6px 0 #0f172a}
-.title-logo h1 span{color:#fde047}
-.title-logo p{margin:8px 0 0;font:600 15px Fredoka,sans-serif;color:#0f172a;background:rgba(255,255,255,.7);display:inline-block;padding:2px 12px;border-radius:99px}
-.menu{width:min(380px,100%);flex:0 0 auto;padding:10px 12px 14px}
-.menu-tabs{display:flex;gap:6px;margin-bottom:10px}.menu-tabs .bh-tab{flex:1;font-size:14px;padding:5px}
-.who{display:flex;gap:12px;align-items:center}.who-r{flex:1}
-.preview{position:relative;width:84px;height:104px;flex:0 0 auto;background:linear-gradient(#bae6fd,#e0f2fe);border:3px solid #020617;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.preview img{position:relative;height:92px}
-.preview .spot{position:absolute;bottom:4px;width:46px;height:10px;border-radius:50%;background:rgba(0,0,0,.25)}
-@keyframes idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-.play-big{width:100%;justify-content:center;font-size:26px;letter-spacing:.08em;padding:10px;margin-top:12px}
-.play-big .bh-ico{width:26px;height:26px}
-@keyframes pulse{50%{transform:scale(1.04)}}
-.play-big:active{animation:none}
-.intro-keys{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;margin-top:12px;font-size:12px;color:#94a3b8}.intro-keys b{color:#fff}
-.look-wrap{display:flex;gap:12px;align-items:flex-start}#lookSwatches{flex:1;display:flex;flex-direction:column;gap:2px}
-.preview.small{width:72px;height:92px}.preview.small img{height:80px}
-@media (max-height:560px){.town{display:none}#intro{background:linear-gradient(#38bdf8 0%,#7dd3fc 62%,#86efac 62%,#22c55e 100%)}.cloud{display:none}.title-logo img,.title-logo p{display:none}.title-logo h1{font-size:34px}.preview{width:64px;height:80px}.preview img{height:70px}.play-big{font-size:20px;padding:6px;margin-top:8px}.intro-keys{display:none}}
 /* settings */
 .bh-setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0b1220;border:3px solid #020617;border-radius:10px;padding:8px 10px}
 .bh-set-t{font:700 15px Fredoka,sans-serif}.bh-set-s{font-size:11px;color:#94a3b8;margin-top:2px}
@@ -165,14 +143,6 @@ canvas{display:block;width:100%;height:100%}
 @media (max-height:520px) and (pointer:coarse){.bh-dpad{width:108px;height:108px}}
 
 /* worlds */
-.worlds{max-height:190px;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:2px}
-.world{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#0b1220;border:3px solid #020617;border-radius:10px;cursor:pointer}
-.world.on{border-color:#fde047;background:#1e293b}
-.world-main{flex:1;min-width:0}.world-n{font:700 15px Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.world-s{font-size:11px;color:#94a3b8}
-.menu-row{display:flex;gap:8px;margin-top:10px}.menu-row .bh-btn{flex:1;justify-content:center;font-size:17px;padding:8px}
-.menu-row + .play-big{margin-top:8px}
-#verTag{position:absolute;left:12px;bottom:10px;z-index:2;font:700 13px Fredoka,sans-serif;color:#fff;background:rgba(15,23,42,.8);padding:2px 10px;border-radius:99px}
-#introCorner{position:absolute;right:12px;bottom:10px;z-index:2}
 .bh-info{display:flex;flex-direction:column;gap:4px}.bh-inforow{display:flex;justify-content:space-between;gap:10px;font-size:13px;background:#0b1220;border-radius:8px;padding:5px 9px}.bh-inforow span{color:#94a3b8}
 .credits{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.credits img{width:72px}.credits h3{margin:0;font:700 26px Fredoka,sans-serif;color:#5eead4}.credits p{margin:0;font-size:14px;color:#cbd5e1}.credits a{color:#fde047;font-weight:700}
 
@@ -188,7 +158,6 @@ body.fs #footer{display:none}
 .mp-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;flex-wrap:wrap}.mp-row b{flex:1;min-width:80px}
 
 
-#introCorner{display:flex;gap:8px;align-items:center}
 
 html,body{background:#020617!important}
 /* loading screen: flat green, dark green name (Mojang-style) */
@@ -240,37 +209,124 @@ html,body{background:#020617!important}
   #footer { display: none; }
 }
 
-/* ---- Title screen on wide / tablet screens: logo on top, Play + Multiplayer under it, worlds on the left, profile on the right ---- */
-@media (min-width: 720px) and (min-height: 520px) {
-  .title-wrap { display: grid; align-content: start; justify-content: center; align-items: start; gap: 18px 22px; padding: clamp(14px, 4vh, 44px) 22px 70px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "logo logo" "play play" "worlds who" "worlds look"; }
-  .menu, #panePlayTitle { display: contents; }                      /* their children become grid items */
-  .menu-tabs { display: none; }                                      /* worlds and profile are both visible: no tabs needed */
-  #paneLook.hidden { display: block !important; }
-  .title-logo { grid-area: logo; justify-self: center; }
-  .title-logo img { width: 84px; }
-  .play-btns { grid-area: play; justify-self: center; width: min(440px, 100%); }
-  .play-btns .play-big { margin-top: 0; font-size: 30px; padding: 12px; }
-  .play-btns .mp-btn { font-size: 19px; padding: 10px; }
-  .worlds-box, .who, #paneLook { background: linear-gradient(#1e293b, #0f172a); border: 3px solid #020617; border-radius: 12px; padding: 12px 14px;
-    box-shadow: 0 5px 0 #020617, 0 8px 14px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.12); }
-  .worlds-box { grid-area: worlds; }
-  .worlds-box .bh-label { margin-top: 0; }
-  .worlds { max-height: min(46vh, 420px); min-height: 90px; }
-  .who { grid-area: who; }
-  #paneLook { grid-area: look; }
-  .who-r .bh-label { margin-top: 0; }
+/* ================= Title screen v2 =================
+   Phone portrait: logo, character card, worlds, big PLAY in the thumb zone.
+   Phone landscape: two columns (logo + character | worlds + PLAY).
+   Tablet / desktop: logo on top, character card left, worlds + PLAY right.
+   Customize opens as its own full sheet (#paneLook) so PLAY is never pushed off screen. */
+#verTag{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2;font:700 13px Fredoka,sans-serif;color:#fff;background:rgba(15,23,42,.8);padding:2px 10px;border-radius:99px}
+#introCorner{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2;display:flex;gap:8px;align-items:center}
+.cloud{opacity:.8}
+.town{height:30%}
+.title-wrap{position:relative;z-index:1;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vh,16px);
+  padding:calc(clamp(10px,3vh,30px) + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) 54px calc(14px + env(safe-area-inset-left,0px));
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.title-wrap{padding-bottom:48px}
+.menu,#panePlayTitle{display:contents}
+.menu-tabs{display:none}
+.title-logo{grid-area:logo;text-align:center;flex:0 0 auto;animation:pop .7s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{transform:scale(.5) translateY(-24px);opacity:0}}
+.title-logo img{width:clamp(40px,7vh,68px);height:auto;filter:drop-shadow(0 4px 0 rgba(15,23,42,.3))}
+.title-logo h1{margin:0;font:700 clamp(36px,min(11vw,8vh),74px)/1 Fredoka,sans-serif;color:#fff;letter-spacing:.04em;-webkit-text-stroke:.11em #0f172a;paint-order:stroke fill;text-shadow:0 .09em 0 #0f172a}
+.title-logo h1 span{color:#fde047}
+.title-logo p{margin:8px 0 0;font:600 clamp(12px,1.9vh,15px) Fredoka,sans-serif;color:#0f172a;background:rgba(255,255,255,.75);display:inline-block;padding:2px 12px;border-radius:99px}
+.who,.worlds-box{box-sizing:border-box;width:min(440px,100%);flex:0 0 auto;background:linear-gradient(#1e293b,#0f172a);border:3px solid #020617;border-radius:14px;padding:10px 12px;
+  box-shadow:0 5px 0 #020617,0 8px 14px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.12)}
+.who{grid-area:who;display:flex;gap:14px;align-items:center}
+.who-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.who-r .bh-label{margin:0}
+.who-r .bh-input{padding:6px 10px}
+.look-go{align-self:flex-start}
+.look-go .bh-ico{width:18px;height:18px}
+.preview{position:relative;flex:0 0 auto;width:clamp(72px,13vh,120px);aspect-ratio:84/104;display:flex;align-items:flex-end;justify-content:center;
+  background:radial-gradient(ellipse at 50% 100%,rgba(125,211,252,.55),rgba(125,211,252,0) 70%);border-radius:12px}
+.preview img{position:relative;height:94%;animation:idle 2.6s ease-in-out infinite}
+.preview .spot{position:absolute;bottom:1%;width:74%;height:13%;border-radius:50%;background:#22c55e;border:3px solid #0f172a;box-shadow:0 4px 0 #0f172a}
+@keyframes idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.worlds-box{grid-area:worlds;display:flex;flex-direction:column;gap:6px}
+.worlds-box .bh-label{margin:0}
+.worlds{max-height:clamp(56px,22vh,190px);min-height:46px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:2px}
+.world{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 10px;background:#0b1220;border:3px solid #020617;border-radius:10px;cursor:pointer;flex:0 0 auto}
+.world::before{content:"";flex:0 0 auto;width:14px;height:14px;border-radius:50%;border:3px solid #475569;box-sizing:border-box}
+.world.on{border-color:#fde047;background:#1e293b}
+.world.on::before{border-color:#fde047;background:#fde047;box-shadow:inset 0 0 0 2px #1e293b}
+.world-main{flex:1;min-width:0}
+.world-n{font:700 15px Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-s{font-size:11px;color:#94a3b8}
+.menu-row{display:flex;gap:8px}
+.menu-row .bh-btn{flex:1;justify-content:center;font-size:15px;padding:6px 8px}
+.play-btns{grid-area:play;width:min(440px,100%);flex:0 0 auto;display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.play-big{width:100%;box-sizing:border-box;justify-content:center;font-size:clamp(24px,4.2vh,32px);letter-spacing:.08em;padding:clamp(8px,1.6vh,14px) 10px;animation:pulse 2.4s ease-in-out infinite}
+.play-big .bh-ico{width:1.1em;height:1.1em}
+.play-big .pw{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}
+.play-big small{font:600 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:0;text-transform:none;opacity:.85;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.play-big small:empty{display:none}
+@keyframes pulse{50%{transform:scale(1.02)}}
+.play-big:active{animation:none}
+.mp-btn{width:100%;box-sizing:border-box;justify-content:center;font-size:17px;padding:8px}
+/* Customize sheet */
+.look-sheet{position:absolute;inset:0;z-index:6;display:flex;justify-content:center;background:rgba(2,6,23,.55);
+  padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+.look-card{box-sizing:border-box;width:min(560px,100%);height:auto;max-height:100%;align-self:center;display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+.look-head{display:flex;align-items:center;gap:10px}
+.look-head h2{margin:0;font:700 20px Fredoka,sans-serif;flex:1}
+.look-wrap{flex:1;min-height:0;display:flex;gap:12px;align-items:stretch}
+.look-wrap .preview.small{width:clamp(64px,22vw,130px);align-self:flex-start}
+#lookSwatches{flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:2px;padding-right:2px}
+/* tall phones: the character takes the stage */
+@media (max-width:719px) and (min-height:700px){
+  .who{flex-direction:column;text-align:center;gap:8px}
+  .who-r{width:100%;align-items:stretch}
+  .who-r .bh-label{text-align:center}
+  .look-go{align-self:center}
+  .preview{width:clamp(100px,16vh,150px)}
+  .worlds{max-height:clamp(56px,16vh,150px)}
 }
-/* landscape / desktop: three columns, the buttons sit in the middle under the logo */
-@media (min-width: 1000px) and (min-height: 520px) {
-  .title-wrap { grid-template-columns: minmax(260px, 1fr) minmax(340px, 440px) minmax(260px, 1fr); max-width: 1240px; margin: 0 auto; width: 100%;
-    grid-template-areas: ". logo ." "worlds play who" "worlds . look"; }
-  .play-btns { width: 100%; }
-  .worlds { max-height: min(52vh, 460px); }
+/* short portrait phones (iPhone SE, mini): drop the little house and tagline so everything fits without scrolling */
+@media (max-width:719px) and (max-height:699px){
+  .title-logo img,.title-logo p{display:none}
+  .preview{width:clamp(64px,11vh,96px)}
 }
-@media (min-width: 720px) and (min-height: 520px) { #paneLook .preview.small { display: none; } #paneLook .look-wrap { display: block; } }   /* the profile card above already shows the character */
-@media (min-width: 720px) and (min-height: 520px) {
-  /* the look options scroll inside their own panel so the page never runs under the corner buttons */
-  #paneLook { max-height: max(170px, calc(var(--ah, 100vh) - 480px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+/* landscape phones and any short window: two columns */
+@media (max-height:520px){
+  .title-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"logo worlds" "who worlds" "who play";
+    gap:8px 14px;align-content:stretch;justify-items:center;align-items:start;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:46px}
+  .title-logo img,.title-logo p{display:none}
+  .title-logo h1{font-size:clamp(28px,11vh,40px)}
+  .who,.worlds-box,.play-btns{width:100%}
+  .who{align-self:stretch;flex-direction:column;justify-content:center;text-align:center;gap:6px;padding:8px}
+  .who-r{width:100%;align-items:stretch}
+  .who-r .bh-label{display:none}
+  .look-go{align-self:center}
+  .preview{width:auto;height:clamp(58px,34vh,110px)}
+  .worlds-box{align-self:stretch;min-height:0}
+  .worlds{flex:1;max-height:none;min-height:40px}
+  .play-btns{flex-direction:row;margin-top:0}
+  .play-btns .play-big{flex:1.5;font-size:22px;padding:6px 8px}
+  .play-btns .mp-btn{flex:1;font-size:14px;padding:6px 4px}
+  .play-btns .mp-btn span{white-space:nowrap}
+  .town{height:24%}
+  .look-card{padding:8px 10px}
+  .look-wrap .preview.small{width:auto;height:clamp(56px,30vh,100px)}
 }
+/* tablets and desktops: logo on top, character left, worlds + PLAY right */
+@media (min-width:720px) and (min-height:521px){
+  .title-wrap{display:grid;grid-template-columns:minmax(260px,360px) minmax(320px,480px);grid-template-rows:auto auto auto;grid-template-areas:"logo logo" "who worlds" "who play";
+    justify-content:center;align-content:center;align-items:stretch;gap:clamp(14px,2.6vh,26px) clamp(16px,2.4vw,32px);padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:56px}
+  .title-logo{justify-self:center}
+  .title-logo img{width:clamp(56px,9vh,88px)}
+  .title-logo h1{font-size:clamp(52px,min(9vw,11vh),104px)}
+  .who,.worlds-box,.play-btns{width:auto}
+  .who{flex-direction:column;justify-content:center;text-align:center;gap:12px;padding:16px}
+  .who-r{width:100%;align-items:stretch}
+  .who-r .bh-label{text-align:center}
+  .look-go{align-self:center}
+  .preview{width:clamp(130px,26vh,240px)}
+  .worlds{max-height:clamp(120px,32vh,340px)}
+  .world-n{font-size:17px}
+  .play-btns{margin-top:0;align-self:start}
+}
+@media (min-width:1100px) and (min-height:521px){
+  .title-wrap{grid-template-columns:minmax(300px,400px) minmax(380px,520px)}
+}
+@media (prefers-reduced-motion:reduce){.play-big,.preview img,.title-logo,.cloud,.blk{animation:none!important}}
