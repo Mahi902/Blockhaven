@@ -56,6 +56,7 @@ export function init() {
 export const list = () => [...idx.worlds].sort((a, b) => b.played - a.played);
 export const get = id => idx.worlds.find(w => w.id === id) || null;
 export const last = () => idx.last;
+export function setCover(id, url) { const w = get(id); if (w) { w.cover = url; persist(); } }
 export function setLast(id) { idx.last = id; const w = get(id); if (w) w.played = Date.now(); persist(); }
 
 /** data = null makes the world start as the starter apartment the first time it is opened. */

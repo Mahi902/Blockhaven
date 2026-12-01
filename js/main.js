@@ -356,9 +356,24 @@ async function startGuest(snap) {
   finishLoading();
 }
 
+// cover = a screenshot of the world (all canvas layers, centre-cropped to 16:9), taken as you leave it
+function captureCover() {
+  try {
+    const g = $('game'); render();
+    const out = document.createElement('canvas'); out.width = 480; out.height = 270;
+    const c = out.getContext('2d'); c.fillStyle = '#7dd3fc'; c.fillRect(0, 0, 480, 270);
+    for (const cv of g.parentElement.querySelectorAll('canvas')) {
+      if (cv.offsetWidth !== g.offsetWidth || cv.offsetHeight !== g.offsetHeight || cv.width < 32) continue;
+      const k = Math.max(480 / cv.width, 270 / cv.height);
+      try { c.drawImage(cv, (480 - cv.width * k) / 2, (270 - cv.height * k) / 2, cv.width * k, cv.height * k); } catch (e) { /* layer not readable */ }
+    }
+    return out.toDataURL('image/jpeg', 0.72);
+  } catch (e) { return null; }
+}
 function exitToMenu() {
   if (MPm.isHost()) MPm.stop(true);
-  stopMusic(); closeModal(); W.save(); Wm.setLast(curId);
+  const cover = MPm.isGuest && MPm.isGuest() ? null : captureCover();
+  stopMusic(); closeModal(); W.save(); Wm.setLast(curId); if (cover) Wm.setCover(curId, cover);
   S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
   renderWorlds();
   $('intro').classList.remove('hidden');
@@ -376,7 +391,8 @@ function renderWorlds() {
   const box = $('worldList'); box.innerHTML = '';
   for (const w of Wm.list()) {
     const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
-    const row = h('div', { class: 'world', tabindex: '0' }, main,
+    const cov = h('div', { class: 'world-cov' }); if (w.cover) cov.style.backgroundImage = `url(${w.cover})`;
+    const row = h('div', { class: 'world', tabindex: '0' }, cov, main,
       button('', { kind: 'dark', small: true, icon: 'info', title: 'Info and options', onClick: () => openInfo(w.id) }));
     row.addEventListener('click', e => { if (e.target.closest('button')) return; curId = w.id; start(); });
     row.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('button')) { curId = w.id; start(); } });
