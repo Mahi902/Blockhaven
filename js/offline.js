@@ -52,6 +52,19 @@
   }
   function hide() { if (ui) { ui.remove(); ui = null; } }
 
+  // ONE request for the whole app: pack.bin is every file in a single gzip stream (built by tools/build_manifest.py).
+  async function getPack(m, cb) {
+    if (!window.DecompressionStream || !window.Blob) return null;
+    var r = await fetch(new URL('pack.bin', base).href + '?v=' + encodeURIComponent(m.v), { cache: 'reload' });
+    if (!r.ok) return null;
+    var total = m.pack || +r.headers.get('content-length') || 0, chunks = [], got = 0;
+    if (r.body && r.body.getReader) { var rd = r.body.getReader(); for (;;) { var x = await rd.read(); if (x.done) break; chunks.push(x.value); got += x.value.length; cb(got, total); } }
+    else chunks.push(new Uint8Array(await r.arrayBuffer()));
+    var buf = await new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    var hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+    if (head.v !== m.v) return null;                                       // pack from another version: use the per-file route
+    return { buf: buf, head: head.files, off: 4 + hl };
+  }
   async function download(pl, first) {
     var m = pl.m, total = pl.todo.length, totalBytes = pl.todo.reduce(function (s, p) { return s + m.files[p][1]; }, 0);
     show(first, total, totalBytes); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
@@ -60,6 +73,26 @@
     var done = 0, bytes = 0, i = 0, last = 0, todo = [];
     pl.todo.forEach(function (p) { if (sm.files[p] === m.files[p][0] && have.has(keyOf(p))) { done++; bytes += m.files[p][1]; } else todo.push(p); });   // resume an interrupted download
     progress(done, total, bytes, totalBytes);
+    if (todo.length > 25 && m.pack) {                                       // lots to fetch (first install, big update): one package
+      try {
+        var pk = await getPack(m, function (got, tot) {
+          if (!ui) return; ui.querySelector('.bar i').style.width = (tot ? Math.min(100, got / tot * 100) : 0) + '%';
+          ui.querySelector('.n').textContent = 'Downloading package  \u00b7  ' + (got / 1e6).toFixed(1) + ' / ' + (tot / 1e6).toFixed(1) + ' MB';
+        });
+        if (pk) {
+          var rest = [];
+          for (var q = 0; q < todo.length; q++) {
+            var pp = todo[q], e = pk.head[pp];
+            if (e && e[3] === m.files[pp][0]) {
+              await stage.put(keyOf(pp), new Response(new Blob([pk.buf.slice(pk.off + e[0], pk.off + e[0] + e[1])], { type: e[2] }), { headers: { 'content-type': e[2] } }));
+              sm.files[pp] = m.files[pp][0]; done++; bytes += e[1];
+              if (q % 60 === 0) progress(done, total, bytes, totalBytes);
+            } else rest.push(pp);
+          }
+          todo = rest; progress(done, total, bytes, totalBytes); await jput(stage, SMETA, sm);
+        }
+      } catch (e) { /* any problem: fall back to downloading the files one by one */ }
+    }
     async function worker() {
       while (i < todo.length) {
         var p = todo[i++], ok = false, err;
