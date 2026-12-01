@@ -21,6 +21,7 @@ import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
 import { mountMinimap, toggleMinimap } from './minimap.js';
+await (window.__bhGate || null);   // offline installer: wait here while the app is (down)loading, so the game can't be played meanwhile
 
 const $ = id => document.getElementById(id);
 let bar = {};
@@ -239,17 +240,9 @@ async function boot() {
     const say = t => { vt.textContent = t; };
     try {
       say('Checking...');
-      const r = await fetch('js/config.js?_=' + Date.now(), { cache: 'no-store' });
-      const m = /VERSION\s*=\s*'([^']+)'/.exec(await r.text());
-      if (!m) throw new Error('no version');
-      const latest = m[1], num = v => v.split('.').map(Number), a = num(latest), b = num(VERSION);
-      const newer = a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0));
-      if (!newer) { say('Up to date'); setTimeout(() => say('v' + VERSION), 1800); checking = false; return; }
-      say('Updating to v' + latest + '...');
-      if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
-      if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(g => g.unregister()));
-      await Promise.all(['play.html', 'css/game.css', 'furniture/index.json'].map(u => fetch(u + '?_=' + Date.now(), { cache: 'reload' }).catch(() => null)));
-      location.replace('play.html?v=' + latest);
+      const r = window.BHOffline ? await BHOffline.update() : { changed: false, error: true };   // downloads only the changed files, then reloads
+      if (r.error) throw new Error('offline');
+      say('Up to date'); setTimeout(() => say('v' + VERSION), 1800); checking = false; return;
     } catch (e) { say('Check failed'); setTimeout(() => say('v' + VERSION), 2000); checking = false; }
   });
   requestAnimationFrame(frame);

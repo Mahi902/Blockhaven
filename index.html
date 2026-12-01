@@ -172,10 +172,11 @@ h2 span{color:#fde047}
   </div>
   <small>Blockhaven &middot; made by mahi902</small>
 </footer>
+<script src="js/offline.js?v=2.69"></script>
 <script>
 var dp = null, $ = function (i) { return document.getElementById(i); }, btn = $('install');
 var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-var LATEST = '2.68', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
+var LATEST = '2.69', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
 function regSW() { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=' + LATEST).catch(function () {}); }
 // Is the installed app older than this page? Its version is saved by the game; failing that, the newest cache name it left behind.
 (function () {
@@ -188,11 +189,7 @@ function regSW() { if ('serviceWorker' in navigator) navigator.serviceWorker.reg
       $('upd').classList.remove('hide');
       $('updBtn').addEventListener('click', function () {
         var b = $('updBtn'); b.disabled = true; b.textContent = 'Updating...';
-        var wipe = window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : Promise.resolve();
-        var unreg = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (g) { return g.unregister(); })); }) : Promise.resolve();
-        Promise.all([wipe, unreg]).then(function () {
-          return Promise.all(['play.html', 'css/game.css', 'furniture/index.json'].map(function (u) { return fetch(u + '?_=' + Date.now(), { cache: 'reload' }).catch(function () {}); }));
-        }).then(function () {
+        BHOffline.update({ reload: false }).then(function () {
           try { localStorage.setItem('bh_app_version', LATEST); } catch (e) {}
           regSW(); b.classList.add('hide');
           $('upd').style.borderColor = '#22c55e'; $('upd').style.transition = 'opacity .6s';
