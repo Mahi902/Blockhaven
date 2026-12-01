@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
-<link rel="stylesheet" href="css/fonts.css?v=2.71">
+<link rel="stylesheet" href="css/fonts.css?v=2.72">
 <script>(function(){var s=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;if(s)location.replace('play.html');})();</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{scroll-behavior:smooth;scroll-padding-top:64px}
@@ -172,11 +172,11 @@ h2 span{color:#fde047}
   </div>
   <small>Blockhaven &middot; made by mahi902</small>
 </footer>
-<script src="js/offline.js?v=2.71"></script>
+<script src="js/offline.js?v=2.72"></script>
 <script>
 var dp = null, $ = function (i) { return document.getElementById(i); }, btn = $('install');
 var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-var LATEST = '2.71', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
+var LATEST = '2.72', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
 function regSW() { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=' + LATEST).catch(function () {}); }
 // Is the installed app older than this page? Its version is saved by the game; failing that, the newest cache name it left behind.
 (function () {

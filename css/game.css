@@ -233,3 +233,9 @@ html,body{background:#020617!important}
 @media (max-width: 640px), (max-height: 520px) {
   #chatbar, #minimap { width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
 }
+
+/* Phones, tablets and the installed app: no empty credit strip under the game (the Credits button covers it); use the full visible height. */
+@media (pointer: coarse), (display-mode: standalone), (display-mode: fullscreen) {
+  #app { height: calc(var(--ah, 100dvh) - env(safe-area-inset-bottom, 0px)); }
+  #footer { display: none; }
+}
