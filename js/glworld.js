@@ -6,6 +6,7 @@ import { TILE, COLOR_HEX } from './config.js';
 import * as W from './world.js';
 import { catalog, getImage } from './catalog.js';
 
+let nApp = null, nHoles = [], nDark = null;
 let P = null, app = null, glCanvas = null, world, ground, border, floorLayer, edgeLayer, itemLayer;
 let sizeKey = '', worldKey = null, fv = -1, curEnts = null, curEdges = null, itemRecs = [], edgeRecs = [];
 const chunks = new Map(), CH = 8, CW = CH * TILE;
@@ -35,10 +36,29 @@ export async function glInit(gameCanvas) {
   floorLayer = new P.Container(); edgeLayer = new P.Container(); itemLayer = new P.Container(); itemLayer.sortableChildren = true;
   world.addChild(ground, floorLayer, border, edgeLayer, itemLayer);
   app.stage.addChild(world);
+  // night: its own transparent WebGL canvas ABOVE the 2D layer (so characters get darkened too); light holes are ERASE-blended sprites
+  const nc = document.createElement('canvas');
+  nc.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none';
+  host.appendChild(nc);
+  nApp = new P.Application({ view: nc, backgroundAlpha: 0, antialias: false, autoStart: false, width: 16, height: 16 });
+  nDark = new P.Sprite(P.Texture.WHITE); nDark.tint = 0x060a26; nDark.alpha = 0.66; nApp.stage.addChild(nDark);
+}
+
+let nKey = '';
+export function glNightOff() { if (nApp) nApp.view.style.display = 'none'; }
+/** holes: [{x,y,r,a}] in CSS px (screen space). */
+export function glNight(holes, holeImg) {
+  if (!nApp) return; const V = S.view, k = V.w + 'x' + V.h + '@' + V.dpr;
+  if (k !== nKey) { nKey = k; nApp.renderer.resolution = V.dpr; nApp.renderer.resize(V.w, V.h); nDark.width = V.w; nDark.height = V.h; }
+  nApp.view.style.display = 'block';
+  const t = tex(holeImg);
+  while (nHoles.length < holes.length) { const h = new P.Sprite(t); h.anchor.set(0.5); h.blendMode = P.BLEND_MODES.ERASE; nApp.stage.addChild(h); nHoles.push(h); }
+  nHoles.forEach((h, i) => { const d = holes[i]; if (!d) { h.visible = false; return; } h.texture = t; h.visible = true; h.position.set(d.x, d.y); h.width = h.height = d.r * 2; h.alpha = d.a; });
+  nApp.renderer.render(nApp.stage);
 }
 
 export function glDispose() {
-  if (glCanvas) glCanvas.remove();
+  if (glCanvas) glCanvas.remove(); if (nApp) { nApp.view.remove(); nApp.destroy(false); nApp = null; }
   if (app) app.destroy(false); app = null;
 }
 

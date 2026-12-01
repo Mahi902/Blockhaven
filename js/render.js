@@ -8,7 +8,7 @@ import { sprites, buildSprites, emoteSprites, customReady, customLoading } from 
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
 import * as Water from './water.js';
-import { glInit, glDispose, glFrame, edgeOpen } from './glworld.js';
+import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff } from './glworld.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 
 let canvas, ctx, night;
@@ -23,7 +23,7 @@ export function initRender(c) {
   groundImg = new Image();
   groundImg.src = new URL('../img/ground.svg', import.meta.url).href + '?v=' + VERSION;
   resize();
-  if (/[?&]gl\b/.test(location.search)) glInit(c).then(() => { S.gl = true; console.info('[gl] WebGL world renderer on'); }).catch(e => { console.warn('[gl] unavailable, using canvas renderer:', e.message); glDispose(); });
+  if (!/[?&](gl=0|canvas)\b/.test(location.search)) glInit(c).then(() => { S.gl = true; console.info('[gl] WebGL world renderer on'); }).catch(e => { console.warn('[gl] unavailable, using canvas renderer:', e.message); glDispose(); });
 }
 
 export function resize() {
@@ -639,7 +639,7 @@ export function render() {
 
   // night
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (S.night) drawNight(c, z, gl);
+  if (S.night) drawNight(c, z, gl); else if (GL) glNightOff();
 
   // screen-space overlays: name tag + speech bubble
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -697,6 +697,13 @@ function drawCeilings(c, build) {
 }
 
 function drawNight(c, z, gl) {
+  if (S.gl) {
+    const hs = holeSprite(), hl = [];
+    const add = (wx, wy, r, a) => { const sp = worldToScreen(wx, wy); hl.push({ x: sp.x, y: sp.y, r: r * z, a }); };
+    for (const g of gl) add(g.x, g.y, g.r * 1.15, 0.92);
+    add(S.player.x, S.player.y, 120, 0.42);
+    glNight(hl, hs); return;
+  }
   const V = S.view, dpr = V.dpr, n = night.getContext('2d');
   n.setTransform(1, 0, 0, 1, 0, 0);
   n.globalCompositeOperation = 'source-over';
