@@ -230,7 +230,9 @@ html,body{background:#020617!important}
 .who-btn .preview{height:clamp(84px,19vh,150px)}
 .who-btn:hover .preview img,.who-btn:focus-visible .preview img{transform:scale(1.06)}
 .preview{position:relative;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;aspect-ratio:84/104;border-radius:12px}
-.preview.small{height:auto}
+.preview.small{height:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.preview.small:active{cursor:grabbing}
+.preview.small img{pointer-events:none;-webkit-user-drag:none}
 .preview img{position:relative;height:94%;animation:idle 2.6s ease-in-out infinite;transition:transform .15s}
 .preview .spot{position:absolute;bottom:1%;width:74%;height:13%;border-radius:50%;background:#22c55e;border:3px solid #0f172a;box-shadow:0 4px 0 #0f172a}
 @keyframes idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}

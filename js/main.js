@@ -227,7 +227,8 @@ async function boot() {
   MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
-  $('whoBtn').addEventListener('click', () => $('paneLook').classList.remove('hidden'));
+  initPreviewSpin();
+  $('whoBtn').addEventListener('click', () => { pvIdx = 0; setPreview2(); $('paneLook').classList.remove('hidden'); });
   $('goPlay').addEventListener('click', () => $('paneLook').classList.add('hidden'));
   $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('goPlay').click(); });
   $('verTag').textContent = 'v' + VERSION;
@@ -269,8 +270,24 @@ async function warmUp() {
 
 function refreshPreview() {
   const src = sprites.down && sprites.down.src;
-  if (src) { $('preview').src = src; $('preview2').src = src; }
-  syncHomeName();
+  if (src) $('preview').src = src;
+  setPreview2(); syncHomeName();
+}
+// customize preview: drag sideways to turn the character (front -> right -> back -> left)
+const PV_ORDER = ['down', 'right', 'up', 'left']; let pvIdx = 0;
+function setPreview2() {
+  const el = $('preview2'), d = PV_ORDER[pvIdx], flip = { right: 'left', left: 'right' }[d];
+  let sp = sprites[d], mirror = false;
+  if (!(sp && sp.src) && flip && sprites[flip] && sprites[flip].src) { sp = sprites[flip]; mirror = true; }   // custom pictures may lack a side: mirror the other
+  if (!(sp && sp.src)) sp = sprites.down;
+  if (sp && sp.src) { el.src = sp.src; el.style.scale = mirror ? '-1 1' : ''; }
+}
+function initPreviewSpin() {
+  const box = document.querySelector('.preview.small'); let x0 = null, i0 = 0;
+  box.addEventListener('pointerdown', e => { x0 = e.clientX; i0 = pvIdx; box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => { if (x0 == null) return; pvIdx = (((i0 + Math.round((e.clientX - x0) / 40)) % 4) + 4) % 4; setPreview2(); });
+  const end = () => { x0 = null; };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
 }
 function syncHomeName() { const e = $('homeName'); if (e) e.textContent = S.player.name || 'Guest'; }
 function buildLook() {
