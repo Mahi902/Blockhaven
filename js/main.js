@@ -88,12 +88,20 @@ function toggleFullscreen() {
 }
 document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(() => { window.scrollTo(0, 0); fitViewport(); }, 120); });   // iOS: undo any leftover keyboard shift
 function fitViewport() {
-  const hh = Math.max((window.visualViewport && window.visualViewport.height) || 0, window.innerHeight || 0);
+  // The SMALLEST honest measure of the visible height: never taller than what is really on screen (a too-tall value pushes the
+  // bottom of the page under the system bar). Ignored while pinch-zoomed, when visualViewport shrinks for the wrong reason.
+  const vv = window.visualViewport, vals = [window.innerHeight];
+  if (vv && vv.height && (!vv.scale || vv.scale < 1.02)) vals.push(vv.height);
+  const hh = Math.min(...vals.filter(v => v > 0));
   document.documentElement.style.setProperty('--ah', Math.round(hh) + 'px');
-  resize(); clampCamera();
+  try { resize(); clampCamera(); } catch (e) { /* renderer not started yet: it sizes itself on init */ }
 }
 ['resize', 'orientationchange'].forEach(ev => window.addEventListener(ev, () => { fitViewport(); setTimeout(fitViewport, 250); }));
 if (window.visualViewport) window.visualViewport.addEventListener('resize', fitViewport);
+// First load: the window / system bars settle a moment AFTER the page starts and no resize event is guaranteed, so measure at startup and again as it settles.
+['load', 'pageshow', 'focus'].forEach(ev => window.addEventListener(ev, () => fitViewport()));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fitViewport(); });
+[0, 150, 500, 1200, 2500, 5000].forEach(ms => setTimeout(fitViewport, ms));
 function syncFs() {
   const on = !!fsElement();
   document.body.classList.toggle('fs', on);
