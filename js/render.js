@@ -11,19 +11,28 @@ import * as Water from './water.js';
 import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff } from './glworld.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 
-let canvas, ctx, night;
+let canvas, ctx;
 const floorImgs = new Map();
-let groundPattern = null, groundImg = null;
+let groundImg = null;
 const ceilAlpha = new Map();
 let visItems = [];
 
 export function initRender(c) {
   canvas = c; ctx = c.getContext('2d');
-  night = document.createElement('canvas');
   groundImg = new Image();
   groundImg.src = new URL('../img/ground.svg', import.meta.url).href + '?v=' + VERSION;
   resize();
-  if (!/[?&](gl=0|canvas)\b/.test(location.search)) glInit(c).then(() => { S.gl = true; console.info('[gl] WebGL world renderer on'); }).catch(e => { console.warn('[gl] unavailable, using canvas renderer:', e.message); glDispose(); });
+  glInit(c).then(() => { S.gl = true; }).catch(e => glFatal(e && e.message || e));
+}
+
+/** WebGL is required: say so instead of showing an empty world. */
+function glFatal(msg) {
+  console.error('[gl]', msg); glDispose();
+  if (document.getElementById('glFatal')) return;
+  const d = document.createElement('div'); d.id = 'glFatal';
+  d.style.cssText = 'position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0f4d22;color:#fff;font:600 16px sans-serif;text-align:center;padding:24px';
+  d.innerHTML = '<div style="font-size:24px;font-weight:700">Blockhaven needs WebGL</div><div style="opacity:.8;max-width:420px">Your browser or device could not start the graphics engine. Try updating your browser or turning on hardware acceleration.</div><button style="margin-top:8px;padding:10px 22px;border:0;border-radius:10px;background:#4ade80;color:#04210d;font:700 16px sans-serif">Reload</button>';
+  d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d);
 }
 
 export function resize() {
@@ -33,7 +42,6 @@ export function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);   // full resolution, never reduced
   S.view.w = cssW; S.view.h = cssH; S.view.dpr = dpr;
   canvas.width = Math.round(S.view.w * dpr); canvas.height = Math.round(S.view.h * dpr);
-  night.width = canvas.width; night.height = canvas.height;
 }
 
 function floorImg(name) {
@@ -51,7 +59,7 @@ function floorImg(name) {
 // ---------------------------------------------------------------- ULTRA caches
 // Sprites: SVGs are rasterised once to a bitmap (2x) so drawing 1000s of them is a plain blit.
 const rast = new WeakMap();
-let rastBudget = 4, floorBudget = 3, loadingPhase = false, rastBytes = 0;
+let rastBudget = 4, loadingPhase = false, rastBytes = 0;
 const RAST_MAX = 320e6;   // never hold more than ~320 MB of sprite bitmaps: a phone browser would kill the tab
 function spr(img, w, h) {
   if (S.camera.zoom * S.view.dpr > 2) return img;                   // zoomed far in: keep the crisp vector
@@ -66,39 +74,6 @@ function spr(img, w, h) {
   rast.set(img, { cv, w: W2, h: H2 }); return cv;
 }
 // Floors: painted once per 8x8-tile chunk into an offscreen canvas, then one blit per chunk.
-const CH = 8, chunks = new Map(); let CS = 1.5, chunkFloorVer = -1;
-// Everything stays resident: no eviction. The chunk resolution shrinks for huge worlds so the WHOLE floor always fits in ~160 MB.
-function syncFloors() {
-  const fv = W.floorVersion(); if (chunkFloorVer === fv) return; chunkFloorVer = fv;
-  const d = W.takeFloorDirty();
-  if (d === null) { chunks.clear(); const px = W.world.w * TILE * W.world.h * TILE; CS = Math.max(0.5, Math.min(1.5, Math.sqrt(160e6 / 4 / px))); }
-  else { for (const k of d) chunks.delete(k); floorBudget = Math.max(floorBudget, d.length + 1); }   // only the chunks you painted are redone, immediately
-}
-function floorChunk(cx, cy) {
-  const k = cy * 1024 + cx; let rec = chunks.get(k);
-  if (rec && rec.ok) { rec.used = S.tick; return rec; }
-  if (rec && S.tick - rec.tried < 8) { rec.used = S.tick; return rec; }
-  if (floorBudget <= 0) return rec || null;   // build a few chunks per frame, not all of a new area at once
-  floorBudget--;
-  if (!rec) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
-    rec = { cv, ok: false, tried: 0, used: 0, any: false }; chunks.set(k, rec);
-  }
-  rec.tried = S.tick; rec.used = S.tick;
-  if (rec.empty === undefined) { rec.empty = true; for (let y = 0; y < CH && rec.empty; y++) for (let x = 0; x < CH; x++) if (W.world.floors[`${cx * CH + x},${cy * CH + y}`]) { rec.empty = false; break; } if (rec.empty) { rec.cv.width = rec.cv.height = 1; rec.ok = true; rec.any = false; return rec; } }
-  if (rec.cv.width < 4) rec.cv.width = rec.cv.height = Math.ceil(CH * TILE * CS);
-  const g = rec.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, rec.cv.width, rec.cv.height);
-  g.setTransform(CS, 0, 0, CS, 0, 0);
-  let ready = true; rec.any = false;
-  for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
-    const name = W.world.floors[`${cx * CH + x},${cy * CH + y}`]; if (!name) continue;
-    rec.any = true; const img = floorImg(name);
-    if (img) g.drawImage(img, x * TILE, y * TILE, TILE + 0.6, TILE + 0.6);
-    else { ready = false; g.fillStyle = COLOR_HEX[name] || '#777'; g.fillRect(x * TILE, y * TILE, TILE, TILE); }
-  }
-  rec.ok = ready; return rec;
-}
-const bufI = [], bufE = [];
 
 // ---------------------------------------------------------------- ULTRA-2 caches
 // Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
@@ -120,17 +95,7 @@ function staticSet() {
   }
   ents.sort((p1, p2) => p1.y - p2.y);
   let maxR = 0; for (const e of ents) if (e.r > maxR) maxR = e.r; sc.maxR = maxR;
-  const lists = new Map(), sigs = new Map();
-  for (const E of ents) {
-    E.dyn = E.it.type === 'hammock' || live(E.it); E.baked = !E.dyn && E.it.type !== 'cat';
-    if (!E.baked) continue;
-    const x0 = Math.max(0, Math.floor((E.cx - E.r) / BCW)), x1 = Math.floor((E.cx + E.r) / BCW), y0 = Math.max(0, Math.floor((E.cy - E.r) / BCW)), y1 = Math.floor((E.cy + E.r) / BCW);
-    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const k = cy * 1024 + cx; let l = lists.get(k); if (!l) { l = []; lists.set(k, l); sigs.set(k, ''); } l.push(E); sigs.set(k, sigs.get(k) + E.it.id + ':' + E.it.x + ',' + E.it.y + ',' + E.it.rot + ',' + E.it.color + ',' + E.it.type + '|'); }
-  }
-  sc.lists = lists; sc.sigs = sigs;
-  const bs = bakeScale(); if (bake.w !== W.world || bake.scale !== bs) bakeReset(bs);
-  sc.stale = new Set(); for (const [k, sg] of sigs) if (bake.sig.get(k) !== sg) sc.stale.add(k);   // only chunks whose furniture really changed get repainted
-  for (const k of [...bake.cv.keys()]) if (!lists.has(k)) { bake.cv.delete(k); bake.sig.delete(k); }
+  for (const E of ents) { E.dyn = E.it.type === 'hammock' || live(E.it); E.baked = !E.dyn && E.it.type !== 'cat'; }
   const edges = [];
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
   sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
@@ -169,46 +134,7 @@ function drawEnt(c, E) {
   if (rc) { if (r === 2) c.drawImage(rc, E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); else c.drawImage(rc, E.cx - E.h / 2, E.cy - E.w / 2, E.h, E.w); return true; }
   c.save(); c.translate(E.cx, E.cy); c.rotate(E.rot * Math.PI / 2); c.drawImage(spr(img, E.w, E.h), -E.w / 2, -E.h / 2, E.w, E.h); c.restore(); return true;
 }
-// ---- BAKED WORLD LAYER: all still furniture is painted once into 16x16-tile chunk bitmaps; a frame blits the few visible chunks
-// and only draws the moving / animated things live (re-drawing any furniture standing in front of them so depth stays right).
-const BCT = 16, BCW = BCT * TILE, bake = { w: null, scale: 0, cv: new Map(), sig: new Map(), tries: new Map(), at: new Map() };
-function bakeScale() { const px = W.world.w * TILE * W.world.h * TILE; return Math.max(0.4, Math.min(Math.min(1.5, Math.max(1, window.devicePixelRatio || 1)), Math.sqrt(220e6 / 4 / px))); }
-function bakeReset(sc2) { bake.cv.clear(); bake.sig.clear(); bake.tries.clear(); bake.at.clear(); bake.scale = sc2; bake.w = W.world; }
-function bakeChunk(k, force) {
-  if (!force) { const a = bake.at.get(k); if (a !== undefined && S.tick - a < 45) return false; }   // a chunk waiting for a slow image is retried twice a second, not every frame
-  bake.at.set(k, S.tick);
-  const l = sc.lists.get(k); if (!l) { bake.cv.delete(k); bake.sig.delete(k); sc.stale.delete(k); return true; }
-  const cx = k & 1023, cy = k >> 10, px = Math.ceil(BCW * bake.scale);
-  let cv = bake.cv.get(k); if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; bake.cv.set(k, cv); }
-  const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px);
-  g.setTransform(bake.scale, 0, 0, bake.scale, -cx * BCW * bake.scale, -cy * BCW * bake.scale);
-  const rb = rastBudget; rastBudget = 1e9; let ok = true;
-  for (const E of l) if (!drawEnt(g, E)) ok = false;
-  rastBudget = rb;
-  if (!ok) { const n = (bake.tries.get(k) || 0) + 1; bake.tries.set(k, n); if (n >= 6) ok = true; }   // an image that never loads is simply skipped (the live path skipped it too)
-  if (ok) { bake.sig.set(k, sc.sigs.get(k)); sc.stale.delete(k); bake.tries.delete(k); }
-  return ok;
-}
-function drawFloorsLite(c, gx0, gy0, gx1, gy1) {   // LITE: the old per-tile floors, touching only the pixels that really have floor
-  const f = W.world.floors, x0 = Math.max(0, Math.floor(gx0 / TILE)), x1 = Math.min(W.world.w - 1, Math.floor(gx1 / TILE)), y0 = Math.max(0, Math.floor(gy0 / TILE)), y1 = Math.min(W.world.h - 1, Math.floor(gy1 / TILE));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const n = f[x + ',' + y]; if (!n) continue;
-    const img = floorImg(n);
-    if (img) c.drawImage(img, x * TILE, y * TILE, TILE + 0.6, TILE + 0.6); else { c.fillStyle = COLOR_HEX[n] || '#777'; c.fillRect(x * TILE, y * TILE, TILE, TILE); }
-  }
-}
-function prepareBake(x0, y0, x1, y1, z) {
-  if (S.lite || S.mode === 'build') return false;     // lite / build: items are drawn directly                                       // while building, items change constantly: draw them live
-  if (z * (S.view.dpr || 1) > bake.scale * 1.3) return false;                  // zoomed past the baked resolution: draw sharp vectors (few items on screen then)
-  const t0 = performance.now(), lim = loadingPhase ? 1e9 : 9; let ok = true;
-  const cx0 = Math.max(0, Math.floor(x0 / BCW)), cx1 = Math.floor(x1 / BCW), cy0 = Math.max(0, Math.floor(y0 / BCW)), cy1 = Math.floor(y1 / BCW);
-  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-    const k = cy * 1024 + cx; if (!sc.lists.has(k)) continue;
-    if (sc.stale.has(k)) { if (performance.now() - t0 < lim) bakeChunk(k, loadingPhase); if (sc.stale.has(k)) ok = false; }
-  }
-  if (ok) for (const k of sc.stale) { if (performance.now() - t0 > 12) break; bakeChunk(k); }   // idle time: keep the rest of the world baked too
-  return ok;
-}
+// Furniture drawn by WebGL is redrawn on the 2D layer when it stands IN FRONT of a moving thing, so depth order stays right.
 function redrawFront(c, d, ents, lb, maxR) {                                 // furniture that stands IN FRONT of a moving thing must cover it
   let dx, dy, R = 55, y0 = d.y;
   switch (d.k) {
@@ -496,10 +422,9 @@ export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
   const PH = S.ph || (S.ph = {}); let _pt = performance.now(); const mark = n => { const t = performance.now(); PH[n] = t - _pt; _pt = t; };
   const build = S.mode === 'build';
-  if (!loadingPhase) { rastBudget = 4; floorBudget = 3; }
+  if (!loadingPhase) rastBudget = 4;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  const GL = !!S.gl;
-  if (GL) c.clearRect(0, 0, canvas.width, canvas.height); else { c.fillStyle = '#0b1220'; c.fillRect(0, 0, canvas.width, canvas.height); }
+  c.clearRect(0, 0, canvas.width, canvas.height);   // transparent: the WebGL layer underneath draws the world
   c.setTransform(dpr * z, 0, 0, dpr * z, dpr * (V.w / 2 - S.camera.x * z), dpr * (V.h / 2 - S.camera.y * z));
   const worldW = W.world.w * TILE, worldH = W.world.h * TILE;
 
@@ -507,36 +432,9 @@ export function render() {
   const M = 160, vx0 = S.camera.x - V.w / 2 / z - M, vy0 = S.camera.y - V.h / 2 / z - M, vx1 = S.camera.x + V.w / 2 / z + M, vy1 = S.camera.y + V.h / 2 / z + M;
   const gx0 = Math.max(0, vx0), gy0 = Math.max(0, vy0), gx1 = Math.min(worldW, vx1), gy1 = Math.min(worldH, vy1);
 
-  // ground
-  if (!groundPattern && groundImg.complete && groundImg.naturalWidth) {
-    groundPattern = c.createPattern(groundImg, 'repeat');
-    if (groundPattern.setTransform) groundPattern.setTransform(new DOMMatrix().scale(0.5));
-  }
-  if (!GL) {
-  c.fillStyle = groundPattern || '#2f6b45';
-  if (gx1 > gx0 && gy1 > gy0) c.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
-  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 4 / z; c.strokeRect(0, 0, worldW, worldH);
-  }
-
-  mark('ground');
-  const CW = CH * TILE;
-  if (GL) { Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
-  else if (S.lite) { drawFloorsLite(c, gx0, gy0, gx1, gy1); Water.drawSurface(c, vx0, vy0, vx1, vy1, z); }
-  else {
-  // floors: one blit per cached 8x8 chunk
-  syncFloors();
-  for (let cy = Math.max(0, Math.floor(gy0 / CW)); cy <= Math.floor(gy1 / CW); cy++) {
-    for (let cx = Math.max(0, Math.floor(gx0 / CW)); cx <= Math.floor(gx1 / CW); cx++) {
-      const rec = floorChunk(cx, cy);
-      if (rec && rec.any) c.drawImage(rec.cv, cx * CW, cy * CW, CW, CW);
-    }
-  }
+  mark('ground');  mark('ground');
   Water.drawSurface(c, vx0, vy0, vx1, vy1, z);   // animated glints on water tiles
-  // prefetch: paint the ring of chunks just outside the view with whatever budget is left, so running into them is free
-  { const x0 = Math.max(0, Math.floor(gx0 / CW) - 1), x1 = Math.floor(gx1 / CW) + 1, y0 = Math.max(0, Math.floor(gy0 / CW) - 1), y1 = Math.floor(gy1 / CW) + 1;
-    for (let cy = y0; cy <= y1 && floorBudget > 0; cy++) for (let cx = x0; cx <= x1 && floorBudget > 0; cx++) if (cx * CW < worldW && cy * CW < worldH) floorChunk(cx, cy); }
-  }
-  mark('floors');
+  mark('floors');  mark('floors');
 
   // grid (build mode), only the visible lines
   if (build) {
@@ -551,15 +449,14 @@ export function render() {
   mark('grid');
   const SS = staticSet();
   const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
-  const tiny = z < 0.12;
-  if (GL) { try { glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, ey0, ex1, ey1); } catch (err) { console.warn('[gl] failed, back to canvas renderer:', err); S.gl = false; glDispose(); } }
-  for (const E of SS.edges) { if (GL && !edgeOpen(E.e)) continue; if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
+  if (S.gl) { try { glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, ey0, ex1, ey1); } catch (err) { S.gl = false; glFatal(err && err.message || err); } }
+  for (const E of SS.edges) { if (!edgeOpen(E.e)) continue;   // open doors are drawn live; everything else is a WebGL sprite
+    if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
   mark('edges');
   const dyn = [];
   const ents = SS.ents, yMin = ey0 - SS.maxR, yMax = ey1 + 2 * SS.maxR;
   const lb = y => { let a = 0, b = ents.length; while (a < b) { const m = (a + b) >> 1; if (ents[m].y < y) a = m + 1; else b = m; } return a; };
   const lo = lb(yMin), hiI = lb(yMax + 0.001); sLo = lo; sHi = hiI;
-  const useBake = GL ? true : prepareBake(ex0, ey0, ex1, ey1, z);
   for (const it of W.npcItems()) if (catalog.get(it.type)) dyn.push({ y: botDepth(it), k: 1, o: it });   // NPCs roam, so they are always considered
   for (const E of SS.showers) if (E.it.state && E.it.state._shower) dyn.push({ y: E.y + 0.9, k: 2, o: E.it });   // water falls over whoever is inside
   const P = S.player;
@@ -573,8 +470,8 @@ export function render() {
     dyn.push({ y: ry, k: 4, o: r });
   }
   dyn.push({ y: 1e9, k: 5, o: null });
-  if (useBake) {
-    // animated / stateful pieces are the only items drawn live; a piece that just changed kind forces a re-bake next frame
+  {
+    // animated / stateful pieces are the only items drawn live; a piece that just changed kind forces a rebuild next frame
     for (let i = lo; i < hiI; i++) {
       const E = ents[i], isDyn = E.it.type === 'hammock' || live(E.it);
       if (isDyn !== E.dyn) sc.v = -1;
@@ -592,24 +489,8 @@ export function render() {
       default: drawFlies(c);
     }
   };
-  S.dbg = { baked: useBake, stale: sc.stale.size, vis: hiI - lo, ents: ents.length, chunks: bake.cv.size };
-  let di = 0;
-  if (useBake) {
-    const cx0 = Math.max(0, Math.floor(ex0 / BCW)), cx1 = Math.floor(ex1 / BCW), cy0 = Math.max(0, Math.floor(ey0 / BCW)), cy1 = Math.floor(ey1 / BCW);
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const cv = bake.cv.get(cy * 1024 + cx); if (cv) c.drawImage(cv, cx * BCW, cy * BCW, BCW, BCW); }   // the whole still world: a few blits
-    for (const d of dyn) { drawDyn(d); redrawFront(c, d, ents, lb, SS.maxR); }
-    di = dyn.length;
-  } else {
-    let i = lo;
-    for (; i < hiI; i++) {
-      const E = ents[i];
-      while (di < dyn.length && dyn[di].y < E.y) drawDyn(dyn[di++]);
-      if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue;
-      if (tiny && !live(E.it)) continue;
-      drawEnt(c, E);
-    }
-    while (di < dyn.length) drawDyn(dyn[di++]);
-  }
+  S.dbg = { vis: hiI - lo, ents: ents.length };
+  for (const d of dyn) { drawDyn(d); redrawFront(c, d, ents, lb, SS.maxR); }
   warmSprites();
   mark('items');
 
@@ -639,7 +520,7 @@ export function render() {
 
   // night
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (S.night) drawNight(c, z, gl); else if (GL) glNightOff();
+  if (S.night) drawNight(c, z, gl); else glNightOff();
 
   // screen-space overlays: name tag + speech bubble
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -697,28 +578,11 @@ function drawCeilings(c, build) {
 }
 
 function drawNight(c, z, gl) {
-  if (S.gl) {
-    const hs = holeSprite(), hl = [];
-    const add = (wx, wy, r, a) => { const sp = worldToScreen(wx, wy); hl.push({ x: sp.x, y: sp.y, r: r * z, a }); };
-    for (const g of gl) add(g.x, g.y, g.r * 1.15, 0.92);
-    add(S.player.x, S.player.y, 120, 0.42);
-    glNight(hl, hs); return;
-  }
-  const V = S.view, dpr = V.dpr, n = night.getContext('2d');
-  n.setTransform(1, 0, 0, 1, 0, 0);
-  n.globalCompositeOperation = 'source-over';
-  n.clearRect(0, 0, night.width, night.height);
-  n.fillStyle = 'rgba(6,10,38,0.66)'; n.fillRect(0, 0, night.width, night.height);
-  n.globalCompositeOperation = 'destination-out';
-  const hs = holeSprite();
-  const hole = (wx, wy, r, a) => {
-    const sp = worldToScreen(wx, wy), R = r * z * dpr;
-    n.globalAlpha = a; n.drawImage(hs, sp.x * dpr - R, sp.y * dpr - R, R * 2, R * 2);
-  };
-  for (const g of gl) hole(g.x, g.y, g.r * 1.15, 0.92);
-  hole(S.player.x, S.player.y, 120, 0.42);          // you can always see a little around yourself
-  n.globalAlpha = 1;
-  c.drawImage(night, 0, 0);
+  const hs = holeSprite(), hl = [];
+  const add = (wx, wy, r, a) => { const sp = worldToScreen(wx, wy); hl.push({ x: sp.x, y: sp.y, r: r * z, a }); };
+  for (const g of gl) add(g.x, g.y, g.r * 1.15, 0.92);
+  add(S.player.x, S.player.y, 120, 0.42);          // you can always see a little around yourself
+  glNight(hl, hs);
 }
 
 function drawRooms(c, z) {
@@ -829,13 +693,10 @@ export async function preloadWorld(cb = () => {}) {
   const add = (type, color, wf, hf, rot) => { const d = catalog.get(type); if (!d) return; const k = type + '|' + color; let v = wanted.get(k); if (!v) { v = { d, color, w: wf(d), h: hf(d), rots: new Set() }; wanted.set(k, v); } v.rots.add(rot); };
   for (const it of w.items) add(it.type, it.color, d => d.w * TILE, d => d.h * TILE, (it.rot || 0) & 3);
   for (const e of w.edges) add(e.type, e.color, d => d.spriteW, d => d.spriteH, 0);
-  const CW = CH * TILE, cxN = Math.ceil(w.w * TILE / CW), cyN = Math.ceil(w.h * TILE / CW);
-  const chunkList = []; for (let cy = 0; cy < cyN; cy++) for (let cx = 0; cx < cxN; cx++) chunkList.push([cx, cy]);
   const zz = S.camera.zoom, vw = S.view.w / zz, vh = S.view.h / zz, worldW = w.w * TILE, worldH = w.h * TILE;
   let cols = Math.max(1, Math.ceil(worldW / vw)), rows = Math.max(1, Math.ceil(worldH / vh));
   while (cols * rows > 400) { cols = Math.ceil(cols * 0.8); rows = Math.ceil(rows * 0.8); }   // very large worlds: bigger steps
-  if (S.lite) { chunkList.length = 0; cols = 0; rows = 0; }   // lite mode draws floors/items directly: nothing to pre-build
-  let total = wanted.size + floors.size + chunkList.length + cols * rows || 1; let done = 0;
+  let total = wanted.size + floors.size + cols * rows || 1; let done = 0;
   const deadline = performance.now() + 90000;   // safety net: never hang the loading screen longer than 90 s
   let sliceAt = performance.now();
   const yieldNow = async (force) => { if (force || performance.now() - sliceAt > 8) { await new Promise(r => setTimeout(r, 0)); sliceAt = performance.now(); } };
@@ -844,7 +705,7 @@ export async function preloadWorld(cb = () => {}) {
   cb(0, 'Starting...');
   for (const v of wanted.values()) getImage(v.d, v.color);        // start every download at once; processing below is one by one
   for (const n of floors) floorImg(n);
-  const prevZ = S.camera.zoom; let k = 0;
+  let k = 0;
   for (const v of wanted.values()) {
     const img = await until(() => getImage(v.d, v.color));
     if (img) { rastBudget = 1e9; try { for (const r of v.rots) { if (r) sprRot(img, v.w, v.h, r); else spr(img, v.w, v.h); } } catch (e) { /* ignore */ } }
@@ -852,13 +713,6 @@ export async function preloadWorld(cb = () => {}) {
   }
   k = 0;
   for (const n of floors) { await until(() => floorImg(n)); await step('Floors ' + (++k) + ' / ' + floors.size); }
-  syncFloors();
-  k = 0;
-  for (const [cx, cy] of chunkList) { floorBudget = 1; try { floorChunk(cx, cy); } catch (e) { /* ignore */ } await step('Building ground ' + (++k) + ' / ' + chunkList.length); await yieldNow(true); }
-  if (!S.lite) {   // bake every still piece of furniture into the world layer, chunk by chunk
-    const SSp = staticSet(); const bk = [...SSp.lists.keys()]; total += bk.length; k = 0;
-    for (const key of bk) { try { bakeChunk(key, true); } catch (e) { /* ignore */ } await step('Painting the world ' + (++k) + ' / ' + bk.length); await yieldNow(true); }
-  }
   // Draw the entire world, region by region, exactly as the game will: this decodes everything, fills every cache and
   // warms the GPU textures, so playing afterwards never has to build anything.
   const cam0 = { x: S.camera.x, y: S.camera.y }; loadingPhase = true; k = 0;
@@ -867,11 +721,11 @@ export async function preloadWorld(cb = () => {}) {
       k++;
       if (performance.now() < deadline) {
         S.camera.x = Math.min(worldW, (c2 + 0.5) * worldW / cols); S.camera.y = Math.min(worldH, (r + 0.5) * worldH / rows);
-        rastBudget = 1e9; floorBudget = 1e9;
+        rastBudget = 1e9;
         try { render(); } catch (e) { /* ignore */ }
       }
       await step('Drawing the world ' + k + ' / ' + cols * rows); await yieldNow(true);
     }
   } finally { loadingPhase = false; S.camera.x = cam0.x; S.camera.y = cam0.y; }
-  rastBudget = 4; floorBudget = 3; cb(1, 'Ready'); await yieldNow(true);
+  rastBudget = 4; cb(1, 'Ready'); await yieldNow(true);
 }

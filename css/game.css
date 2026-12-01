@@ -216,3 +216,20 @@ html,body{background:#020617!important}
 #loadScreen .ls-bar{height:14px;border-radius:9px;background:rgba(0,0,0,.35);overflow:hidden}
 #loadScreen .ls-bar i{display:block;height:100%;width:0;border-radius:9px;background:#86efac;transition:width .12s linear}
 #loadScreen .ls-sub{margin-top:10px;font-size:13px;opacity:.75;min-height:16px}
+
+/* ---- iOS / small phones (iPhone mini) ---- */
+/* 1. iOS Safari zooms into any focused field whose text is under 16px, and never zooms back out: keep every field at 16px. */
+.bh-input, input, select, textarea { font-size: 16px; }
+/* 2. Panels must fit the REAL visible height (--ah follows the on-screen keyboard) and stay clear of the notch / home bar. */
+#chatbar, #minimap {
+  right: calc(6px + env(safe-area-inset-right, 0px));
+  width: min(340px, calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(var(--ah, 100%) - 56px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain;
+}
+#topbar { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+#emoteTray { max-height: min(40vh, calc(var(--ah, 100vh) * .4)); }
+/* the minimap picture keeps its 4:3 shape but never taller than what is left of the screen (landscape phones) */
+.mm-cv { width: min(100%, calc((var(--ah, 100vh) - 150px) * 4 / 3)); height: auto; margin: 0 auto; }
+@media (max-width: 640px), (max-height: 520px) {
+  #chatbar, #minimap { width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+}

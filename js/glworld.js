@@ -156,3 +156,6 @@ export function glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, e
   }
   app.renderer.render(app.stage);
 }
+
+/** Debug: how many item sprites exist vs. how many the world has (they must match when everything is in view). */
+export const glStats = () => ({ sprites: itemLayer ? itemLayer.children.length : 0, recs: itemRecs.length, made: itemRecs.filter(r => r.s).length });
