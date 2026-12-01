@@ -71,7 +71,7 @@ function buildBar() {
   zo.classList.add('zoom-btn'); zi.classList.add('zoom-btn');
   const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   bar.fs = button('', { kind: 'dark', small: true, icon: 'fullscreen', title: 'Full screen', onClick: toggleFullscreen });
-  $('topRight').append(bar.map, bar.chat, bar.night, zo, zi, ...(canFs ? [bar.fs] : []), bar.set);
+  $('topRight').append(bar.chat, bar.map, bar.night, zo, zi, ...(canFs ? [bar.fs] : []), bar.set);
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFs));
   document.addEventListener('bh-night', syncBar);
   $('topbar').classList.remove('hidden');
