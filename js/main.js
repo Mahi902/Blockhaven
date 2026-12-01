@@ -155,7 +155,7 @@ function setLite(v) { S.lite = !!v; rEma = 0; rSlow = 0; try { localStorage.setI
 function frame(t) {
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
   // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
-  if (S.started) { ema += (Math.min(raw, 0.5) - ema) * 0.15; slow = ema > 0.032 ? slow + 1 : 0; if (slow > 10 && (S.q || 1) > 0.3) { S.q = Math.max(0.3, (S.q || 1) * Math.max(0.5, Math.sqrt(0.025 / ema))); slow = 0; ema = 0.016; resize(); } }   // fast + proportional: even 2-4 fps (frames > 0.5 s count too) drops resolution within a second or two, down to 30%
+  if (S.started) ema += (Math.min(raw, 0.5) - ema) * 0.15;   // frame-time average only; the render resolution is never lowered
   S.tick++;
   const tf0 = performance.now();
   if (S.started) {
@@ -179,9 +179,9 @@ function frame(t) {
   const rms = performance.now() - tf1;
   perfTick(raw, tf1 - tf0, rms);
   // still crawling although the resolution is already at its minimum and our own JS is cheap: the cost is the big cached layers (GPU memory / re-uploads), so fall back to LITE for good on this device
-  if (S.started && !S.lite && (S.q || 1) <= 0.31 && ema > 0.08 && rms < 400) { if (++lSlow > 40) { setLite(true); lSlow = 0; } } else lSlow = 0;
+  // (auto-LITE removed: no automatic quality downgrade)
   // auto LITE: if drawing itself keeps taking >20 ms (CPU-rendered canvas, big screen...) switch to the lighter renderer for good on this device
-  if (S.started && !S.lite && rms < 400) { rEma += (rms - rEma) * 0.1; rSlow = rEma > 20 ? rSlow + (rEma > 50 ? 3 : 1) : 0; if (rSlow > 40) { setLite(true); rSlow = 0; } }
+  // (auto-LITE on slow render removed)
   requestAnimationFrame(frame);
 }
 

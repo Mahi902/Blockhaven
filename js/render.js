@@ -30,7 +30,7 @@ export function resize() {
   const app = canvas.parentElement;
   const cssW = app.clientWidth, cssH = app.clientHeight;
   // never ask the GPU to fill more than ~1.6 megapixels per frame (fill rate is what makes weak tablets/phones crawl at 2-4 fps); the adaptive resolution may go lower still
-  const dpr = Math.max(0.3, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1.6e6 / Math.max(1, cssW * cssH))) * (S.q || 1));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);   // full resolution, never reduced
   S.view.w = cssW; S.view.h = cssH; S.view.dpr = dpr;
   canvas.width = Math.round(S.view.w * dpr); canvas.height = Math.round(S.view.h * dpr);
   night.width = canvas.width; night.height = canvas.height;
