@@ -198,7 +198,7 @@ async function boot() {
     const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || 'null');
     if (saved) { S.player.name = saved.name || 'Guest'; Object.assign(S.player.look, saved.look || {}); $('nameInput').value = saved.name || ''; }
   } catch (e) { /* ignore */ }
-  $('nameInput').addEventListener('input', () => { S.player.name = $('nameInput').value.trim() || 'Guest'; applyCustomName(); });   // typing a custom character's name switches to it live
+  $('nameInput').addEventListener('input', () => { S.player.name = $('nameInput').value.trim() || 'Guest'; applyCustomName(); syncHomeName(); });   // typing a custom character's name switches to it live
   try {
     const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (st) { S.settings.clickMove = st.clickMove !== false; if (st.sound === false) setSound(false); }
@@ -222,14 +222,14 @@ async function boot() {
   S.camera.x = S.player.x; S.camera.y = S.player.y;
   syncBar();
   Wm.init(); curId = Wm.last(); buildLook(); buildHome();
-  $('startBtn').addEventListener('click', start);
+  $('startBtn').addEventListener('click', () => $('paneWorlds').classList.remove('hidden'));
+  $('wsBack').addEventListener('click', () => $('paneWorlds').classList.add('hidden'));
   MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
-  const tabs = { Play: ['tabPlay', 'panePlayTitle'], Look: ['tabLook', 'paneLook'] };
-  Object.values(tabs).forEach(([t]) => $(t).addEventListener('click', () => Object.values(tabs).forEach(([tt, pp]) => { $(tt).classList.toggle('on', tt === t); $(pp).classList.toggle('hidden', tt !== t); })));
-  $('goLook').addEventListener('click', () => $('tabLook').click()); $('goPlay').addEventListener('click', () => $('tabPlay').click());
-  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+  $('whoBtn').addEventListener('click', () => $('paneLook').classList.remove('hidden'));
+  $('goPlay').addEventListener('click', () => $('paneLook').classList.add('hidden'));
+  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('goPlay').click(); });
   $('verTag').textContent = 'v' + VERSION;
   document.querySelectorAll('img[src^="img/"]').forEach(im => { const s = im.getAttribute('src'); if (!s.includes('?')) im.setAttribute('src', s + '?v=' + VERSION); });   // static images too
   try { localStorage.setItem('bh_app_version', VERSION); } catch (e) {}   // lets the website tell whether this installed app is outdated
@@ -270,7 +270,9 @@ async function warmUp() {
 function refreshPreview() {
   const src = sprites.down && sprites.down.src;
   if (src) { $('preview').src = src; $('preview2').src = src; }
+  syncHomeName();
 }
+function syncHomeName() { const e = $('homeName'); if (e) e.textContent = S.player.name || 'Guest'; }
 function buildLook() {
   const L = S.player.look, box = $('lookSwatches');
   const row = (label, key, colors) => [h('div', { class: 'bh-label' }, label), swatches({ colors, value: L[key], onPick: c => setLook({ [key]: c }) })];
@@ -372,13 +374,12 @@ function ago(t) {
 
 function renderWorlds() {
   const box = $('worldList'); box.innerHTML = '';
-  { const pw = $('playWorld'), cw = Wm.get(curId); if (pw) pw.textContent = cw ? cw.name : ''; }
   for (const w of Wm.list()) {
     const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
-    const row = h('div', { class: 'world' + (w.id === curId ? ' on' : '') }, main,
+    const row = h('div', { class: 'world', tabindex: '0' }, main,
       button('', { kind: 'dark', small: true, icon: 'info', title: 'Info and options', onClick: () => openInfo(w.id) }));
-    main.addEventListener('click', () => { curId = w.id; renderWorlds(); });
-    main.addEventListener('dblclick', start);
+    row.addEventListener('click', e => { if (e.target.closest('button')) return; curId = w.id; start(); });
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('button')) { curId = w.id; start(); } });
     box.append(row);
   }
 }
@@ -447,9 +448,12 @@ function openCredits() {
 
 let homeFs = null;
 function buildHome() {
-  $('menuRow').append(button('New world', { kind: 'blue', icon: 'plus', onClick: openNewWorld }));
+  $('menuRow').append(button('Create New World', { kind: 'green', icon: 'plus', onClick: openNewWorld }));
   homeFs = button('', { kind: 'dark', small: true, icon: 'fullscreen', title: 'Full screen', onClick: toggleFullscreen });
-  $('introCorner').append(homeFs, button('Credits', { kind: 'dark', small: true, onClick: openCredits }));
+  const homeSnd = button('', { kind: 'dark', small: true, icon: 'sound-on', title: 'Sound', onClick: () => { setSound(!soundOn); saveSettings(); syncHomeSnd(); } });
+  const syncHomeSnd = () => { homeSnd.querySelector('img').src = `img/icons/sound-${soundOn ? 'on' : 'off'}.svg?v=${VERSION}`; };
+  syncHomeSnd();
+  $('introCorner').prepend(homeSnd, homeFs, button('Credits', { kind: 'dark', small: true, onClick: openCredits }));
   $('importFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { curId = Wm.importText(await f.text()); renderWorlds(); toast('Imported "' + Wm.get(curId).name + '"'); }
