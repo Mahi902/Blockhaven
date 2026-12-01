@@ -239,3 +239,38 @@ html,body{background:#020617!important}
   #app { height: calc(var(--ah, 100dvh) - env(safe-area-inset-bottom, 0px)); }
   #footer { display: none; }
 }
+
+/* ---- Title screen on wide / tablet screens: logo on top, Play + Multiplayer under it, worlds on the left, profile on the right ---- */
+@media (min-width: 720px) and (min-height: 520px) {
+  .title-wrap { display: grid; align-content: start; justify-content: center; align-items: start; gap: 18px 22px; padding: clamp(14px, 4vh, 44px) 22px 70px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "logo logo" "play play" "worlds who" "worlds look"; }
+  .menu, #panePlayTitle { display: contents; }                      /* their children become grid items */
+  .menu-tabs { display: none; }                                      /* worlds and profile are both visible: no tabs needed */
+  #paneLook.hidden { display: block !important; }
+  .title-logo { grid-area: logo; justify-self: center; }
+  .title-logo img { width: 84px; }
+  .play-btns { grid-area: play; justify-self: center; width: min(440px, 100%); }
+  .play-btns .play-big { margin-top: 0; font-size: 30px; padding: 12px; }
+  .play-btns .mp-btn { font-size: 19px; padding: 10px; }
+  .worlds-box, .who, #paneLook { background: linear-gradient(#1e293b, #0f172a); border: 3px solid #020617; border-radius: 12px; padding: 12px 14px;
+    box-shadow: 0 5px 0 #020617, 0 8px 14px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.12); }
+  .worlds-box { grid-area: worlds; }
+  .worlds-box .bh-label { margin-top: 0; }
+  .worlds { max-height: min(46vh, 420px); min-height: 90px; }
+  .who { grid-area: who; }
+  #paneLook { grid-area: look; }
+  .who-r .bh-label { margin-top: 0; }
+}
+/* landscape / desktop: three columns, the buttons sit in the middle under the logo */
+@media (min-width: 1000px) and (min-height: 520px) {
+  .title-wrap { grid-template-columns: minmax(260px, 1fr) minmax(340px, 440px) minmax(260px, 1fr); max-width: 1240px; margin: 0 auto; width: 100%;
+    grid-template-areas: ". logo ." "worlds play who" "worlds . look"; }
+  .play-btns { width: 100%; }
+  .worlds { max-height: min(52vh, 460px); }
+}
+@media (min-width: 720px) and (min-height: 520px) { #paneLook .preview.small { display: none; } #paneLook .look-wrap { display: block; } }   /* the profile card above already shows the character */
+@media (min-width: 720px) and (min-height: 520px) {
+  /* the look options scroll inside their own panel so the page never runs under the corner buttons */
+  #paneLook { max-height: max(170px, calc(var(--ah, 100vh) - 480px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+}
