@@ -332,18 +332,18 @@ function startLoops() {
   posTimer = setInterval(() => {
     const P = S.player, mine = { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, dir: P.dir, mv: !!P.moving, seat: seatOf(P), lock: P.lock ? { anim: P.lock.anim } : null, emote: emoteOut(P.emote) };
     const ps = isHost() ? [...MP.peers.values()].filter(p => p.hello).map(p => p.id).join() : '';
-    const withLook = (++beat % 20) === 0 || ps !== peerSig; peerSig = ps;   // also whenever someone joins/leaves   // looks are big and rarely change: send them every 2 s, not every tick
+    const withLook = (++beat % 40) === 0 || ps !== peerSig; peerSig = ps;   // also whenever someone joins/leaves   // looks are big and rarely change: send them every 2 s, not every tick
     if (isHost()) {
       rebuildRemote();
       const list = [{ id: 'host', name: P.name, ...(withLook ? { look: P.look } : {}), ...mine }, ...[...MP.peers.values()].filter(p => p.hello).map(p => ({ id: p.id, name: p.name, ...(withLook ? { look: p.look } : {}), x: p.x, y: p.y, dir: p.dir, mv: p.mv, seat: p.seat, lock: p.lock, emote: p.emote }))];
       const sig = JSON.stringify(list);
       if (withLook || sig !== lastPos) { lastPos = sig; toAll({ t: 'players', list }); }   // nothing moved: send nothing
-      if (++npcTick % 2 === 0) { const d = npcSnapshot(); if (Object.keys(d).length) toAll({ t: 'npc', d }); }
+      if (++npcTick % 4 === 0) { const d = npcSnapshot(); if (Object.keys(d).length) toAll({ t: 'npc', d }); }
     } else if (isGuest()) {
       const sig = JSON.stringify(mine);
       if (withLook || sig !== lastPos) { lastPos = sig; send(MP.dc, { t: 'pos', ...mine, name: P.name, ...(withLook ? { look: P.look } : {}) }); }
     }
-  }, 100);
+  }, 50);
   S.onSay = text => {
     if (isHost()) toAll({ t: 'chat', from: 'host', name: S.player.name, text });
     else if (isGuest()) send(MP.dc, { t: 'chat', text });
@@ -358,11 +358,11 @@ export function tickRemote(dt) { for (const r of S.remote) { if (r.bubble) r.bub
 function onWorldChange() {
   if (applying || !S.started) return;
   clearTimeout(worldTimer);
-  if (isGuest() && MP.myRole !== 'editor') { worldTimer = setTimeout(() => { const st = statesOf(); if (JSON.stringify(st) !== lastStates) { lastStates = JSON.stringify(st); send(MP.dc, { t: 'states', s: st }); } }, 250); return; }
+  if (isGuest() && MP.myRole !== 'editor') { worldTimer = setTimeout(() => { const st = statesOf(); if (JSON.stringify(st) !== lastStates) { lastStates = JSON.stringify(st); send(MP.dc, { t: 'states', s: st }); } }, 100); return; }
   worldTimer = setTimeout(() => {
     const snap = W.getSnapshot(); if (snap === lastSent) return; lastSent = snap;
     if (isHost()) toAll({ t: 'world', snap }); else send(MP.dc, { t: 'world', snap });
-  }, 700);
+  }, 250);
 }
 let lastStates = '';
 function statesOf() {
