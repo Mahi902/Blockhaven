@@ -41,7 +41,7 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
 <div align="center">
   <img src="docs/readme/chips.svg" alt="Furniture pieces, 16 colors each, infinite rooms">
   <br><br>
-  <img src="docs/readme/characters.svg" alt="Male character in blue and female character in red, from the game" width="55%">
+  <img src="characters/blockhaven-characters.png" alt="Male character in blue and female character in red, from the game" width="55%">
   <br>
   <sub>Pick your look: male and female characters, any colors</sub>
 </div>
