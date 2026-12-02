@@ -2,7 +2,7 @@
 
 <img src="docs/readme/logo.svg" alt="Blockhaven" width="70%">
 
-### 🏠 Build it. Decorate it. Live in it. Together.
+### ◆ Build it. Decorate it. Live in it. Together.
 
 A cozy, blocky multiplayer world that runs right in your browser. No install, no download.
 
@@ -23,7 +23,7 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
 
 <img src="docs/readme/about.svg" alt="About the game" width="100%">
 
-## ✨ Features
+## ✦ Features
 
 <div align="center">
   <img src="docs/readme/cards.svg" alt="Build, Decorate, Live, Together" width="100%">
@@ -31,20 +31,26 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
 
 | | |
 |---|---|
-| 🧱 **Build** | Draw rooms, paint floors and raise walls tile by tile |
-| 🛋️ **Decorate** | Hundreds of furniture pieces, 16 colors each |
-| 🧍 **Live** | Customize your character, explore, and express yourself |
-| 🤝 **Together** | Multiplayer with chat, emotes and shared emotes |
+| ■ **Build** | Draw rooms, paint floors and raise walls tile by tile |
+| ▲ **Decorate** | Hundreds of furniture pieces, 16 colors each |
+| ● **Live** | Customize your character, explore, and express yourself |
+| ◆ **Together** | Multiplayer with chat, emotes and shared emotes |
 
 <img src="docs/readme/possibilities.svg" alt="Limitless Possibilities" width="100%">
 
 <div align="center">
   <img src="docs/readme/chips.svg" alt="Furniture pieces, 16 colors each, infinite rooms">
   <br><br>
-  <img src="docs/screenshots/male_before_after.png" alt="Custom character before and after" width="70%">
+  <img src="docs/screenshots/male_before_after.png" alt="Male character before and after" width="70%">
+  <br>
+  <sub>Male character, before and after customizing</sub>
+  <br><br>
+  <img src="docs/screenshots/custom-character/Abrar_Zahin.png" alt="Custom character" width="40%">
+  <br>
+  <sub>Custom character support</sub>
 </div>
 
-## 🎮 Controls
+## ▶ Controls
 
 <div align="center">
   <img src="docs/readme/keys.svg" alt="Controls overview">
@@ -52,26 +58,26 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
 
 | Action | Key |
 |---|---|
-| 🚶 Move | `WASD` or click |
-| 🖐️ Use | `E` |
-| 💬 Talk | `Enter` |
-| 🔨 Build mode | `B` |
-| 🔄 Rotate | `R` |
-| ↩️ Undo | `Ctrl+Z` |
+| → Move | `WASD` or click |
+| ◇ Use | `E` |
+| … Talk | `Enter` |
+| ■ Build mode | `B` |
+| ↻ Rotate | `R` |
+| ↺ Undo | `Ctrl+Z` |
 
-## 🏡 Rooms
+## ■ Rooms
 
 In Build mode, use the **Room** tool to drag an outline, then set the room's floor, walls and ceiling. The **Floor** tool paints many tiles at once (floor colours are textures).
 
-## 💃 Emotes
+## ● Emotes
 
 Click the chat button (or press `Enter`), then tap any emote silhouette under the chat box. Everyone in a multiplayer game sees it. Move to stop.
 
-> 🤗 In multiplayer, walk up to another player for **Perform Emote Together** (hug, handshake, high five...). They tap to accept, double tap to decline.
+> ◆ In multiplayer, walk up to another player for **Perform Emote Together** (hug, handshake, high five...). They tap to accept, double tap to decline.
 
 Add your own by dropping a folder in `emotes/`. See [`docs/EMOTES.md`](docs/EMOTES.md).
 
-## 🪑 Furniture
+## ▲ Furniture
 
 Format: [`docs/FURNITURE.md`](docs/FURNITURE.md). Regenerate the stock sprites with:
 
@@ -79,7 +85,7 @@ Format: [`docs/FURNITURE.md`](docs/FURNITURE.md). Regenerate the stock sprites w
 python3 tools/gen_assets.py
 ```
 
-## 🚀 Run locally
+## ➜ Run locally
 
 ```bash
 git clone https://github.com/Mahi902/Blockhaven.git
@@ -88,7 +94,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-## 🎬 Trailer
+## ► Trailer
 
 <div align="center">
   <a href="https://mahi902.github.io/Blockhaven/#trailer">
