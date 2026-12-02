@@ -71,8 +71,6 @@ Click the chat button (or press `Enter`), then tap any emote silhouette under th
 
 > ◆ In multiplayer, walk up to another player for **Perform Emote Together** (hug, handshake, high five...). They tap to accept, double tap to decline.
 
-Add your own by dropping a folder in `emotes/`. See [`docs/EMOTES.md`](docs/EMOTES.md).
-
 ## ▲ Furniture
 
 Format: [`docs/FURNITURE.md`](docs/FURNITURE.md). Regenerate the stock sprites with:
