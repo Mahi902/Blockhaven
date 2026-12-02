@@ -1,12 +1,14 @@
 <div align="center">
 
-<a href="https://mahi902.github.io/Blockhaven/">
-  <img src="docs/readme/hero.svg" alt="Blockhaven - Build it. Decorate it. Live in it." width="100%">
-</a>
+<img src="docs/readme/logo.svg" alt="Blockhaven" width="70%">
 
 <br>
 
-**[▶ Play in your browser](https://mahi902.github.io/Blockhaven/)** &nbsp;·&nbsp; **[🎬 Watch the trailer](https://mahi902.github.io/Blockhaven/#trailer)** &nbsp;·&nbsp; **[⭐ Star on GitHub](https://github.com/Mahi902/Blockhaven)**
+<br><br>
+
+<a href="https://mahi902.github.io/Blockhaven/"><img src="https://img.shields.io/badge/PLAY_NOW-16a34a?style=for-the-badge&logo=googlechrome&logoColor=white" alt="PLAY_NOW"></a>
+  <a href="https://mahi902.github.io/Blockhaven/#trailer"><img src="https://img.shields.io/badge/WATCH_TRAILER-0284c7?style=for-the-badge&logo=youtube&logoColor=white" alt="WATCH_TRAILER"></a>
+  <a href="https://github.com/Mahi902/Blockhaven"><img src="https://img.shields.io/badge/STAR_REPO-f59e0b?style=for-the-badge&logo=github&logoColor=white" alt="STAR_REPO"></a>
 
 </div>
 
@@ -47,7 +49,7 @@
 
 <br>
 
-## 🎮 How to play
+## How to play
 
 | | |
 |---|---|
@@ -58,11 +60,11 @@
 | **Rotate** | `R` |
 | **Undo** | `Ctrl+Z` |
 
-## 🏠 Rooms
+## Rooms
 
 In Build mode, use the **Room** tool to drag an outline, then set the room's floor, walls and ceiling. The **Floor** tool paints many tiles at once (floor colours are textures).
 
-## 💬 Emotes
+## Emotes
 
 Click the chat button (or press `Enter`), then tap any emote silhouette under the chat box. Everyone in a multiplayer game sees it. Move to stop.
 
@@ -70,7 +72,7 @@ In multiplayer, walk up to another player for **Perform Emote Together** (hug, h
 
 Add your own by dropping a folder in `emotes/`. See [`docs/EMOTES.md`](docs/EMOTES.md).
 
-## 🛋️ Furniture
+## Furniture
 
 Format: [`docs/FURNITURE.md`](docs/FURNITURE.md). Regenerate the stock sprites with:
 
