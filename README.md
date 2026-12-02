@@ -82,4 +82,8 @@ python3 tools/gen_assets.py
 
 <br>
 
-<img src="docs/readme/footer.svg" alt="Blockhaven - made by mahi902" width="100%">
+<div align="center">
+  <a href="https://github.com/mahi902"><img src="docs/readme/pill1.svg" alt="mahi902" height="56"></a>
+  <a href="https://github.com/Mahi902/Blockhaven"><img src="docs/readme/pill2.svg" alt="GitHub repo" height="56"></a>
+  <a href="https://mahi902.github.io/Blockhaven/"><img src="docs/readme/pill3.svg" alt="Play now" height="56"></a>
+</div>
