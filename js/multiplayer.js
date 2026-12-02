@@ -511,4 +511,11 @@ export async function lanJoin(entry) {
     MP.pc = pc; lanPost(sig, { k: 'ans', gid, code: await pack(pc.localDescription) });
   } catch (e) { if (unsub) unsub(); if (!stopped) { closeModal(); toast('Could not join that LAN world', 3500); } }
 }
+export const lanOn = () => !!lan.hid || !!lan.starting;
+export function lanOpen(worldId, name) {
+  if (isGuest()) return;
+  if (!MP.role) { startBeat(); MP.role = 'host'; MP.worldId = worldId; MP.peers = new Map(); MP.defaultRole = 'editor'; MP.myId = 'host'; S.myId = 'host'; onHostStart(); }
+  lan.starting = true; lanHost(worldId, name).finally(() => { lan.starting = false; });
+}
+export function lanOff() { lanStop(); lan.starting = false; if (isHost() && !MP.peers.size) { stop(true); } }
 export async function beginLan(worldId) { stop(true); startBeat(); MP.role = 'host'; MP.worldId = worldId; MP.started = false; MP.peers = new Map(); MP.defaultRole = 'editor'; MP.myId = 'host'; S.myId = 'host'; }

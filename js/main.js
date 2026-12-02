@@ -132,6 +132,14 @@ function openSettings() {
       button('Save', { kind: 'blue', small: true, onClick: applyName })),
     row('Click to move', 'Tap or click the ground to walk there. Off = keyboard / d-pad only.', () => S.settings.clickMove, v => { S.settings.clickMove = v; if (!v) { S.path = null; S.pendingInteract = null; } }),
     row('Sound', 'Sound effects.', () => soundOn, v => setSound(v)),
+    ...(MPm.isGuest() ? [] : [(() => {
+      const b = button(MPm.lanOn() ? 'On' : 'Off', { kind: MPm.lanOn() ? 'green' : 'dark', small: true, onClick: () => {
+        if (MPm.lanOn()) MPm.lanOff(); else MPm.lanOpen(curId, Wm.get(curId).name);
+        const on = MPm.lanOn(); b.querySelector('span').textContent = on ? 'On' : 'Off'; b.className = `bh-btn bh-${on ? 'green' : 'dark'} bh-small`; syncBar();
+        toast(on ? 'Open to LAN: players on your Wi-Fi can now join from their world list' : 'Closed to LAN');
+      } });
+      return h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Open to LAN'), h('div', { class: 'bh-set-s' }, 'Players on your Wi-Fi see this world in their list and can join.')), b);
+    })()]),
     ...(MPm.isHost() ? [h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Multiplayer'), h('div', { class: 'bh-set-s' }, 'Permissions, invites and stopping the session.')),
       button('Permissions', { kind: 'blue', small: true, onClick: MPm.openPermissions }))] : []),
     h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, MPm.isGuest() ? 'Session' : 'Worlds'), h('div', { class: 'bh-set-s' }, MPm.isGuest() ? 'Leave this multiplayer game.' : 'Save and go back to the home screen.')),
@@ -225,7 +233,6 @@ async function boot() {
   $('startBtn').addEventListener('click', () => { $('paneWorlds').classList.remove('hidden'); refreshLan(); });
   setInterval(refreshLan, 3000);
   $('wsBack').addEventListener('click', () => $('paneWorlds').classList.add('hidden'));
-  hooksHostLan = id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); };
   MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, hostLan: id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
@@ -411,8 +418,7 @@ async function refreshLan() {
   if ($('paneWorlds').classList.contains('hidden') || MPm.active()) return;
   const l = await MPm.lanList(); if (JSON.stringify(l) !== JSON.stringify(lanWorlds)) { lanWorlds = l; renderWorlds(); }
 }
-const open = w => { if (w.lan && !MPm.active()) { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); hooksHostLan(w.id); } else start(); };
-let hooksHostLan = id => {};
+const open = w => start();
 function renderWorlds() {
   const box = $('worldList'); box.innerHTML = '';
   for (const e of lanWorlds) {
@@ -447,7 +453,6 @@ function openInfo(id) {
     body: h('div', { class: 'bh-stack' }, h('div', {}, h('div', { class: 'bh-label' }, 'Name'), nameIn),
       h('div', { class: 'bh-info' }, rows.map(([k, v]) => h('div', { class: 'bh-inforow' }, h('span', {}, k), h('b', {}, String(v)))))),
     buttons: [
-      { label: w.lan ? 'LAN: On' : 'LAN: Off', kind: w.lan ? 'green' : 'dark', onClick: ev => { Wm.setLan(id, !w.lan); toast(w.lan ? 'Open to LAN: players on your Wi-Fi will see this world when you play it' : 'Open to LAN is off'); openInfo(id); } },
       { label: 'Save name', kind: 'blue', onClick: () => {
         const want = nameIn.value.trim(); Wm.rename(id, want); renderWorlds(); closeModal();
         const got = Wm.get(id).name; if (want && got.toLowerCase() !== want.slice(0, 24).toLowerCase()) toast(`That name is taken, so it is now "${got}"`, 3200);
