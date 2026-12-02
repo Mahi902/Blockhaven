@@ -222,9 +222,12 @@ async function boot() {
   S.camera.x = S.player.x; S.camera.y = S.player.y;
   syncBar();
   Wm.init(); curId = Wm.last(); buildLook(); buildHome();
-  $('startBtn').addEventListener('click', () => $('paneWorlds').classList.remove('hidden'));
+  $('startBtn').addEventListener('click', () => { $('paneWorlds').classList.remove('hidden'); refreshLan(); });
+  setInterval(refreshLan, 3000);
+  $('menuRow').append(button('LAN server', { kind: 'dark', small: true, onClick: () => { const v = prompt('LAN server address (blank = this page\'s address)', localStorage.getItem('blockhaven.lan.server') || ''); if (v !== null) { MPm.setLanBase(v); refreshLan(); } } }));
   $('wsBack').addEventListener('click', () => $('paneWorlds').classList.add('hidden'));
-  MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, startGuest });
+  hooksHostLan = id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); };
+  MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, hostLan: id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
   initPreviewSpin();
@@ -404,15 +407,31 @@ function ago(t) {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 }
 
+let lanWorlds = [];
+async function refreshLan() {
+  if ($('paneWorlds').classList.contains('hidden') || MPm.active()) return;
+  const l = await MPm.lanList(); if (JSON.stringify(l) !== JSON.stringify(lanWorlds)) { lanWorlds = l; renderWorlds(); }
+}
+const open = w => { if (w.lan && !MPm.active()) { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); hooksHostLan(w.id); } else start(); };
+let hooksHostLan = id => {};
 function renderWorlds() {
   const box = $('worldList'); box.innerHTML = '';
+  for (const e of lanWorlds) {
+    const cov = h('div', { class: 'world-cov lan-cov' }, h('img', { src: 'img/icons/multiplayer.svg?v=' + VERSION, alt: '' }));
+    const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, e.world, h('span', { class: 'lan-stamp' }, 'LAN')),
+      h('div', { class: 'world-s' }, 'Host: ' + e.host + ' \u00b7 ' + e.players + (e.players === 1 ? ' player' : ' players') + ' online'));
+    const row = h('div', { class: 'world lan-world', tabindex: '0' }, cov, main);
+    const go = () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.lanJoin(e); };
+    row.addEventListener('click', go); row.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+    box.append(row);
+  }
   for (const w of Wm.list()) {
     const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
     const cov = h('div', { class: 'world-cov' }); if (w.cover) cov.style.backgroundImage = `url(${w.cover})`;
     const row = h('div', { class: 'world', tabindex: '0' }, cov, main,
       button('', { kind: 'dark', small: true, icon: 'info', title: 'Info and options', onClick: () => openInfo(w.id) }));
-    row.addEventListener('click', e => { if (e.target.closest('button')) return; curId = w.id; start(); });
-    row.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('button')) { curId = w.id; start(); } });
+    row.addEventListener('click', e => { if (e.target.closest('button')) return; curId = w.id; open(w); });
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('button')) { curId = w.id; open(w); } });
     box.append(row);
   }
 }
@@ -429,6 +448,7 @@ function openInfo(id) {
     body: h('div', { class: 'bh-stack' }, h('div', {}, h('div', { class: 'bh-label' }, 'Name'), nameIn),
       h('div', { class: 'bh-info' }, rows.map(([k, v]) => h('div', { class: 'bh-inforow' }, h('span', {}, k), h('b', {}, String(v)))))),
     buttons: [
+      { label: w.lan ? 'LAN: On' : 'LAN: Off', kind: w.lan ? 'green' : 'dark', onClick: ev => { Wm.setLan(id, !w.lan); toast(w.lan ? 'Open to LAN: players on your Wi-Fi will see this world when you play it' : 'Open to LAN is off'); openInfo(id); } },
       { label: 'Save name', kind: 'blue', onClick: () => {
         const want = nameIn.value.trim(); Wm.rename(id, want); renderWorlds(); closeModal();
         const got = Wm.get(id).name; if (want && got.toLowerCase() !== want.slice(0, 24).toLowerCase()) toast(`That name is taken, so it is now "${got}"`, 3200);
