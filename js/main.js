@@ -224,7 +224,6 @@ async function boot() {
   Wm.init(); curId = Wm.last(); buildLook(); buildHome();
   $('startBtn').addEventListener('click', () => { $('paneWorlds').classList.remove('hidden'); refreshLan(); });
   setInterval(refreshLan, 3000);
-  $('menuRow').append(button('LAN server', { kind: 'dark', small: true, onClick: () => { const v = prompt('LAN server address (blank = this page\'s address)', localStorage.getItem('blockhaven.lan.server') || ''); if (v !== null) { MPm.setLanBase(v); refreshLan(); } } }));
   $('wsBack').addEventListener('click', () => $('paneWorlds').classList.add('hidden'));
   hooksHostLan = id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); };
   MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, hostLan: id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); }, startGuest });

@@ -423,38 +423,55 @@ export function openPermissions() {
 }
 
 
-// ---- LAN discovery: worlds set to "Open to LAN" appear in everyone's world list (needs tools/lan-server.js) ----
-const LANKEY = 'blockhaven.lan.server';
-export const lanBase = () => { try { return (localStorage.getItem(LANKEY) || '').replace(/\/+$/, '') || location.origin; } catch (e) { return location.origin; } };
-export function setLanBase(u) { try { u = String(u || '').trim(); if (u && !/^https?:\/\//.test(u)) u = 'http://' + u; if (u) localStorage.setItem(LANKEY, u); else localStorage.removeItem(LANKEY); } catch (e) { /* ignore */ } }
-async function lanApi(path, body) {
-  const o = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
-  const r = await fetch(lanBase() + '/lan/' + path, o); return r.json();
+// ---- LAN discovery (no setup): devices on the same Wi-Fi share one public IP, which picks a free ntfy.sh topic used
+// only to find each other and swap the WebRTC codes. The game itself then flows directly over the local network.
+const NTFY = 'https://ntfy.sh/';
+let lanTopic = null;
+async function lanRoom() {
+  if (lanTopic) return lanTopic;
+  let ip = '';
+  for (const u of ['https://api.ipify.org', 'https://icanhazip.com']) { try { ip = (await (await fetch(u)).text()).trim(); if (ip) break; } catch (e) { /* next */ } }
+  if (!ip) throw new Error('offline');
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('blockhaven-lan|' + ip));
+  return (lanTopic = 'bhlan-' + [...new Uint8Array(d)].slice(0, 10).map(x => x.toString(16).padStart(2, '0')).join(''));
+}
+const lanPost = (topic, o) => fetch(NTFY + topic, { method: 'POST', body: JSON.stringify(o) }).catch(() => {});
+function lanSub(topic, since, cb) {
+  let es = null, dead = false;
+  const open = () => { if (dead) return; es = new EventSource(NTFY + topic + '/sse?since=' + since); es.onmessage = e => { try { const m = JSON.parse(e.data); const o = JSON.parse(m.message); cb(o, m.id); } catch (x) { /* not ours */ } }; es.onerror = () => { es.close(); setTimeout(open, 4000); }; };
+  open(); return () => { dead = true; if (es) es.close(); };
+}
+const lan = { hid: null, timer: 0, name: '', unsub: null };
+let seen = new Map(), watching = false;
+function lanWatch() {
+  if (watching) return; watching = true;
+  lanRoom().then(t => lanSub(t, '40s', o => { if (o.k === 'ann') seen.set(o.hid, { ...o, t: Date.now() }); else if (o.k === 'bye') seen.delete(o.hid); })).catch(() => { watching = false; });
 }
 export async function lanList() {
-  try { const l = await lanApi('list'); return Array.isArray(l) ? l.filter(x => x.hid !== lan.hid) : []; } catch (e) { return []; }
+  lanWatch(); const n = Date.now(), out = [];
+  for (const [k, v] of seen) { if (n - v.t > 22000) seen.delete(k); else if (k !== lan.hid) out.push({ hid: v.hid, world: v.world, host: v.host, players: v.players, ver: v.ver }); }
+  return out.sort((a, b) => a.world.localeCompare(b.world));
 }
-const lan = { hid: null, timer: 0, name: '' };
-/** Host: after the world has started, announce it on the LAN and answer join requests automatically. */
-export function lanHost(worldId, worldName) {
+/** Host: after the world has started, announce it and answer join requests automatically. */
+export async function lanHost(worldId, worldName) {
   lanStop();
   if (!window.RTCPeerConnection) return;
+  let room; try { room = await lanRoom(); } catch (e) { toast('Could not open to LAN (no internet to find players)', 3500); return; }
   lan.hid = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); lan.name = worldName;
-  const tick = async () => {
-    if (!isHost()) { lanStop(); return; }
-    try {
-      const players = 1 + [...MP.peers.values()].filter(p => p.hello).length;
-      await lanApi('announce', { hid: lan.hid, world: lan.name, host: S.player.name, players, ver: VERSION });
-      const r = await lanApi('poll?hid=' + lan.hid);
-      if (r.gone) return;
-      for (const gid of r.reqs || []) lanOffer(gid);
-      for (const [gid, code] of Object.entries(r.answers || {})) { const pc = lanPcs.get(gid); if (pc) { lanPcs.delete(gid); try { pc.setRemoteDescription(await unpack(code)); } catch (e) { /* bad answer */ } } }
-    } catch (e) { /* server unreachable: retry next tick */ }
+  const sig = room + '-' + lan.hid, done = new Set(), hid = lan.hid;
+  lan.unsub = lanSub(sig, 'all', async (o, id) => {
+    if (done.has(id) || lan.hid !== hid) return; done.add(id);
+    if (o.k === 'req') lanOffer(sig, o.gid);
+    else if (o.k === 'ans') { const pc = lanPcs.get(o.gid); if (pc) { lanPcs.delete(o.gid); try { await pc.setRemoteDescription(await unpack(o.code)); } catch (e) { /* bad answer */ } } }
+  });
+  const tick = () => {
+    if (!isHost() || lan.hid !== hid) { lanStop(); return; }
+    lanPost(room, { k: 'ann', hid, world: lan.name, host: S.player.name, players: 1 + [...MP.peers.values()].filter(p => p.hello).length, ver: VERSION });
   };
-  tick(); lan.timer = setInterval(tick, 1500);
+  tick(); lan.timer = setInterval(tick, 8000);
 }
 const lanPcs = new Map();
-async function lanOffer(gid) {
+async function lanOffer(sig, gid) {
   await wantCamera();
   const pc = newPc(), dc = pc.createDataChannel('bh');
   const peer = { id: 'p' + (seq++), pc, dc, name: 'Player', look: null, role: MP.defaultRole, x: 0, y: 0, dir: 'down', mv: false, joined: false };
@@ -464,32 +481,34 @@ async function lanOffer(gid) {
   pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (pc.connectionState !== 'connected') dropPeer(peer, 'left'); }, 4000); };
   await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
   lanPcs.set(gid, pc); setTimeout(() => { if (lanPcs.get(gid) === pc) { lanPcs.delete(gid); if (!peer.joined) try { pc.close(); } catch (e) { /* ignore */ } } }, 30000);
-  await lanApi('sendoffer', { hid: lan.hid, gid, code: await pack(pc.localDescription) });
+  lanPost(sig, { k: 'offer', gid, code: await pack(pc.localDescription) });
 }
 export function lanStop() {
-  clearInterval(lan.timer); lan.timer = 0;
-  if (lan.hid) { const h = lan.hid; lan.hid = null; lanApi('close', { hid: h }).catch(() => {}); }
+  clearInterval(lan.timer); lan.timer = 0; if (lan.unsub) { lan.unsub(); lan.unsub = null; }
+  if (lan.hid) { const h = lan.hid; lan.hid = null; if (lanTopic) lanPost(lanTopic, { k: 'bye', hid: h }); }
 }
 /** Guest: click a LAN world to join it. */
 export async function lanJoin(entry) {
   if (!window.RTCPeerConnection) { toast('This browser does not support multiplayer'); return; }
   if (entry.ver && entry.ver !== VERSION) toast('Version mismatch: host ' + entry.ver + ', you ' + VERSION, 4000);
   const gid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let stopped = false, unsub = null;
   openModal({ title: 'Joining ' + entry.world, subtitle: 'Hosted by ' + entry.host, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'Connecting over LAN...'), locked: true,
-    buttons: [{ label: 'Cancel', kind: 'red', onClick: () => { stopped = true; closeModal(); } }] });
-  let stopped = false;
+    buttons: [{ label: 'Cancel', kind: 'red', onClick: () => { stopped = true; if (unsub) unsub(); closeModal(); } }] });
   try {
-    await lanApi('request', { hid: entry.hid, gid });
-    let code = null;
-    for (let i = 0; i < 40 && !code && !stopped; i++) { await new Promise(r => setTimeout(r, 750)); const r = await lanApi('offer?hid=' + entry.hid + '&gid=' + gid); if (r.gone) throw new Error('gone'); code = r.code; }
-    if (!code || stopped) { if (!stopped) throw new Error('timeout'); return; }
+    const sig = (await lanRoom()) + '-' + entry.hid;
+    const code = await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('timeout')), 30000);
+      unsub = lanSub(sig, '1m', o => { if (o.k === 'offer' && o.gid === gid) { clearTimeout(t); res(o.code); } });
+      setTimeout(() => lanPost(sig, { k: 'req', gid }), 600);
+    });
+    if (unsub) unsub(); if (stopped) return;
     await wantCamera();
     const pc = newPc(); await pc.setRemoteDescription(await unpack(code));
     pc.ondatachannel = e => guestChannel(e.channel);
     pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (isGuest() && pc.connectionState !== 'connected') { toast('Lost connection to the host', 3500); leave(true); } }, 4000); };
     await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
-    MP.pc = pc; await lanApi('answer', { hid: entry.hid, gid, code: await pack(pc.localDescription) });
-  } catch (e) { closeModal(); toast('Could not join that LAN world', 3500); }
+    MP.pc = pc; lanPost(sig, { k: 'ans', gid, code: await pack(pc.localDescription) });
+  } catch (e) { if (unsub) unsub(); if (!stopped) { closeModal(); toast('Could not join that LAN world', 3500); } }
 }
-
 export async function beginLan(worldId) { stop(true); startBeat(); MP.role = 'host'; MP.worldId = worldId; MP.started = false; MP.peers = new Map(); MP.defaultRole = 'editor'; MP.myId = 'host'; S.myId = 'host'; }
