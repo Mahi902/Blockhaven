@@ -41,13 +41,9 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
 <div align="center">
   <img src="docs/readme/chips.svg" alt="Furniture pieces, 16 colors each, infinite rooms">
   <br><br>
-  <img src="docs/screenshots/male_before_after.png" alt="Male character before and after" width="70%">
+  <img src="docs/readme/characters.svg" alt="Male character in blue and female character in red, from the game" width="90%">
   <br>
-  <sub>Male character, before and after customizing</sub>
-  <br><br>
-  <img src="docs/screenshots/custom-character/Abrar_Zahin.png" alt="Custom character" width="40%">
-  <br>
-  <sub>Custom character support</sub>
+  <sub>Pick your look: male and female characters, any colors</sub>
 </div>
 
 ## ▶ Controls
