@@ -46,8 +46,10 @@ const gathered = pc => new Promise(res => {
   const t = setTimeout(res, 3500);
   pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
 });
-async function wantCamera() {   // lets the browser show real LAN addresses; best effort
-  try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { /* fine */ }
+let camAsked = null;
+function wantCamera() {   // lets the browser show real LAN addresses; best effort. Asked once, never blocks for long (a first-time permission prompt used to stall the LAN handshake until it timed out)
+  if (!camAsked) camAsked = (async () => { try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { /* fine */ } })();
+  return Promise.race([camAsked, new Promise(r => setTimeout(r, 2500))]);
 }
 const newPc = () => new RTCPeerConnection({ iceServers: [] });
 
@@ -210,6 +212,7 @@ function hostGot(p, m) {
   if (m.t === 'ready') { p.ready = true; return; }
   if (m.t === 'hello') {
     p.name = String(m.name || 'Player').slice(0, 16); p.look = m.look; p.hello = true;
+    if (!p.custom) p.role = MP.defaultRole;   // follow the world's "role for new players" setting as it is now
     if (m.v !== VERSION) toast('Version mismatch: host ' + VERSION + ', player ' + m.v + '. Refresh both devices.', 5000);
     send(p.dc, { t: 'welcome', night: S.night, v: VERSION, id: p.id, role: p.role, started: MP.started, world: W.getSnapshot() });
     if (MP.started) send(p.dc, { t: 'start', night: S.night, world: W.getSnapshot() });
@@ -246,7 +249,7 @@ function dropPeer(p, why) {
   MP.peers.delete(p.id); try { p.pc.close(); } catch (e) { /* ignore */ }
   if (p.hello) toast(p.name + ' ' + why); rebuildRemote();
 }
-export function setRole(id, role) { const p = MP.peers.get(id); if (!p) return; p.role = role; send(p.dc, { t: 'role', role }); }
+export function setRole(id, role) { const p = MP.peers.get(id); if (!p) return; p.custom = true; p.role = role; send(p.dc, { t: 'role', role }); }
 export function kick(id) { const p = MP.peers.get(id); if (!p) return; send(p.dc, { t: 'kick' }); setTimeout(() => dropPeer(p, 'was kicked'), 150); }
 
 // ---- guest: join --------------------------------------------------------------------
@@ -409,7 +412,7 @@ export function openPermissions() {
       const b = h('button', { class: 'bh-tab' + (cur === r ? ' on' : ''), type: 'button' }, r === 'viewer' ? 'Viewer' : 'Editor');
       b.addEventListener('click', () => { sound('click'); set(r); draw(); }); return b;
     }));
-    body.append(h('div', { class: 'bh-label' }, 'Role for new players'), chips(MP.defaultRole, r => { MP.defaultRole = r; }),
+    body.append(h('div', { class: 'bh-label' }, 'Role for new players'), chips(MP.defaultRole, r => { MP.defaultRole = r; for (const p of MP.peers.values()) if (!p.custom && p.role !== r) { p.role = r; if (p.hello) send(p.dc, { t: 'role', role: r }); } }),
       h('div', { class: 'bh-label' }, 'Players'));
     const ps = [...MP.peers.values()].filter(p => p.hello);
     if (!ps.length) body.append(h('p', { class: 'bh-text' }, 'Nobody has joined yet.'));
@@ -456,6 +459,7 @@ export async function lanList() {
 export async function lanHost(worldId, worldName) {
   lanStop();
   if (!window.RTCPeerConnection) return;
+  wantCamera();
   let room; try { room = await lanRoom(); } catch (e) { toast('Could not open to LAN (no internet to find players)', 3500); return; }
   lan.hid = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); lan.name = worldName;
   const sig = room + '-' + lan.hid, done = new Set(), hid = lan.hid;
@@ -471,7 +475,9 @@ export async function lanHost(worldId, worldName) {
   tick(); lan.timer = setInterval(tick, 8000);
 }
 const lanPcs = new Map();
+const lanOffered = new Set();
 async function lanOffer(sig, gid) {
+  if (lanOffered.has(gid)) return; lanOffered.add(gid);
   await wantCamera();
   const pc = newPc(), dc = pc.createDataChannel('bh');
   const peer = { id: 'p' + (seq++), pc, dc, name: 'Player', look: null, role: MP.defaultRole, x: 0, y: 0, dir: 'down', mv: false, joined: false };
@@ -496,14 +502,16 @@ export async function lanJoin(entry) {
   openModal({ title: 'Joining ' + entry.world, subtitle: 'Hosted by ' + entry.host, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'Connecting over LAN...'), locked: true,
     buttons: [{ label: 'Cancel', kind: 'red', onClick: () => { stopped = true; if (unsub) unsub(); closeModal(); } }] });
   try {
+    await wantCamera();
     const sig = (await lanRoom()) + '-' + entry.hid;
     const code = await new Promise((res, rej) => {
-      const t = setTimeout(() => rej(new Error('timeout')), 30000);
-      unsub = lanSub(sig, '1m', o => { if (o.k === 'offer' && o.gid === gid) { clearTimeout(t); res(o.code); } });
-      setTimeout(() => lanPost(sig, { k: 'req', gid }), 600);
+      let rt = 0;
+      const t = setTimeout(() => { clearInterval(rt); rej(new Error('timeout')); }, 45000);
+      unsub = lanSub(sig, '1m', o => { if (o.k === 'offer' && o.gid === gid) { clearTimeout(t); clearInterval(rt); res(o.code); } });
+      setTimeout(() => lanPost(sig, { k: 'req', gid }), 800);
+      rt = setInterval(() => { if (stopped) { clearInterval(rt); return; } lanPost(sig, { k: 'req', gid }); }, 5000);   // resend until the host answers
     });
     if (unsub) unsub(); if (stopped) return;
-    await wantCamera();
     const pc = newPc(); await pc.setRemoteDescription(await unpack(code));
     pc.ondatachannel = e => guestChannel(e.channel);
     pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (isGuest() && pc.connectionState !== 'connected') { toast('Lost connection to the host', 3500); leave(true); } }, 4000); };
