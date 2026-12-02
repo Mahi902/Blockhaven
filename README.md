@@ -102,6 +102,5 @@ python3 -m http.server 8000
 
 <div align="center">
   <a href="https://github.com/mahi902"><img src="docs/readme/pill1.svg" alt="mahi902" height="56"></a>
-  <a href="https://github.com/Mahi902/Blockhaven"><img src="docs/readme/pill2.svg" alt="GitHub repo" height="56"></a>
   <a href="https://mahi902.github.io/Blockhaven/"><img src="docs/readme/pill3.svg" alt="Play now" height="56"></a>
 </div>
