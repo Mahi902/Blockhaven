@@ -29,12 +29,12 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
   <img src="docs/readme/cards.svg" alt="Build, Decorate, Live, Together" width="100%">
 </div>
 
-| | |
-|---|---|
-| ■ **Build** | Draw rooms, paint floors and raise walls tile by tile |
-| ▲ **Decorate** | Hundreds of furniture pieces, 16 colors each |
-| ● **Live** | Customize your character, explore, and express yourself |
-| ◆ **Together** | Multiplayer with chat, emotes and shared emotes |
+<table>
+  <tr><td>■ <b>Build</b></td><td>Draw rooms, paint floors and raise walls tile by tile</td></tr>
+  <tr><td>▲ <b>Decorate</b></td><td>Hundreds of furniture pieces, 16 colors each</td></tr>
+  <tr><td>● <b>Live</b></td><td>Customize your character, explore, and express yourself</td></tr>
+  <tr><td>◆ <b>Together</b></td><td>Multiplayer with chat, emotes and shared emotes</td></tr>
+</table>
 
 <img src="docs/readme/possibilities.svg" alt="Limitless Possibilities" width="100%">
 
