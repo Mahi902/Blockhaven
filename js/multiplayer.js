@@ -433,22 +433,33 @@ let lanTopic = null;
 async function lanRoom() {
   if (lanTopic) return lanTopic;
   let ip = '';
-  for (const u of ['https://api.ipify.org', 'https://icanhazip.com']) { try { ip = (await (await fetch(u)).text()).trim(); if (ip) break; } catch (e) { /* next */ } }
+  for (const u of ['https://api4.ipify.org', 'https://ipv4.icanhazip.com'])   /* IPv4 only: a device on IPv6 would otherwise land in a different room than the others */ { try { ip = (await (await fetch(u)).text()).trim(); if (ip) break; } catch (e) { /* next */ } }
   if (!ip) throw new Error('offline');
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('blockhaven-lan|' + ip));
   return (lanTopic = 'bhlan-' + [...new Uint8Array(d)].slice(0, 10).map(x => x.toString(16).padStart(2, '0')).join(''));
 }
 const lanPost = (topic, o) => fetch(NTFY + topic, { method: 'POST', body: JSON.stringify(o) }).catch(() => {});
 function lanSub(topic, since, cb) {
-  let es = null, dead = false;
-  const open = () => { if (dead) return; es = new EventSource(NTFY + topic + '/sse?since=' + since); es.onmessage = e => { try { const m = JSON.parse(e.data); const o = JSON.parse(m.message); cb(o, m.id); } catch (x) { /* not ours */ } }; es.onerror = () => { es.close(); setTimeout(open, 4000); }; };
+  let es = null, dead = false, lastId = '';
+  const open = () => { if (dead) return; es = new EventSource(NTFY + topic + '/sse?since=' + (lastId || since)); es.onmessage = e => { try { const m = JSON.parse(e.data); lastId = m.id; const o = JSON.parse(m.message); cb(o, m.id, m.time); } catch (x) { /* not ours */ } };   /* reconnects resume after the last message instead of replaying history */ es.onerror = () => { es.close(); setTimeout(open, 4000); }; };
   open(); return () => { dead = true; if (es) es.close(); };
 }
 const lan = { hid: null, timer: 0, name: '', unsub: null };
 let seen = new Map(), watching = false;
+const gone = new Set();   // worlds that said bye (or that we closed): replayed history must never bring them back
 function lanWatch() {
   if (watching) return; watching = true;
-  lanRoom().then(t => lanSub(t, '40s', o => { if (o.k === 'ann') seen.set(o.hid, { ...o, t: Date.now() }); else if (o.k === 'bye') seen.delete(o.hid); })).catch(() => { watching = false; });
+  lanRoom().then(t => {
+    let off = null, pend = [];   // off = this device's clock minus ntfy's clock, learnt from our own ping
+    const nonce = Math.random().toString(36).slice(2);
+    const take = (o, st) => { const age = (Date.now() - off) / 1000 - st; if (age < 20 && !gone.has(o.hid)) seen.set(o.hid, { ...o, t: Date.now() - Math.max(0, age) * 1000 }); };   // age from the server's own timestamp, so replayed old announcements expire on time
+    lanSub(t, '40s', (o, id, st) => {
+      if (o.k === 'sync') { if (o.n === nonce && off === null) { off = Date.now() - st * 1000; pend.forEach(a => take(a[0], a[1])); pend = []; } }
+      else if (o.k === 'ann') { if (off === null) pend.push([o, st]); else take(o, st); }
+      else if (o.k === 'bye') { gone.add(o.hid); seen.delete(o.hid); }
+    });
+    lanPost(t, { k: 'sync', n: nonce });
+  }).catch(() => { watching = false; });
 }
 export async function lanList() {
   lanWatch(); const n = Date.now(), out = [];
@@ -491,7 +502,7 @@ async function lanOffer(sig, gid) {
 }
 export function lanStop() {
   clearInterval(lan.timer); lan.timer = 0; if (lan.unsub) { lan.unsub(); lan.unsub = null; }
-  if (lan.hid) { const h = lan.hid; lan.hid = null; if (lanTopic) lanPost(lanTopic, { k: 'bye', hid: h }); }
+  if (lan.hid) { const h = lan.hid; lan.hid = null; gone.add(h); seen.delete(h); if (lanTopic) lanPost(lanTopic, { k: 'bye', hid: h }); }
 }
 /** Guest: click a LAN world to join it. */
 export async function lanJoin(entry) {
