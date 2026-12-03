@@ -562,6 +562,8 @@ var KEY='bh_rating2',busy=false,btns=f.querySelectorAll('button');
   function fin(){if(d)return;d=true;o.remove();n.id='rcCss';res();}
   n.onload=fin;n.onerror=function(){if(d)return;d=true;n.remove();res();};setTimeout(fin,4000);document.head.appendChild(n);});}
  function settle(side,before,i){return reload().then(function(){var after=num(side);if(after!==before||i>=2)return after;return new Promise(function(r){setTimeout(r,800)}).then(function(){return settle(side,before,i+1)});});}
+ var seen=false;function vis(){if(root.isConnected)seen=true;else if(seen){removeEventListener('online',vis);removeEventListener('offline',vis);return;}root.style.display=navigator.onLine===false?'none':'';}
+ vis();addEventListener('online',vis);addEventListener('offline',vis);
  mark();
  f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(!b||busy)return;var side=b.value.slice(-1),cur=get();if(cur==='a'||cur===side)return;busy=true;var before=num(side);
   fetch(f.action,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({reaction:b.value}).toString()})

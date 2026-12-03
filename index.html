@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
-<link rel="stylesheet" href="css/fonts.css?v=2.96">
+<link rel="stylesheet" href="css/fonts.css?v=2.97">
 <link id="rcCss" rel="stylesheet" href="https://api.reactioncount.com/api/counts.css?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179">
 <script>(function(){var s=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;if(s)location.replace('play.html');})();</script>
 <style>
@@ -176,7 +176,7 @@ h2 span{color:#fde047}
   </div>
   <small>Blockhaven &middot; made by mahi902</small>
 </footer>
-<script src="js/offline.js?v=2.96"></script>
+<script src="js/offline.js?v=2.97"></script>
 <script>
 (function(){var f=document.getElementById('rcdc-745179');if(!f)return;
  var KEY='bh_rating2',busy=false,btns=f.querySelectorAll('button');
@@ -190,6 +190,8 @@ h2 span{color:#fde047}
   function fin(){if(d)return;d=true;o.remove();n.id='rcCss';res();}
   n.onload=fin;n.onerror=function(){if(d)return;d=true;n.remove();res();};setTimeout(fin,4000);document.head.appendChild(n);});}
  function settle(side,before,i){return reload().then(function(){var after=num(side);if(after!==before||i>=2)return after;return new Promise(function(r){setTimeout(r,800)}).then(function(){return settle(side,before,i+1)});});}
+ var seen=false;function vis(){if(root.isConnected)seen=true;else if(seen){removeEventListener('online',vis);removeEventListener('offline',vis);return;}root.style.display=navigator.onLine===false?'none':'';}
+ vis();addEventListener('online',vis);addEventListener('offline',vis);
  mark();
  f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(!b||busy)return;var side=b.value.slice(-1),cur=get();if(cur==='a'||cur===side)return;busy=true;var before=num(side);
   fetch(f.action,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({reaction:b.value}).toString()})
@@ -201,7 +203,7 @@ h2 span{color:#fde047}
 <script>
 var dp = null, $ = function (i) { return document.getElementById(i); }, btn = $('install');
 var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-var LATEST = '2.96', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
+var LATEST = '2.97', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
 function regSW() { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=' + LATEST).catch(function () {}); }
 // Is the installed app older than this page? Its version is saved by the game; failing that, the newest cache name it left behind.
 (function () {
