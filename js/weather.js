@@ -33,9 +33,12 @@ const inRoom = (x, y) => rooms().has(Math.floor(x / TILE) + ',' + Math.floor(y /
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
 
 // ---- cold / shiver (works for any entity with x, y: you and the other players)
+const UNDIES = '#f1f5f9';
+export const undressed = L => !!L && !!L.shirt && String(L.shirt).toLowerCase() === String(L.skin).toLowerCase() && String(L.pants).toLowerCase() === UNDIES;
 export function cold(e) {
   if (get() !== 'winter' || !e) return false;
   if (e.swimming || (e.seat && e.seat.scrub)) return true;        // wet / unclothed: in water or in the shower
+  if (undressed(e.look)) return true;                              // clothes in the washing machine (shirt = skin, pants = undies)
   return !inRoom(e.x, e.y);
 }
 export function jitter(e) {
