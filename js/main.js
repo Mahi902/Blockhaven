@@ -549,16 +549,24 @@ function reactionBox() {
   const box = h('div', {}, h('p', {}, 'Leave a rating (⁠◍⁠•⁠ᴗ⁠•⁠◍⁠)♥️'));
   const wrap = h('div', {}); box.append(wrap);
   wrap.innerHTML = '<div class="reaction-counter"><form id="rcdc-745179" action="https://api.reactioncount.com/api/reaction?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179" method="post"><button type="submit" name="reaction" value="rcdc-745179-a" aria-label="Like" title="Like"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-a-count"></span></button><button type="submit" name="reaction" value="rcdc-745179-b" aria-label="Dislike" title="Dislike"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-b-count"></span></button></form></div>';
-  const f = wrap.querySelector('form'), css = document.getElementById('rcCss');
+  const f = wrap.querySelector('form');
   (function () {
-var KEY='bh_rating',busy=false,btns=f.querySelectorAll('button');
+var KEY='bh_rating2',busy=false,btns=f.querySelectorAll('button');
  function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
  function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
+ function clr(){try{localStorage.removeItem(KEY)}catch(e){}}
  function mark(){var v=get();btns.forEach(function(b){var a=b.value.slice(-1)===v;b.classList.toggle('on',a);b.disabled=v==='a'||a;});}
+ function num(side){var s=document.getElementById('rcdc-745179-'+side+'-count');if(!s)return null;var t='';try{t=getComputedStyle(s,'::after').content+' '+getComputedStyle(s,'::before').content+' '+s.textContent}catch(e){}var m=t.match(/\d+/);return m?+m[0]:0;}
+ function reload(){return new Promise(function(res){var o=document.getElementById('rcCss');if(!o)return res();var n=document.createElement('link'),d=false;n.rel='stylesheet';n.href=o.href.replace(/&t=\d+$/,'')+'&t='+Date.now();
+  function fin(){if(d)return;d=true;o.remove();n.id='rcCss';res();}
+  n.onload=fin;n.onerror=function(){if(d)return;d=true;n.remove();res();};setTimeout(fin,4000);document.head.appendChild(n);});}
+ function settle(side,before,i){return reload().then(function(){var after=num(side);if(after!==before||i>=2)return after;return new Promise(function(r){setTimeout(r,800)}).then(function(){return settle(side,before,i+1)});});}
  mark();
- f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(!b||busy)return;var side=b.value.slice(-1),cur=get();if(cur==='a'||cur===side)return;busy=true;
+ f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(!b||busy)return;var side=b.value.slice(-1),cur=get();if(cur==='a'||cur===side)return;busy=true;var before=num(side);
   fetch(f.action,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({reaction:b.value}).toString()})
-  .then(function(){put(side);mark();if(css)css.href=css.href.replace(/&t=\d+$/,'')+'&t='+Date.now();}).catch(function(){}).then(function(){busy=false;});});
+  .then(function(){return settle(side,before,0);})
+  .then(function(after){if(before!==null&&after!==null&&(after<before||(after===before&&before>0))){clr();}else{put(side);}})
+  .catch(function(){}).then(function(){busy=false;mark();});});
   })();
   return box;
 }
