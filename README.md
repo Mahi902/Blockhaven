@@ -2,7 +2,7 @@
 
 <img src="docs/readme/logo.svg" alt="Blockhaven" width="70%">
 
-### ◆ Build it. Decorate it. Live in it. Together.
+### Build it. Decorate it. Live in it. Together.
 
 A cozy, blocky multiplayer world that runs right in your browser. No install, no download.
 
