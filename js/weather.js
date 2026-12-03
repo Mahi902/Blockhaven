@@ -23,15 +23,16 @@ let snow = 0, ice = 0, lastT = 0, fcount = 0;
 export const frozenCell = (cx, cy) => ice > 0.6 && !shelteredCell(cx, cy);   // a roofed room keeps its water liquid
 
 // ---- which cells are inside a room (rebuilt only when the world changes)
-let roomKey = null, roomVer = -1, roomCells = new Set();
+let roomKey = null, roomVer = -1, roomCells = new Set(), anyRoom = new Set();
 function rooms() {   // cells of rooms that have a roof: only those are sheltered
   if (roomKey !== W.world || roomVer !== W.version || fcount !== W.world.rooms.length) {
-    roomKey = W.world; roomVer = W.version; fcount = W.world.rooms.length; roomCells = new Set();
-    for (const r of W.world.rooms) if (r.ceiling) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) roomCells.add(x + ',' + y);
+    roomKey = W.world; roomVer = W.version; fcount = W.world.rooms.length; roomCells = new Set(); anyRoom = new Set();
+    for (const r of W.world.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { anyRoom.add(x + ',' + y); if (r.ceiling) roomCells.add(x + ',' + y); }
   }
   return roomCells;
 }
 const shelteredCell = (cx, cy) => rooms().has(cx + ',' + cy);
+const anyRoomCell = (cx, cy) => { rooms(); return anyRoom.has(cx + ',' + cy); };
 const sheltered = (x, y) => shelteredCell(Math.floor(x / TILE), Math.floor(y / TILE));
 export const isSheltered = e => !!e && sheltered(e.x, e.y);
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -39,15 +40,32 @@ const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (
 // ---- cold / shiver (works for any entity with x, y: you and the other players)
 const UNDIES = '#f1f5f9';
 export const undressed = L => !!L && !!L.shirt && String(L.shirt).toLowerCase() === String(L.skin).toLowerCase() && String(L.pants).toLowerCase() === UNDIES;
-export function cold(e) {
-  if (get() !== 'winter' || !e) return false;
-  if (e.swimming || (e.seat && e.seat.scrub)) return true;        // wet / unclothed: in water or in the shower
-  if (undressed(e.look)) return true;                              // clothes in the washing machine (shirt = skin, pants = undies)
-  return !sheltered(e.x, e.y);
+// Winter warmth is three points: clothes (1), being in a room (1), the room having a roof (1). Light near you is all three at once.
+// Cold level = 3 - points: 0 none, 1 slight, 2 medium, 3 very cold. Only in winter.
+function lit(e) {                      // standing near a piece of furniture that is giving off light right now
+  const now = performance.now();
+  if (e._lt && now - e._lt < 200) return e._ll;
+  let on = false; const dn = Date.now();
+  for (const it of W.funcItems()) {
+    const st = it.state; if (!st) continue;
+    const g = st.glow || st._glow; if (!g || (g.until && dn > g.until)) continue;
+    const c = W.itemCenter(it);
+    if (Math.hypot(c.x - e.x, c.y - e.y) <= Math.max(1, g.r) * TILE) { on = true; break; }
+  }
+  e._lt = now; e._ll = on; return on;
 }
+export function coldLevel(e) {
+  if (get() !== 'winter' || !e) return 0;
+  if (lit(e)) return 0;
+  const clothes = !(e.swimming || (e.seat && e.seat.scrub)) && !undressed(e.look);   // water / shower / clothes in the washer = no clothes
+  const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE);
+  const room = anyRoomCell(cx, cy), roof = shelteredCell(cx, cy);
+  return 3 - ((clothes ? 1 : 0) + (room ? 1 : 0) + (roof ? 1 : 0));
+}
+export const cold = e => coldLevel(e) > 0;
 export function jitter(e) {
-  if (!cold(e)) return 0;
-  return Math.sin(performance.now() / 22 + (e.x || 0)) * 1.3;
+  const l = coldLevel(e); if (!l) return 0;
+  return Math.sin(performance.now() / 22 + (e.x || 0)) * (0.5 * l);
 }
 
 // ---- slippery: rain everywhere, and the ice
@@ -183,7 +201,7 @@ export function tick() {
   }
   for (let i = prints.length - 1; i >= 0; i--) { prints[i].a -= dt / (w === 'winter' ? 70 : 6); if (prints[i].a <= 0) prints.splice(i, 1); }
   // how cold the screen feels: smooth, so the blue tint fades in and out
-  const c = cold(S.player) ? 1 : 0; shiverK += (c - shiverK) * Math.min(1, dt * 2.5);
+  const c = coldLevel(S.player); shiverK += (c - shiverK) * Math.min(1, dt * 2.5);   // 0..3, smoothed so the tint fades
   shelterK += ((isSheltered(S.player) ? 1 : 0) - shelterK) * Math.min(1, dt * 3);   // under a roof the falling stuff fades from view
 }
 let shiverK = 0, shelterK = 0;
@@ -262,7 +280,7 @@ function spawn(type, w, h, anywhere) {
   else { p.vy = 38 + Math.random() * 50; p.vx = 0; p.s = 3 + Math.random() * 3; p.col = (type === 'autumn' ? LEAF : type === 'lateautumn' ? LATE : PETAL)[Math.floor(Math.random() * 4)]; }
   return p;
 }
-const TINT = { rain: 'rgba(52,72,110,.16)', autumn: 'rgba(255,150,50,.07)', lateautumn: 'rgba(110,100,105,.16)', spring: 'rgba(160,255,180,.05)', winter: 'rgba(160,200,255,.10)' };
+const TINT = { rain: 'rgba(52,72,110,.16)', autumn: 'rgba(255,150,50,.07)', lateautumn: 'rgba(110,100,105,.16)', spring: 'rgba(160,255,180,.05)' };
 
 export function drawOverlay(c, dpr) {
   const w = get(), V = S.view, z = S.camera.zoom;
@@ -273,7 +291,7 @@ export function drawOverlay(c, dpr) {
   c.globalAlpha = 1 - 0.6 * shelterK;
   if (TINT[w]) { c.fillStyle = TINT[w]; c.fillRect(0, 0, V.w, V.h); }
   c.globalAlpha = 1;
-  if (shiverK > 0.01) { c.fillStyle = `rgba(70,120,255,${0.13 * shiverK})`; c.fillRect(0, 0, V.w, V.h); }   // screen turns slightly blue while you are freezing
+  if (shiverK > 0.01) { c.fillStyle = `rgba(70,120,255,${0.065 * shiverK})`; c.fillRect(0, 0, V.w, V.h); }   // blue screen: slight / medium / very cold = 0.065 / 0.13 / 0.195   // screen turns slightly blue while you are freezing
   if (partsFor !== w) { partsFor = w; parts = []; }
   const want = COUNT[w] || 0, area = Math.min(1.6, (V.w * V.h) / (900 * 600));
   const n = Math.round(want * area);
@@ -319,8 +337,9 @@ export function drawOverlay(c, dpr) {
     c.beginPath(); c.ellipse(0, 0, 4.2 * z, 2.4 * z, 0, 0, 7); c.fill(); c.restore();
   }
   // breath clouds while you are cold
-  if (cold(S.player)) {
-    puffT -= dt; if (puffT <= 0) { puffT = 1.1; puffs.push({ x: S.player.x + (S.player.dir === 'left' ? -8 : S.player.dir === 'right' ? 8 : 0), y: S.player.y - 38, a: 0.7, r: 3 }); }
+  const cl = coldLevel(S.player);
+  if (cl) {
+    puffT -= dt; if (puffT <= 0) { puffT = [0, 1.7, 1.2, 0.8][cl]; puffs.push({ x: S.player.x + (S.player.dir === 'left' ? -8 : S.player.dir === 'right' ? 8 : 0), y: S.player.y - 38, a: 0.7, r: 3 }); }
   }
   for (let i = puffs.length - 1; i >= 0; i--) {
     const p = puffs[i]; p.r += 10 * dt; p.y -= 12 * dt; p.a -= dt * 0.9;
