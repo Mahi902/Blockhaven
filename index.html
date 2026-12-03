@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="img/pwa/icon-192.png">
-<link rel="stylesheet" href="css/fonts.css?v=2.92">
+<link rel="stylesheet" href="css/fonts.css?v=2.93">
 <link id="rcCss" rel="stylesheet" href="https://api.reactioncount.com/api/counts.css?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179">
 <script>(function(){var s=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;if(s)location.replace('play.html');})();</script>
 <style>
@@ -100,7 +100,7 @@ h2 span{color:#fde047}
 .fin{background:#020617;padding:34px 18px 26px;text-align:center;border-top:5px solid #0f172a}
 .links{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-bottom:22px}
 .fin small{display:block;color:#fcd34d;font:800 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase}
-.reaction-counter{display:inline-block}.reaction-counter form{display:flex;gap:12px;justify-content:center}.reaction-counter button{font:700 16px Fredoka,sans-serif;color:#fff;background:#1e293b;border:3px solid #0f172a;border-radius:12px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 0 #0f172a}.reaction-counter button:hover{filter:brightness(1.15)}.reaction-counter button:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button.on{background:#16a34a}.reaction-counter button[name=reaction][value$="-b"].on{background:#dc2626}.reaction-counter svg{width:22px;height:22px}.reaction-counter .rcdc-count:empty{display:none}
+.reaction-counter{display:inline-block}.reaction-counter form{display:flex;gap:12px;justify-content:center}.reaction-counter button{font:700 16px Fredoka,sans-serif;color:#fff;background:#1e293b;border:3px solid #0f172a;border-radius:12px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 0 #0f172a}.reaction-counter button:hover{filter:brightness(1.15)}.reaction-counter button:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button.on{background:#16a34a}.reaction-counter button[name=reaction][value$="-b"].on{background:#dc2626}.reaction-counter svg{width:22px;height:22px}#rcdc-745179-b-count{display:none!important}
 .fin .rate{margin-bottom:22px}.fin .rate p{margin:0 0 10px;color:#cbd5e1;font:700 15px Fredoka,sans-serif}
 /* reveal */
 .rv{opacity:0;transform:translateY(26px);transition:opacity .55s,transform .55s cubic-bezier(.2,1.2,.4,1)}.rv.on{opacity:1;transform:none}
@@ -176,7 +176,7 @@ h2 span{color:#fde047}
   </div>
   <small>Blockhaven &middot; made by mahi902</small>
 </footer>
-<script src="js/offline.js?v=2.92"></script>
+<script src="js/offline.js?v=2.93"></script>
 <script>
 (function(){var f=document.getElementById('rcdc-745179');if(!f)return;
 var css=document.getElementById('rcCss');
@@ -189,7 +189,7 @@ f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(
 <script>
 var dp = null, $ = function (i) { return document.getElementById(i); }, btn = $('install');
 var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-var LATEST = '2.92', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
+var LATEST = '2.93', newer = function (a, b) { a = a.split('.').map(Number); b = b.split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); };
 function regSW() { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=' + LATEST).catch(function () {}); }
 // Is the installed app older than this page? Its version is saved by the game; failing that, the newest cache name it left behind.
 (function () {

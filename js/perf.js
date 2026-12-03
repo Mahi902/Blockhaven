@@ -3,6 +3,7 @@ import { S } from './state.js';
 let el = null, on = false, last = performance.now(); const acc = { n: 0, worst: 0, u: 0, r: 0 };
 export function perfToggle(v) {
   on = v === undefined ? !on : v;
+  document.documentElement.classList.toggle('perf-on', on);   // lets the Credits dislike count show only while this overlay is on
   try { localStorage.setItem('bh_perf', on ? '1' : '0'); } catch (e) { /* ignore */ }
   if (!el) { el = document.createElement('pre'); el.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99999;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#9ef7b0;font:11px/1.35 monospace;pointer-events:none;white-space:pre'; document.body.appendChild(el); }
   el.style.display = on ? 'block' : 'none'; el.style.pointerEvents = 'auto'; el.onclick = () => tapCb && tapCb();
