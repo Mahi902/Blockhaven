@@ -33,7 +33,7 @@ export function requestWeather(v) {
   if (isGuest()) { send(MP.dc, { t: 'weatherReq', v }); return; }
   Weather.set(v); toAll({ t: 'weather', v: S.weather }); hooks.syncBar();
 }
-export function init(h_) { hooks = h_; }
+export function init(h_) { hooks = h_; Weather.hooks.auth = () => !isGuest(); Weather.hooks.send = w => toAll({ t: 'wind', w }); }
 
 // ---- codes ------------------------------------------------------------------
 const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -84,7 +84,7 @@ function startBeat() {
     const now = Date.now();
     if (isHost()) {
       toAll({ t: 'ping' });
-      for (const p of MP.peers.values()) if (MP.started && p.hello && !p.ready) send(p.dc, { t: 'start', night: S.night, weather: S.weather, world: W.getSnapshot() });
+      for (const p of MP.peers.values()) if (MP.started && p.hello && !p.ready) send(p.dc, { t: 'start', night: S.night, weather: S.weather, wind: Weather.windSnap(), world: W.getSnapshot() });
       for (const p of [...MP.peers.values()]) if (now - (p.seen || now) > 15000) dropPeer(p, 'lost connection');
     } else if (isGuest()) {
       send(MP.dc, { t: 'ping' });
@@ -209,7 +209,7 @@ function openLobby() {
   const buttons = MP.started ? [{ label: 'Done', kind: 'green', onClick: closeModal }] : [{ label: 'Start game', kind: 'green', onClick: () => { closeModal(); hooks.startHost(MP.worldId); } }, { label: 'Cancel', kind: 'red', onClick: () => { closeModal(); stop(true); } }];
   openModal({ title: 'Player connected', subtitle: MP.started ? 'They are in your world' : 'Invite more, or start the game', body, buttons, locked: !MP.started });
 }
-export function onHostStart() { MP.started = true; startLoops(); W.listeners.push(onWorldChange); toAll({ t: 'start', night: S.night, weather: S.weather, world: W.getSnapshot() }); }
+export function onHostStart() { MP.started = true; startLoops(); W.listeners.push(onWorldChange); toAll({ t: 'start', night: S.night, weather: S.weather, wind: Weather.windSnap(), world: W.getSnapshot() }); }
 
 function hostGot(p, m) {
   p.seen = Date.now();
@@ -220,8 +220,8 @@ function hostGot(p, m) {
     p.name = String(m.name || 'Player').slice(0, 16); p.look = m.look; p.hello = true;
     if (!p.custom) p.role = MP.defaultRole;   // follow the world's "role for new players" setting as it is now
     if (m.v !== VERSION) toast('Version mismatch: host ' + VERSION + ', player ' + m.v + '. Refresh both devices.', 5000);
-    send(p.dc, { t: 'welcome', night: S.night, weather: S.weather, v: VERSION, id: p.id, role: p.role, started: MP.started, world: W.getSnapshot() });
-    if (MP.started) send(p.dc, { t: 'start', night: S.night, weather: S.weather, world: W.getSnapshot() });
+    send(p.dc, { t: 'welcome', night: S.night, weather: S.weather, wind: Weather.windSnap(), v: VERSION, id: p.id, role: p.role, started: MP.started, world: W.getSnapshot() });
+    if (MP.started) send(p.dc, { t: 'start', night: S.night, weather: S.weather, wind: Weather.windSnap(), world: W.getSnapshot() });
     toast(p.name + ' joined'); rebuildRemote(); openLobby();
   } else if (m.t === 'pos') { p.x = m.x; p.y = m.y; p.dir = m.dir; p.mv = m.mv; p.look = m.look || p.look; if (m.name) p.name = String(m.name).slice(0, 16); p.seat = m.seat; p.lock = m.lock; p.emote = validEmote(m.emote); }
   else if (m.t === 'chat') { const text = String(m.text || '').slice(0, 140); chatIn(p.id, p.name, text); toAll({ t: 'chat', from: p.id, name: p.name, text }, p.id); }
@@ -293,17 +293,18 @@ function guestGot(m) {
   if (m.t === 'welcome') {
     if (S.started) return;
     if (m.night !== undefined) S.night = !!m.night;
-    if (m.weather !== undefined) Weather.set(m.weather);
+    if (m.weather !== undefined) Weather.set(m.weather); if (m.wind) Weather.restoreWind(m.wind);
     MP.myId = m.id; S.myId = m.id; MP.myRole = m.role; MP.snap = m.world; W.useKey(null);
     if (m.v !== VERSION) toast('Version mismatch: host ' + m.v + ', you ' + VERSION + '. Refresh both devices.', 5000);
     if (m.started) enterGuest(m.world); else lobbyGuest();
   }
-  else if (m.t === 'start') { if (m.night !== undefined) S.night = !!m.night; if (m.weather !== undefined) Weather.set(m.weather); enterGuest(m.world || MP.snap); send(MP.dc, { t: 'ready' }); }
+  else if (m.t === 'start') { if (m.night !== undefined) S.night = !!m.night; if (m.weather !== undefined) Weather.set(m.weather); if (m.wind) Weather.restoreWind(m.wind); enterGuest(m.world || MP.snap); send(MP.dc, { t: 'ready' }); }
   else if (m.t === 'players') { const om = new Map(S.remote.map(o => [o.id, o])); S.remote = m.list.filter(r => r.id !== MP.myId).map(r => { const old = om.get(r.id); return { ...r, look: r.look || (old && old._realLook) || undefined, _realLook: r.look || (old && old._realLook), walk: old ? old.walk : 0, bubble: old && old.bubble, _set: old && old._set, _lk: old && old._lk, _cr: old && old._cr }; }); }
   else if (m.t === 'duo') { if (duoHandler) duoHandler(m); }
   else if (m.t === 'npc') npcApply(m.d);
   else if (m.t === 'night') { S.night = !!m.v; hooks.syncBar(); }
   else if (m.t === 'weather') { Weather.set(m.v); hooks.syncBar(); }
+  else if (m.t === 'wind') Weather.applyWind(m.w);
   else if (m.t === 'states') applyStates(m.s);
   else if (m.t === 'chat') chatIn(m.from, m.name, m.text);
   else if (m.t === 'world') { if (S.started) applyRemote(m.snap); else MP.snap = m.snap; }

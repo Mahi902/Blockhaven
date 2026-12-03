@@ -395,7 +395,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(P.x, P.y + 9, 12, 5, 0, 0, Math.PI * 2); c.fill();
   }
   let bob = P.moving ? -Math.abs(Math.sin(P.walk)) * 3 : 0;
-  let ox = Weather.jitter(P), extraRot = 0;   // shiver when cold
+  let ox = Weather.jitter(P), extraRot = Weather.lean(P);   // shiver when cold, lean into the wind
   if (scrub) { ox = Math.sin(performance.now() / 55) * 1.6; bob = -Math.abs(Math.sin(performance.now() / 110)) * 1.5; }
   if (P.lock && P.lock.anim === 'suck') { const k = (performance.now() - P.lock.t0) / P.lock.ms, tw = P.lock.toward; if (tw) { ox = Math.sign(tw.x - P.x) * Math.min(1, k * 3) * 6 + Math.sin(performance.now() / 40) * 1.5; } extraRot = Math.sin(performance.now() / 70) * 0.09; }
   if (P.seat && P.seat.spin) { extraRot = Math.sin(performance.now() / 420) * 0.07; }

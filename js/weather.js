@@ -1,6 +1,8 @@
 // Blockhaven - weather. Purely decorative, chosen by hand (never automatic) and synced in multiplayer by multiplayer.js.
 // sunny | rain | autumn | lateautumn | spring | winter
-// Rain: slippery. Winter: snow piles up on floors (not inside rooms), water freezes, outside you shiver, you leave footprints.
+// Rain: slippery. Winter: snow piles up on open floors, water freezes, outside you shiver, you leave footprints.
+// Autumn / late autumn / spring: leaf (petal) piles on open floors that scatter when walked over. Spring also has wind.
+// A room only shelters you from weather if it has a roof (a ceiling). Rooms without one get rained / snowed on.
 import { S } from './state.js';
 import * as W from './world.js';
 import { TILE } from './config.js';
@@ -18,18 +20,20 @@ export const get = () => S.weather || 'sunny';
 
 // ---- slow-moving levels: snow depth on floors and ice on water (0..1)
 let snow = 0, ice = 0, lastT = 0, fcount = 0;
-export const frozen = () => ice > 0.6;
+export const frozenCell = (cx, cy) => ice > 0.6 && !shelteredCell(cx, cy);   // a roofed room keeps its water liquid
 
 // ---- which cells are inside a room (rebuilt only when the world changes)
 let roomKey = null, roomVer = -1, roomCells = new Set();
-function rooms() {
+function rooms() {   // cells of rooms that have a roof: only those are sheltered
   if (roomKey !== W.world || roomVer !== W.version || fcount !== W.world.rooms.length) {
     roomKey = W.world; roomVer = W.version; fcount = W.world.rooms.length; roomCells = new Set();
-    for (const r of W.world.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) roomCells.add(x + ',' + y);
+    for (const r of W.world.rooms) if (r.ceiling) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) roomCells.add(x + ',' + y);
   }
   return roomCells;
 }
-const inRoom = (x, y) => rooms().has(Math.floor(x / TILE) + ',' + Math.floor(y / TILE));
+const shelteredCell = (cx, cy) => rooms().has(cx + ',' + cy);
+const sheltered = (x, y) => shelteredCell(Math.floor(x / TILE), Math.floor(y / TILE));
+export const isSheltered = e => !!e && sheltered(e.x, e.y);
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
 
 // ---- cold / shiver (works for any entity with x, y: you and the other players)
@@ -39,7 +43,7 @@ export function cold(e) {
   if (get() !== 'winter' || !e) return false;
   if (e.swimming || (e.seat && e.seat.scrub)) return true;        // wet / unclothed: in water or in the shower
   if (undressed(e.look)) return true;                              // clothes in the washing machine (shirt = skin, pants = undies)
-  return !inRoom(e.x, e.y);
+  return !sheltered(e.x, e.y);
 }
 export function jitter(e) {
   if (!cold(e)) return 0;
@@ -48,9 +52,92 @@ export function jitter(e) {
 
 // ---- slippery: rain everywhere, and the ice
 export function slippery(x, y) {
-  if (get() === 'rain') return true;
-  if (frozen() && W.world.floors[Math.floor(x / TILE) + ',' + Math.floor(y / TILE)] === 'water') return true;
+  const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE);
+  if (get() === 'rain') return !shelteredCell(cx, cy);
+  if (W.world.floors[cx + ',' + cy] === 'water' && frozenCell(cx, cy)) return true;
   return false;
+}
+
+
+// ---- wind (spring only). Gusts come and go; after 6-10 gusts the direction changes. Mostly weak breezes.
+// strength: 0 calm, 1 breeze (nothing but leaves), 2 normal (pulls you, you stay), 3 high (moves you a little), 4 max
+export const hooks = { auth: () => true, send: () => {} };   // multiplayer.js: only the host runs the wind and tells the others
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [.707, .707], [-.707, .707], [.707, -.707], [-.707, -.707]];
+const wind = { dx: 1, dy: 0, s: 0, es: 0, blows: 0, limit: 8, phase: 'lull', t: 2, ox: 0, oy: 0, ax: 0, ay: 0 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pushPx = es => es <= 2 ? 0 : es <= 3 ? (es - 2) * 34 : 34 + (es - 3) * 46;          // px/s you are actually moved
+const driftPx = es => [0, 30, 75, 140, 230][Math.min(4, Math.round(es))];                   // px/s falling leaves and petals are blown
+function pickStrength() { const r = Math.random(); return r < 0.56 ? 1 : r < 0.83 ? 2 : r < 0.95 ? 3 : 4; }
+function announce() { hooks.send({ dx: wind.dx, dy: wind.dy, s: wind.s, ox: wind.ox, oy: wind.oy, blows: wind.blows }); }
+export function applyWind(w) {                      // from the host (or from our own generator)
+  if (!w) return;
+  wind.dx = w.dx; wind.dy = w.dy; wind.s = w.s;
+  if (w.ox !== wind.ox || w.oy !== wind.oy) { wind.ax += wind.ox - w.ox; wind.ay += wind.oy - w.oy; wind.ox = w.ox; wind.oy = w.oy; pileVer++; }   // the whole pile pattern slides one step downwind
+}
+export const windSnap = () => ({ dx: wind.dx, dy: wind.dy, s: wind.s, ox: wind.ox, oy: wind.oy });
+export function restoreWind(w) { if (w) { applyWind(w); wind.ax = wind.ay = 0; wind.es = w.s; } }
+function tickWind(dt) {
+  const sp = get() === 'spring';
+  if (sp && hooks.auth()) {
+    wind.t -= dt;
+    if (wind.t <= 0) {
+      if (wind.phase === 'gust') { wind.phase = 'lull'; wind.s = 0; wind.t = Math.random() < 0.25 ? rnd(6, 14) : rnd(1.5, 4); }
+      else {
+        wind.phase = 'gust'; wind.blows++;
+        if (wind.blows > wind.limit) {               // 6-10 blows, then a new direction
+          let d; do { d = DIRS[Math.floor(Math.random() * DIRS.length)]; } while (d[0] === wind.dx && d[1] === wind.dy);
+          wind.dx = d[0]; wind.dy = d[1]; wind.blows = 1; wind.limit = 6 + Math.floor(Math.random() * 5);
+        }
+        wind.s = pickStrength(); wind.t = rnd(2.5, 5);
+        if (wind.s >= 2) { const st = wind.s >= 4 ? 2 : 1; wind.ox += Math.round(wind.dx) * st; wind.oy += Math.round(wind.dy) * st; wind.ax -= Math.round(wind.dx) * st; wind.ay -= Math.round(wind.dy) * st; pileVer++; }
+      }
+      announce();
+    }
+  } else if (!sp) wind.s = 0;
+  wind.es += (wind.s - wind.es) * Math.min(1, dt * 2.2);
+  if (wind.es < 0.01) wind.es = 0;
+  wind.ax *= 1 - Math.min(1, dt * 4); wind.ay *= 1 - Math.min(1, dt * 4);
+  if (Math.abs(wind.ax) < 0.01) wind.ax = 0; if (Math.abs(wind.ay) < 0.01) wind.ay = 0;
+}
+/** Movement the wind adds to a player standing in the open (high and max wind only). */
+export function windForce(e) {
+  if (get() !== 'spring' || e.seat || e.swimming || sheltered(e.x, e.y)) return null;
+  const f = pushPx(wind.es); if (f < 1) return null;
+  return { x: wind.dx * f, y: wind.dy * f };
+}
+/** Normal wind: it pulls on you (speed with / against it) but you stay where you are. */
+export function pull(e, mx, my) {
+  if (get() !== 'spring' || wind.es < 1.2 || sheltered(e.x, e.y)) return 1;
+  return 1 + 0.2 * Math.min(1, wind.es / 2) * (mx * wind.dx + my * wind.dy);
+}
+/** Lean (radians) while the wind pulls at you. */
+export function lean(e) {
+  if (get() !== 'spring' || wind.es < 1.5 || e.seat || sheltered(e.x, e.y)) return 0;
+  return wind.dx * Math.min(1, (wind.es - 1) / 3) * 0.17 + Math.sin(performance.now() / 160) * 0.012 * wind.es;
+}
+
+// ---- leaf piles: where they are is a pure function of the cell (and how far the wind has slid the pattern), so everyone sees the same piles
+let leaf = 0, pileVer = 0, lastW = '';
+const gone = new Map(), flying = [];            // scattered piles (by pattern cell) and the leaves in the air
+const PILE_W = { autumn: 1, lateautumn: 0.7, spring: 0.5 };
+const PAL = { autumn: [0xd9541e, 0xe8892b, 0xc23b22, 0xf0b13a], lateautumn: [0x8a5a2b, 0x6b4a2a, 0xa07040, 0x7c6a55], spring: [0xffd1e3, 0xffe4ee, 0xffffff, 0xf9b6d2] };
+const pileHash = (px, py) => hash(px * 7 + 13, py * 11 + 5);
+function pileAt(cx, cy) {
+  if (!leaf) return null;
+  const px = cx - wind.ox, py = cy - wind.oy, h = pileHash(px, py);
+  if (h > 0.3 * leaf) return null;
+  if (gone.has(px + ',' + py)) return null;
+  const f = W.world.floors[cx + ',' + cy]; if (!f || f === 'water' || shelteredCell(cx, cy)) return null;
+  return { px, py, h };
+}
+function scatter(e) {
+  const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE), p = pileAt(cx, cy); if (!p) return;
+  gone.set(p.px + ',' + p.py, performance.now()); pileVer++;
+  const pal = PAL[get()] || PAL.autumn;
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * 6.28, v = 40 + Math.random() * 90;
+    flying.push({ x: cx * TILE + TILE * (0.2 + Math.random() * 0.6), y: cy * TILE + TILE * (0.2 + Math.random() * 0.6), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, z: 0, vz: 60 + Math.random() * 90, r: Math.random() * 6, life: 1.1 + Math.random() * 0.6, max: 1.7, col: pal[i & 3] });
+  }
 }
 
 // ---- footprints in the snow
@@ -62,7 +149,7 @@ function stamp(e) {
   const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE), fl = W.world.floors[cx + ',' + cy];
   const a = Math.atan2(dy, dx);
   e._fx = e.x; e._fy = e.y; e._fs = !e._fs;
-  if (!fl || fl === 'water' || inRoom(e.x, e.y) || snow < 0.3) return;
+  if (!fl || fl === 'water' || sheltered(e.x, e.y) || snow < 0.3) return;
   const side = e._fs ? 1 : -1;
   prints.push({ x: e.x - Math.sin(a) * 5 * side, y: e.y + 8 + Math.cos(a) * 3 * side, a: 1 });
   if (prints.length > 400) prints.shift();
@@ -75,6 +162,21 @@ export function tick() {
   snow += ((w === 'winter' ? 1 : 0) - snow) * Math.min(1, dt * (w === 'winter' ? 0.07 : 0.35));   // piles up over about 40 s, melts in a few seconds
   ice += ((w === 'winter' ? 1 : 0) - ice) * Math.min(1, dt * (w === 'winter' ? 0.12 : 0.3));
   if (snow < 0.003) snow = 0; if (ice < 0.003) ice = 0;
+  const lt = PILE_W[w] || 0, lk = leaf;
+  leaf += (lt - leaf) * Math.min(1, dt * (lt ? 0.06 : 0.4)); if (leaf < 0.004) leaf = 0;
+  if (Math.round(leaf * 30) !== Math.round(lk * 30)) pileVer++;
+  if (w !== lastW) { lastW = w; if (!lt) gone.clear(); }
+  tickWind(dt);
+  if (leaf > 0.05) {
+    const moving = [S.player.moving ? S.player : null, ...S.remote.filter(r => r.mv)];
+    for (const e of moving) if (e) scatter(e);
+    for (const [k, t] of gone) if (now - t > 50000) { gone.delete(k); pileVer++; }   // after a while the leaves have gathered again
+  }
+  const dr = driftPx(wind.es);
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const f = flying[i]; f.life -= dt; if (f.life <= 0) { flying.splice(i, 1); continue; }
+    f.x += (f.vx + wind.dx * dr) * dt; f.y += (f.vy + wind.dy * dr) * dt; f.vx *= 1 - dt * 1.5; f.vy *= 1 - dt * 1.5; f.z += f.vz * dt; f.vz -= 220 * dt; if (f.z < 0) { f.z = 0; f.vz = 0; }
+  }
   if (snow > 0.2) {
     if (S.player.moving) stamp(S.player); else S.player._fx = undefined;
     for (const r of S.remote) if (r.mv) stamp(r); else r._fx = undefined;
@@ -82,23 +184,36 @@ export function tick() {
   for (let i = prints.length - 1; i >= 0; i--) { prints[i].a -= dt / (w === 'winter' ? 70 : 6); if (prints[i].a <= 0) prints.splice(i, 1); }
   // how cold the screen feels: smooth, so the blue tint fades in and out
   const c = cold(S.player) ? 1 : 0; shiverK += (c - shiverK) * Math.min(1, dt * 2.5);
+  shelterK += ((isSheltered(S.player) ? 1 : 0) - shelterK) * Math.min(1, dt * 3);   // under a roof the falling stuff fades from view
 }
-let shiverK = 0;
+let shiverK = 0, shelterK = 0;
 
 // ---- ground layer, drawn into the WebGL layer between floors and furniture: (g = PIXI.Graphics, visible world rect)
 let gKey = '', gWorld = null;
 export function drawGround(g, x0, y0, x1, y1) {
   const cx0 = Math.max(0, Math.floor(x0 / TILE)), cy0 = Math.max(0, Math.floor(y0 / TILE)), cx1 = Math.floor(x1 / TILE), cy1 = Math.floor(y1 / TILE);
-  const key = [Math.round(snow * 50), Math.round(ice * 50), cx0, cy0, cx1, cy1, W.floorVersion(), W.version, prints.length, prints.length ? Math.floor(prints[0].a * 12) : 0, prints.length ? Math.round(prints[prints.length - 1].x) : 0].join('|');
+  const key = [Math.round(snow * 50), Math.round(ice * 50), cx0, cy0, cx1, cy1, W.floorVersion(), W.version, prints.length, prints.length ? Math.floor(prints[0].a * 12) : 0, prints.length ? Math.round(prints[prints.length - 1].x) : 0, pileVer, Math.round(wind.ax * 8), Math.round(wind.ay * 8), get()].join('|');
   if (key === gKey && W.world === gWorld) return;               // nothing changed: the layer keeps what it drew
   gKey = key; gWorld = W.world; g.clear();
-  if (!snow && !ice) return;
+  if (!snow && !ice && !leaf) return;
   const fl = W.world.floors, rc = rooms();
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
     const name = fl[cx + ',' + cy]; if (!name) continue;
     const px = cx * TILE, py = cy * TILE, h = hash(cx, cy);
+    if (leaf && name !== 'water') {
+      const pl = pileAt(cx, cy);
+      if (pl) {
+        const pal = PAL[get()] || PAL.autumn, ox = px + wind.ax * TILE, oy = py + wind.ay * TILE, n = 11 + Math.floor(pl.h * 20);
+        for (let i = 0; i < n; i++) {
+          const a = hash(pl.px * 31 + i * 7, pl.py * 17 + i * 3), b = hash(pl.px * 13 + i * 5, pl.py * 29 + i * 11), d = Math.hypot(a - .5, b - .5);
+          if (d > 0.5) continue;
+          g.beginFill(pal[(i * 7 + pl.px) & 3 & (pal.length - 1)], 0.95 * Math.min(1, leaf * 3));
+          g.drawEllipse(ox + TILE * (0.12 + a * 0.76), oy + TILE * (0.18 + b * 0.68), 3.2 + a * 3, 2.1 + b * 1.6); g.endFill();
+        }
+      }
+    }
     if (name === 'water') {                                   // ice: pale glassy sheet with a couple of cracks
-      if (!ice) continue;
+      if (!ice || shelteredCell(cx, cy)) continue;
       g.beginFill(0xcfeaff, 0.78 * ice); g.drawRect(px, py, TILE, TILE); g.endFill();
       g.beginFill(0xffffff, 0.22 * ice); g.drawRect(px + 3, py + 3, TILE * 0.55, 5); g.endFill();
       g.lineStyle(1.2, 0xffffff, 0.55 * ice);
@@ -107,7 +222,7 @@ export function drawGround(g, x0, y0, x1, y1) {
       g.lineStyle(0);
       continue;
     }
-    if (!snow || rc.has(cx + ',' + cy)) continue;               // snow only lies on floors that are outside rooms
+    if (!snow || rc.has(cx + ',' + cy)) continue;               // snow lies on floors outside roofed rooms (a room with no roof gets covered)
     g.beginFill(0xe8f1fb, 0.92 * snow); g.drawRect(px, py, TILE, TILE); g.endFill();
     g.beginFill(0xffffff, 0.95 * snow);                           // soft mounds
     g.drawEllipse(px + TILE * (0.25 + h * 0.2), py + TILE * 0.3, TILE * 0.3, TILE * 0.16);
@@ -130,7 +245,7 @@ export function drawGround2D(c, x0, y0, x1, y1) {
   const fl = W.world.floors, rc = rooms();
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
     const name = fl[cx + ',' + cy]; if (!name) continue;
-    if (name === 'water') { if (ice) { c.fillStyle = `rgba(207,234,255,${0.78 * ice})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); } continue; }
+    if (name === 'water') { if (ice && !rc.has(cx + ',' + cy)) { c.fillStyle = `rgba(207,234,255,${0.78 * ice})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); } continue; }
     if (snow && !rc.has(cx + ',' + cy)) { c.fillStyle = `rgba(236,244,252,${0.92 * snow})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); }
   }
   if (snow > 0.2) { c.fillStyle = `rgba(138,165,200,${0.5 * snow})`; for (const p of prints) { c.beginPath(); c.ellipse(p.x, p.y, 3.2, 5, 0, 0, 7); c.fill(); } }
@@ -151,17 +266,21 @@ const TINT = { rain: 'rgba(52,72,110,.16)', autumn: 'rgba(255,150,50,.07)', late
 
 export function drawOverlay(c, dpr) {
   const w = get(), V = S.view, z = S.camera.zoom;
-  if (w === 'sunny' && !shiverK) { parts.length = 0; puffs.length = 0; ripples.length = 0; return; }
+  if (w === 'sunny' && !shiverK && !flying.length) { parts.length = 0; puffs.length = 0; ripples.length = 0; return; }
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const dt = Math.min(0.05, 1 / 60), t = performance.now() / 1000;
+  const sh = 1 - 0.85 * shelterK;   // indoors under a roof the weather is mostly out of sight
+  c.globalAlpha = 1 - 0.6 * shelterK;
   if (TINT[w]) { c.fillStyle = TINT[w]; c.fillRect(0, 0, V.w, V.h); }
+  c.globalAlpha = 1;
   if (shiverK > 0.01) { c.fillStyle = `rgba(70,120,255,${0.13 * shiverK})`; c.fillRect(0, 0, V.w, V.h); }   // screen turns slightly blue while you are freezing
   if (partsFor !== w) { partsFor = w; parts = []; }
   const want = COUNT[w] || 0, area = Math.min(1.6, (V.w * V.h) / (900 * 600));
   const n = Math.round(want * area);
   while (parts.length < n) parts.push(spawn(w, V.w, V.h, true));
   if (parts.length > n) parts.length = n;
-  c.save();
+  c.save(); c.globalAlpha = sh;
+  const wdx = w === 'spring' ? wind.dx * driftPx(wind.es) : 0, wdy = w === 'spring' ? wind.dy * driftPx(wind.es) * 0.5 : 0;
   if (w === 'rain') {
     c.strokeStyle = 'rgba(190,215,255,.55)'; c.lineWidth = 1.4; c.lineCap = 'round'; c.beginPath();
     for (const p of parts) {
@@ -185,13 +304,19 @@ export function drawOverlay(c, dpr) {
     }
   } else if (w === 'autumn' || w === 'lateautumn' || w === 'spring') {
     for (const p of parts) {
-      p.y += p.vy * dt; p.x += Math.sin(t * 1.6 + p.ph) * 34 * dt + (w === 'spring' ? 14 : 22) * dt;
-      if (p.y > V.h + 14 || p.x > V.w + 50) Object.assign(p, spawn(w, V.w, V.h, false));
+      p.y += (p.vy + wdy) * dt; p.x += Math.sin(t * 1.6 + p.ph) * 34 * dt + (w === 'spring' ? 14 : 22) * dt + wdx * dt;
+      if (p.y > V.h + 14 || p.x > V.w + 50 || p.x < -60 || p.y < -40) Object.assign(p, spawn(w, V.w, V.h, false));
       c.save(); c.translate(p.x, p.y); c.rotate(t * (1 + p.r * 2) + p.ph); c.fillStyle = p.col;
       c.beginPath(); c.ellipse(0, 0, p.s, p.s * (w === 'spring' ? 0.62 : 0.5), 0, 0, 7); c.fill();
       if (w !== 'spring') { c.strokeStyle = 'rgba(60,30,10,.35)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-p.s, 0); c.lineTo(p.s, 0); c.stroke(); }
       c.restore();
     }
+  }
+  // leaves kicked up from a pile
+  for (const f of flying) {
+    const sx = V.w / 2 + (f.x - S.camera.x) * z, sy = V.h / 2 + (f.y - f.z - S.camera.y) * z;
+    c.save(); c.globalAlpha = Math.min(1, f.life / 0.5); c.translate(sx, sy); c.rotate(f.r + (f.max - f.life) * 6); c.fillStyle = '#' + f.col.toString(16).padStart(6, '0');
+    c.beginPath(); c.ellipse(0, 0, 4.2 * z, 2.4 * z, 0, 0, 7); c.fill(); c.restore();
   }
   // breath clouds while you are cold
   if (cold(S.player)) {

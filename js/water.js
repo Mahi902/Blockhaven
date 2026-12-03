@@ -10,7 +10,7 @@ export const WATER = 'water';
 export const SWIM_FACTOR = 0.6;                        // swimming is slower than walking
 
 export const isWaterCell = (cx, cy) => W.world.floors[cx + ',' + cy] === WATER;
-export const inWater = (x, y) => !Weather.frozen() && isWaterCell(Math.floor(x / TILE), Math.floor(y / TILE));   // frozen water is walked on, not swum in
+export const inWater = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE); return isWaterCell(cx, cy) && !Weather.frozenCell(cx, cy); };   // frozen water is walked on, not swum in
 
 /** Called every frame for the player and for each visible remote player (position is all we need, nothing is sent over the network). */
 export function tick(e, moving, own) {
@@ -96,7 +96,7 @@ function buildFrames() {
   }
 }
 export function drawSurface(c, x0, y0, x1, y1, zoom) {
-  if (zoom < 0.3 || Weather.frozen()) return;                    // too small to see (or frozen over): skip the work
+  if (zoom < 0.3) return;                                        // too small to see: skip the work
   if (cellsWorld !== W.world || cellsVer !== W.floorVersion()) {
     cellsWorld = W.world; cellsVer = W.floorVersion(); xs = []; ys = [];
     for (const k in W.world.floors) if (W.world.floors[k] === WATER) { const i = k.indexOf(','); xs.push(+k.slice(0, i)); ys.push(+k.slice(i + 1)); }
@@ -106,6 +106,7 @@ export function drawSurface(c, x0, y0, x1, y1, zoom) {
   const t = Math.floor(performance.now() / 140);
   let n = 0;
   for (let i = 0; i < xs.length && n < 2500; i++) {
+    if (Weather.frozenCell(xs[i], ys[i])) continue;                 // frozen over: no glints
     const px = xs[i] * TILE, py = ys[i] * TILE;
     if (px + TILE < x0 || px > x1 || py + TILE < y0 || py > y1) continue;
     c.drawImage(frames[(t + xs[i] * 3 + ys[i] * 5) & 7], px, py, TILE, TILE); n++;

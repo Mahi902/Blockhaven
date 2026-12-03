@@ -472,6 +472,7 @@ export function updatePlayer(dt) {
   }
 
   windPush(dt);
+  { const wf = Weather.windForce(P); if (wf) tryMove(wf.x * dt, wf.y * dt); }   // strong spring wind moves you a little
 
   if (manual) { S.path = null; S.pendingInteract = null; stuck = 0; }
   else if (S.path && S.path.length) {
@@ -497,6 +498,7 @@ export function updatePlayer(dt) {
   const len = Math.hypot(dx, dy) || 1;
   const drag = sprayDrag(dx, dy) * (P.swimming ? Water.SWIM_FACTOR : 1);
   let mx = dx / len * SPEED * dt * drag, my = dy / len * SPEED * dt * drag;
+  { const pl = Weather.pull(P, dx / len, dy / len); mx *= pl; my *= pl; }   // normal wind: faster with it, slower against it
   if (Weather.slippery(P.x, P.y)) {   // slippery: speed and direction change gradually instead of at once
     const k = Math.min(1, dt * 3.2);
     P._svx = (P._svx || 0) + (mx / dt - (P._svx || 0)) * k; P._svy = (P._svy || 0) + (my / dt - (P._svy || 0)) * k;
