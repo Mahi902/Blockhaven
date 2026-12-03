@@ -10,6 +10,7 @@ export const S = {
   camera: { x: 0, y: 0, zoom: 0.9 },
   view: { w: 800, h: 600, dpr: 1 },
   night: false,
+  weather: 'sunny',           // sunny | rain | autumn | lateautumn | spring | winter (js/weather.js)
   showCeilings: false,
   modalOpen: false,
   tick: 0,

@@ -7,7 +7,7 @@ import * as W from './world.js';
 import { catalog, getImage } from './catalog.js';
 
 let nApp = null, nHoles = [], nDark = null;
-let P = null, app = null, glCanvas = null, world, ground, border, floorLayer, edgeLayer, itemLayer;
+let P = null, app = null, glCanvas = null, world, ground, border, floorLayer, fxLayer, edgeLayer, itemLayer, floorFx = null;
 let sizeKey = '', worldKey = null, fv = -1, curEnts = null, curEdges = null, itemRecs = [], edgeRecs = [];
 const chunks = new Map(), CH = 8, CW = CH * TILE;
 const texCache = new WeakMap();
@@ -15,6 +15,7 @@ const tex = src => { let t = texCache.get(src); if (!t) { t = P.Texture.from(src
 const ready = src => src && (src.complete === undefined || (src.complete && src.naturalWidth > 0));
 
 export function glActive() { return !!app; }
+export function glFloorFx(fn) { floorFx = fn; }
 
 export async function glInit(gameCanvas) {
   if (!window.PIXI) await new Promise((ok, no) => {
@@ -34,7 +35,8 @@ export async function glInit(gameCanvas) {
   ground = new P.TilingSprite(P.Texture.EMPTY, 1, 1); ground.visible = false;
   border = new P.Graphics();
   floorLayer = new P.Container(); edgeLayer = new P.Container(); itemLayer = new P.Container(); itemLayer.sortableChildren = true;
-  world.addChild(ground, floorLayer, border, edgeLayer, itemLayer);
+  fxLayer = new P.Graphics();   // snow / ice / footprints: above the floors, below walls and furniture
+  world.addChild(ground, floorLayer, fxLayer, border, edgeLayer, itemLayer);
   app.stage.addChild(world);
   // night: its own transparent WebGL canvas ABOVE the 2D layer (so characters get darkened too); light holes are ERASE-blended sprites
   const nc = document.createElement('canvas');
@@ -117,6 +119,8 @@ export function glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, e
     const r = chunks.get(cy * 1024 + cx);
     if (!r || r.dirty) { if (budget <= 0) continue; if (r && !r.dirty) continue; budget--; const nr = buildChunk(cx, cy, floorImg); nr.c.visible = true; }
   }
+
+  if (fxLayer && floorFx) floorFx(fxLayer, gx0, gy0, gx1, gy1);   // the callback clears and redraws only when something changed
 
   // furniture
   if (SS.ents !== curEnts) {

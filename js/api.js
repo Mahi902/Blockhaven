@@ -5,6 +5,7 @@ import * as W from './world.js';
 import { catalog, getFunction } from './catalog.js';
 import { hooks, sitOn, runOn, swimIn, standUp, say, setLook, spinOn, swayOn, lockPlayer, unlockPlayer, stepInto } from './player.js';
 import { flyCloth } from './fx.js';
+import * as Weather from './weather.js';
 import * as MPm from './multiplayer.js';
 import { botApi, catsList, callCat } from './npc.js';
 import { sound, soundOn, audioReady } from './audio.js';
@@ -29,6 +30,8 @@ function makeApi(kind, obj) {
       get y() { return S.player.y; },
     },
     get isNight() { return S.night; },
+    get weather() { return S.weather; },
+    setWeather: v => { if (MPm.active()) { if (MPm.canEdit()) MPm.requestWeather(v); return; } Weather.set(v); },
     colors: COLOR_NAMES, colorHex: COLOR_HEX, palette,
     ui,
     get cats() { return catsList(); },

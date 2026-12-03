@@ -5,6 +5,7 @@ import { S, worldToScreen } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound } from './audio.js';
+import * as Weather from './weather.js';
 
 const isCat = it => it.type === 'cat';
 let ign2 = null;   // an extra item the cat may walk through (its bed)
@@ -136,6 +137,7 @@ function openDoors(b) {
 }
 function move(b, tx, ty, dt, sp = SPEED) {
   openDoors(b);
+  if (Weather.slippery(b.x, b.y)) { sp *= 0.88; dt *= 0.85 + 0.15 * Math.sin(performance.now() / 260 + b.x); }   // a little slippery: slower, uneven steps
   const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy), s = sp * dt;
   if (d > 0.5) { let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); b.ang += da * Math.min(1, dt * 12); }
   if (d <= s) { b.x = tx; b.y = ty; return true; }

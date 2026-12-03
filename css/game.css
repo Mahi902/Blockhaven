@@ -285,3 +285,10 @@ html,body{background:#020617!important}
 .lan-cov img{width:44%;max-height:70%;filter:brightness(0) invert(1)}
 .lan-stamp{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;border:2px solid #020617;background:#22c55e;color:#052e16;font:800 11px Fredoka,sans-serif;vertical-align:middle;letter-spacing:.5px}
 .lan-world{border-color:#22c55e}
+/* day / night + weather chooser (same spot and look as the chat + emote panel) */
+#skybar{position:absolute;right:10px;top:62px;width:min(340px,calc(100% - 20px));z-index:20}
+.sky-panel{display:flex;flex-direction:column;gap:8px;padding:12px;max-height:min(70vh,calc(var(--ah,100vh) * .7));overflow-y:auto;overscroll-behavior:contain}
+.sky-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sky-time{grid-template-columns:repeat(2,1fr)}
+.sky-grid .emote-btn{min-height:84px}
+.emote-btn.sel{border-color:#fde047;background:#1e293b;color:#fff}

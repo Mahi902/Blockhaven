@@ -20,6 +20,7 @@ import { button, toast, h, openModal, closeModal, swatches, choice } from './ui.
 import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
+import * as Weather from './weather.js';
 import { mountMinimap, toggleMinimap } from './minimap.js';
 await (window.__bhGate || null);   // offline installer: wait here while the app is (down)loading, so the game can't be played meanwhile
 
@@ -52,14 +53,14 @@ function syncBar() {
   bar.night.classList.toggle('hidden', !MPm.canEdit());
   bar.night.querySelector('img').src = `img/icons/${S.night ? 'sun' : 'moon'}.svg?v=${VERSION}`;
   bar.snd.querySelector('img').src = `img/icons/sound-${soundOn ? 'on' : 'off'}.svg`;
-  applyChat();
+  applyChat(); applySky();
   $('dpad').classList.toggle('off', build);
 }
 
 function buildBar() {
   bar.mode = button('Build', { kind: 'blue', icon: 'build', onClick: toggleBuild, title: 'Build mode (B)' });
   bar.ceil = button('', { kind: 'dark', small: true, icon: 'ceiling', title: 'Show ceilings', onClick: () => { S.showCeilings = !S.showCeilings; bar.ceil.classList.toggle('on', S.showCeilings); } });
-  bar.night = button('', { kind: 'dark', small: true, icon: 'moon', title: 'Day / night', onClick: () => { if (!MPm.canEdit()) return; if (MPm.active()) MPm.requestNight(!S.night); else { S.night = !S.night; syncBar(); } } });
+  bar.night = button('', { kind: 'dark', small: true, icon: 'moon', title: 'Day / night and weather', onClick: toggleSky });
   bar.snd = button('', { kind: 'dark', small: true, icon: 'sound-on', title: 'Sound', onClick: () => { setSound(!soundOn); syncBar(); } });
   bar.chat = button('', { kind: 'dark', small: true, icon: 'chat', title: 'Chat (Enter)', onClick: toggleChat });
   bar.chat.id = 'chatBtn';
@@ -75,6 +76,7 @@ function buildBar() {
   $('topRight').append(bar.chat, bar.map, bar.night, zo, zi, ...(canFs ? [bar.fs] : []), bar.set);
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFs));
   document.addEventListener('bh-night', syncBar);
+  document.addEventListener('bh-weather', syncBar);
   $('topbar').classList.remove('hidden');
 }
 
@@ -160,10 +162,47 @@ function applyChat() {
 }
 function toggleChat() {
   if (S.mode === 'build') return;
+  if (!chatOpen) closeSky();
   chatOpen = !chatOpen;
   applyChat();
   if (chatOpen) $('chatInput').focus(); else $('chatInput').blur();
 }
+// ---- day / night + weather chooser (one button opens both, like the chat button shows chat and emotes)
+const ICON = {
+  day: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
+  night: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  sunny: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
+  rain: '<path d="M7 14.5a4.2 4.2 0 0 1-.4-8.4 5.4 5.4 0 0 1 10.3 1.2 3.6 3.6 0 0 1-.3 7.2z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>',
+  autumn: '<path d="M12 3c4.5 2.5 7 6 6 10.5-1 3.3-3.6 5-6 7.5-2.4-2.5-5-4.2-6-7.5C5 9 7.5 5.5 12 3z"/><path d="M12 21V9"/>',
+  lateautumn: '<path d="M4 18c0-6 4-11 15-12-1 8-5 13-11 13-1.5 0-2.8-.3-4-1z"/><path d="M4 20c3-4 6-7 10-9"/>',
+  spring: '<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C10.5 6 10.8 3.5 12 3c1.2.5 1.5 3 0 6.8zM14.2 12c3.8-1.5 6.3-1.2 6.8 0-.5 1.2-3 1.5-6.8 0zM12 14.2c1.5 3.8 1.2 6.3 0 6.8-1.2-.5-1.5-3 0-6.8zM9.8 12C6 13.5 3.5 13.2 3 12c.5-1.2 3-1.5 6.8 0z"/>',
+  winter: '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8"/><path d="M9.5 4.5L12 6.5l2.5-2M9.5 19.5L12 17.5l2.5 2"/>',
+};
+const svgIcon = k => { const d = document.createElement('div'); d.className = 'emote-ico'; d.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`; return d; };
+let skyOpen = false, skyBtns = null;
+function buildSky() {
+  const root = h('div', { id: 'skybar', class: 'hidden' });
+  const panel = h('div', { class: 'bh-panel sky-panel' });
+  const mk = (key, label, on) => { const b = h('button', { class: 'emote-btn', type: 'button', 'data-k': key }); b.append(svgIcon(key), h('span', { class: 'emote-name' }, label)); b.addEventListener('click', () => { sound('click'); on(); }); return b; };
+  const time = [mk('day', 'Day', () => setNight(false)), mk('night', 'Night', () => setNight(true))];
+  const wea = Weather.TYPES.map(t => mk(t, Weather.LABEL[t], () => setWeather(t)));
+  panel.append(h('div', { class: 'bh-label' }, 'Time'), h('div', { class: 'sky-grid sky-time' }, ...time), h('div', { class: 'bh-label' }, 'Weather'), h('div', { class: 'sky-grid' }, ...wea));
+  root.append(panel); $('chatbar').parentElement.append(root);
+  skyBtns = { time, wea };
+}
+function setNight(v) { if (!MPm.canEdit() || !!v === S.night) return; if (MPm.active()) MPm.requestNight(!!v); else { S.night = !!v; document.dispatchEvent(new CustomEvent('bh-night')); } }
+function setWeather(v) { if (!MPm.canEdit()) return; if (MPm.active()) MPm.requestWeather(v); else Weather.set(v); }
+function applySky() {
+  if (!skyBtns) buildSky();
+  const show = skyOpen && MPm.canEdit();
+  $('skybar').classList.toggle('hidden', !show);
+  bar.night.classList.toggle('on', show);
+  skyBtns.time[0].classList.toggle('sel', !S.night); skyBtns.time[1].classList.toggle('sel', S.night);
+  skyBtns.wea.forEach((b, i) => b.classList.toggle('sel', Weather.TYPES[i] === Weather.get()));
+}
+function toggleSky() { if (!MPm.canEdit()) return; if (!skyOpen) closeChat(); skyOpen = !skyOpen; applySky(); }
+function closeSky() { if (skyOpen) { skyOpen = false; if (skyBtns) applySky(); } }
+
 function closeChat() { chatOpen = false; applyChat(); $('chatInput').blur(); }
 
 
@@ -222,6 +261,7 @@ async function boot() {
   B.initBuild(); buildBar();
   initInput(canvas, { toggleBuild });
   $('chatInput').addEventListener('keydown', e => { if (e.key === 'Escape') closeChat(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && skyOpen) closeSky(); });
   const noSelect = e => { if (!e.target.closest('input')) e.preventDefault(); };
   document.addEventListener('contextmenu', noSelect);
   document.addEventListener('selectstart', noSelect);

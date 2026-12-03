@@ -8,7 +8,8 @@ import { sprites, buildSprites, emoteSprites, customReady, customLoading } from 
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
 import { FLOOR_BASE } from './ui.js';
 import * as Water from './water.js';
-import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff } from './glworld.js';
+import * as Weather from './weather.js';
+import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff, glFloorFx } from './glworld.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 
 let canvas, ctx;
@@ -22,6 +23,7 @@ export function initRender(c) {
   groundImg = new Image();
   groundImg.src = new URL('../img/ground.svg', import.meta.url).href + '?v=' + VERSION;
   resize();
+  glFloorFx((g, x0, y0, x1, y1) => Weather.drawGround(g, x0, y0, x1, y1));
   glInit(c).then(() => { S.gl = true; }).catch(e => glFatal(e && e.message || e));
 }
 
@@ -393,7 +395,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(P.x, P.y + 9, 12, 5, 0, 0, Math.PI * 2); c.fill();
   }
   let bob = P.moving ? -Math.abs(Math.sin(P.walk)) * 3 : 0;
-  let ox = 0, extraRot = 0;
+  let ox = Weather.jitter(P), extraRot = 0;   // shiver when cold
   if (scrub) { ox = Math.sin(performance.now() / 55) * 1.6; bob = -Math.abs(Math.sin(performance.now() / 110)) * 1.5; }
   if (P.lock && P.lock.anim === 'suck') { const k = (performance.now() - P.lock.t0) / P.lock.ms, tw = P.lock.toward; if (tw) { ox = Math.sign(tw.x - P.x) * Math.min(1, k * 3) * 6 + Math.sin(performance.now() / 40) * 1.5; } extraRot = Math.sin(performance.now() / 70) * 0.09; }
   if (P.seat && P.seat.spin) { extraRot = Math.sin(performance.now() / 420) * 0.07; }
@@ -422,6 +424,7 @@ export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
   const PH = S.ph || (S.ph = {}); let _pt = performance.now(); const mark = n => { const t = performance.now(); PH[n] = t - _pt; _pt = t; };
   const build = S.mode === 'build';
+  Weather.tick();
   if (!loadingPhase) rastBudget = 4;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, canvas.width, canvas.height);   // transparent: the WebGL layer underneath draws the world
@@ -434,6 +437,7 @@ export function render() {
 
   mark('ground');  mark('ground');
   Water.drawSurface(c, vx0, vy0, vx1, vy1, z);   // animated glints on water tiles
+  if (!S.gl) Weather.drawGround2D(c, vx0, vy0, vx1, vy1);   // snow / ice (with WebGL they live in the floor layer)
   mark('floors');  mark('floors');
 
   // grid (build mode), only the visible lines
@@ -521,6 +525,7 @@ export function render() {
   // night
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (S.night) drawNight(c, z, gl); else glNightOff();
+  Weather.drawOverlay(c, dpr);
 
   // screen-space overlays: name tag + speech bubble
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
