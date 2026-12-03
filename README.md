@@ -73,6 +73,12 @@ Click the chat button (or press `Enter`), then tap any emote silhouette under th
 
 ## ▲ Furniture
 
+<p align="center">
+  <a href="docs/readme/furniture-sheet.png"><img src="docs/readme/furniture-sheet.png" alt="Every furniture piece with all 16 colours, sorted smallest to biggest" width="100%"></a>
+</p>
+
+<sub>Every piece (top row) with its 16 colours below, smallest to biggest. Click for the full-resolution sheet (22104 × 15204, transparent PNG).</sub>
+
 Format: [`docs/FURNITURE.md`](docs/FURNITURE.md). Regenerate the stock sprites with:
 
 ```bash
