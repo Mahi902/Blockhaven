@@ -20,7 +20,7 @@ export const get = () => S.weather || 'sunny';
 
 // ---- slow-moving levels: snow depth on floors and ice on water (0..1)
 let snow = 0, ice = 0, lastT = 0, fcount = 0;
-export const frozenCell = (cx, cy) => ice > 0.6 && !shelteredCell(cx, cy);   // a roofed room keeps its water liquid
+export const frozenCell = (cx, cy) => ice > 0.6 && !shelteredCell(cx, cy) && !litCell(cx, cy);   // a roofed room, or a light, keeps its water liquid
 
 // ---- which cells are inside a room (rebuilt only when the world changes)
 let roomKey = null, roomVer = -1, roomCells = new Set(), anyRoom = new Set();
@@ -42,18 +42,21 @@ const UNDIES = '#f1f5f9';
 export const undressed = L => !!L && !!L.shirt && String(L.shirt).toLowerCase() === String(L.skin).toLowerCase() && String(L.pants).toLowerCase() === UNDIES;
 // Winter warmth is three points: clothes (1), being in a room (1), the room having a roof (1). Light near you is all three at once.
 // Cold level = 3 - points: 0 none, 1 slight, 2 medium, 3 very cold. Only in winter.
-function lit(e) {                      // standing near a piece of furniture that is giving off light right now
-  const now = performance.now();
-  if (e._lt && now - e._lt < 200) return e._ll;
-  let on = false; const dn = Date.now();
+let zones = [], zKey = '', zT = 0;
+function lightZones() {                // every piece of furniture glowing right now, with its reach (winter only)
+  const now = performance.now(); if (now - zT < 150) return zones; zT = now;
+  zones = []; if (get() !== 'winter') { zKey = ''; return zones; }
+  const dn = Date.now();
   for (const it of W.funcItems()) {
     const st = it.state; if (!st) continue;
     const g = st.glow || st._glow; if (!g || (g.until && dn > g.until)) continue;
-    const c = W.itemCenter(it);
-    if (Math.hypot(c.x - e.x, c.y - e.y) <= Math.max(1, g.r) * TILE) { on = true; break; }
+    const c = W.itemCenter(it); zones.push({ x: c.x, y: c.y, r: Math.max(1, g.r) * TILE });
   }
-  e._lt = now; e._ll = on; return on;
+  zKey = zones.map(z => (z.x | 0) + ',' + (z.y | 0) + ',' + (z.r | 0)).join(';'); return zones;
 }
+const litPoint = (x, y) => { for (const z of lightZones()) if (Math.hypot(z.x - x, z.y - y) <= z.r) return true; return false; };
+const litCell = (cx, cy) => litPoint(cx * TILE + TILE / 2, cy * TILE + TILE / 2);
+const lit = e => litPoint(e.x, e.y);   // standing near a light
 export function coldLevel(e) {
   if (get() !== 'winter' || !e) return 0;
   if (lit(e)) return 0;
@@ -167,7 +170,7 @@ function stamp(e) {
   const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE), fl = W.world.floors[cx + ',' + cy];
   const a = Math.atan2(dy, dx);
   e._fx = e.x; e._fy = e.y; e._fs = !e._fs;
-  if (!fl || fl === 'water' || sheltered(e.x, e.y) || snow < 0.3) return;
+  if (!fl || fl === 'water' || sheltered(e.x, e.y) || snow < 0.3 || litPoint(e.x, e.y)) return;
   const side = e._fs ? 1 : -1;
   prints.push({ x: e.x - Math.sin(a) * 5 * side, y: e.y + 8 + Math.cos(a) * 3 * side, a: 1 });
   if (prints.length > 400) prints.shift();
@@ -210,7 +213,7 @@ let shiverK = 0, shelterK = 0;
 let gKey = '', gWorld = null;
 export function drawGround(g, x0, y0, x1, y1) {
   const cx0 = Math.max(0, Math.floor(x0 / TILE)), cy0 = Math.max(0, Math.floor(y0 / TILE)), cx1 = Math.floor(x1 / TILE), cy1 = Math.floor(y1 / TILE);
-  const key = [Math.round(snow * 50), Math.round(ice * 50), cx0, cy0, cx1, cy1, W.floorVersion(), W.version, prints.length, prints.length ? Math.floor(prints[0].a * 12) : 0, prints.length ? Math.round(prints[prints.length - 1].x) : 0, pileVer, Math.round(wind.ax * 8), Math.round(wind.ay * 8), get()].join('|');
+  const key = [Math.round(snow * 50), Math.round(ice * 50), cx0, cy0, cx1, cy1, W.floorVersion(), W.version, prints.length, prints.length ? Math.floor(prints[0].a * 12) : 0, prints.length ? Math.round(prints[prints.length - 1].x) : 0, pileVer, Math.round(wind.ax * 8), Math.round(wind.ay * 8), get(), (lightZones(), zKey)].join('|');
   if (key === gKey && W.world === gWorld) return;               // nothing changed: the layer keeps what it drew
   gKey = key; gWorld = W.world; g.clear();
   if (!snow && !ice && !leaf) return;
@@ -231,7 +234,7 @@ export function drawGround(g, x0, y0, x1, y1) {
       }
     }
     if (name === 'water') {                                   // ice: pale glassy sheet with a couple of cracks
-      if (!ice || shelteredCell(cx, cy)) continue;
+      if (!ice || shelteredCell(cx, cy) || litCell(cx, cy)) continue;
       g.beginFill(0xcfeaff, 0.78 * ice); g.drawRect(px, py, TILE, TILE); g.endFill();
       g.beginFill(0xffffff, 0.22 * ice); g.drawRect(px + 3, py + 3, TILE * 0.55, 5); g.endFill();
       g.lineStyle(1.2, 0xffffff, 0.55 * ice);
@@ -240,7 +243,7 @@ export function drawGround(g, x0, y0, x1, y1) {
       g.lineStyle(0);
       continue;
     }
-    if (!snow || rc.has(cx + ',' + cy)) continue;               // snow lies on floors outside roofed rooms (a room with no roof gets covered)
+    if (!snow || rc.has(cx + ',' + cy) || litCell(cx, cy)) continue;   // a light means no snow at all there. Snow lies on floors outside roofed rooms (a room with no roof gets covered)
     g.beginFill(0xe8f1fb, 0.92 * snow); g.drawRect(px, py, TILE, TILE); g.endFill();
     g.beginFill(0xffffff, 0.95 * snow);                           // soft mounds
     g.drawEllipse(px + TILE * (0.25 + h * 0.2), py + TILE * 0.3, TILE * 0.3, TILE * 0.16);
@@ -250,6 +253,7 @@ export function drawGround(g, x0, y0, x1, y1) {
   }
   if (snow > 0.2) {
     for (const p of prints) {
+      if (litPoint(p.x, p.y)) continue;
       g.beginFill(0x8aa5c8, 0.5 * Math.min(1, p.a * 1.5) * Math.min(1, snow * 1.3));
       g.drawEllipse(p.x, p.y, 3.2, 5); g.endFill();
     }
@@ -263,10 +267,33 @@ export function drawGround2D(c, x0, y0, x1, y1) {
   const fl = W.world.floors, rc = rooms();
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
     const name = fl[cx + ',' + cy]; if (!name) continue;
-    if (name === 'water') { if (ice && !rc.has(cx + ',' + cy)) { c.fillStyle = `rgba(207,234,255,${0.78 * ice})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); } continue; }
-    if (snow && !rc.has(cx + ',' + cy)) { c.fillStyle = `rgba(236,244,252,${0.92 * snow})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); }
+    if (name === 'water') { if (ice && !rc.has(cx + ',' + cy) && !litCell(cx, cy)) { c.fillStyle = `rgba(207,234,255,${0.78 * ice})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); } continue; }
+    if (snow && !rc.has(cx + ',' + cy) && !litCell(cx, cy)) { c.fillStyle = `rgba(236,244,252,${0.92 * snow})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); }
   }
   if (snow > 0.2) { c.fillStyle = `rgba(138,165,200,${0.5 * snow})`; for (const p of prints) { c.beginPath(); c.ellipse(p.x, p.y, 3.2, 5, 0, 0, 7); c.fill(); } }
+}
+
+// ---- wind streaks: thin curved lines that sweep across the screen along the wind
+const streaks = []; let streakAcc = 0;
+function drawWindStreaks(c, V, dt) {
+  const es = wind.es, dx = wind.dx, dy = wind.dy, nx = -dy, ny = dx;
+  streakAcc += dt * (1.5 + es * 7);
+  while (streakAcc >= 1 && streaks.length < 90) {
+    streakAcc -= 1;
+    const ext = (Math.abs(dx) * V.w + Math.abs(dy) * V.h) / 2 + 40, span = Math.abs(nx) * V.w + Math.abs(ny) * V.h, r = Math.random() - .5;
+    streaks.push({ x: V.w / 2 - dx * ext + nx * r * span, y: V.h / 2 - dy * ext + ny * r * span, t: 0, life: 0.9 + Math.random() * 0.7, len: 30 + Math.random() * 30, ph: Math.random() * 6.28 });
+  }
+  streakAcc = Math.min(streakAcc, 3);
+  const sp = 160 + es * 170, len = 1 + es * 0.7;
+  c.lineCap = 'round';
+  for (let i = streaks.length - 1; i >= 0; i--) {
+    const st = streaks[i]; st.t += dt; if (st.t > st.life) { streaks.splice(i, 1); continue; }
+    st.x += dx * sp * dt; st.y += dy * sp * dt;
+    const k = Math.sin(Math.PI * st.t / st.life), L = st.len * len, w = Math.sin(st.t * 5 + st.ph) * (4 + es * 2);
+    c.strokeStyle = `rgba(255,255,255,${(0.1 + es * 0.07) * k})`; c.lineWidth = 1 + es * 0.35;
+    c.beginPath(); c.moveTo(st.x - dx * L / 2, st.y - dy * L / 2);
+    c.quadraticCurveTo(st.x + nx * w, st.y + ny * w, st.x + dx * L / 2, st.y + dy * L / 2); c.stroke();
+  }
 }
 
 // ---- screen-space weather: falling things, tint, breath
@@ -292,8 +319,8 @@ export function drawOverlay(c, dpr) {
   if (TINT[w]) { c.fillStyle = TINT[w]; c.fillRect(0, 0, V.w, V.h); }
   c.globalAlpha = 1;
   if (shiverK > 0.01) { c.fillStyle = `rgba(70,120,255,${0.065 * shiverK})`; c.fillRect(0, 0, V.w, V.h); }   // blue screen: slight / medium / very cold = 0.065 / 0.13 / 0.195   // screen turns slightly blue while you are freezing
-  if (partsFor !== w) { partsFor = w; parts = []; }
-  const want = COUNT[w] || 0, area = Math.min(1.6, (V.w * V.h) / (900 * 600));
+  if (partsFor !== w) { partsFor = w; parts = []; streaks.length = 0; }
+  const want = Math.round((COUNT[w] || 0) * (w === 'spring' ? 1 + wind.es * 0.45 : 1)), area = Math.min(1.6, (V.w * V.h) / (900 * 600));
   const n = Math.round(want * area);
   while (parts.length < n) parts.push(spawn(w, V.w, V.h, true));
   if (parts.length > n) parts.length = n;
@@ -330,6 +357,7 @@ export function drawOverlay(c, dpr) {
       c.restore();
     }
   }
+  if (w === 'spring' && wind.es > 0.05) drawWindStreaks(c, V, dt);   // the faster the wind, the more and longer the streaks
   // leaves kicked up from a pile
   for (const f of flying) {
     const sx = V.w / 2 + (f.x - S.camera.x) * z, sy = V.h / 2 + (f.y - f.z - S.camera.y) * z;
