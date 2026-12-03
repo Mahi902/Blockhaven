@@ -292,3 +292,6 @@ html,body{background:#020617!important}
 .sky-time{grid-template-columns:repeat(2,1fr)}
 .sky-grid .emote-btn{min-height:84px}
 .emote-btn.sel{border-color:#fde047;background:#1e293b;color:#fff}
+/* like / dislike */
+.reaction-counter{display:inline-block}.reaction-counter form{display:flex;gap:12px;justify-content:center}.reaction-counter button{font:700 16px Fredoka,sans-serif;color:#fff;background:#1e293b;border:3px solid #0f172a;border-radius:12px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 0 #0f172a}.reaction-counter button:hover{filter:brightness(1.15)}.reaction-counter button:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button.on{background:#16a34a}.reaction-counter button[name=reaction][value$="-b"].on{background:#dc2626}.reaction-counter svg{width:22px;height:22px}.reaction-counter .rcdc-count:empty{display:none}
+.credits .reaction-counter{margin-top:8px}

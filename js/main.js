@@ -539,8 +539,22 @@ function openCredits() {
       h('p', {}, 'Version ' + VERSION),
       h('p', {}, 'Created, designed and developed by'),
       h('p', {}, h('a', { href: 'https://github.com/mahi902', target: '_blank', rel: 'noopener' }, 'mahi902')),
-      h('p', {}, 'All art, code and sounds in this game are by mahi902.')),
+      h('p', {}, 'All art, code and sounds in this game are by mahi902.'),
+      reactionBox()),
   });
+}
+
+// like / dislike counter (reactioncount.com): votes post in the background so the game never navigates away
+function reactionBox() {
+  const box = h('div', {});
+  box.innerHTML = '<div class="reaction-counter"><form id="rcdc-745179" action="https://api.reactioncount.com/api/reaction?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179" method="post"><button type="submit" name="reaction" value="rcdc-745179-a" aria-label="Like" title="Like"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-a-count"></span></button><button type="submit" name="reaction" value="rcdc-745179-b" aria-label="Dislike" title="Dislike"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-b-count"></span></button></form></div>';
+  const f = box.querySelector('form'), css = document.getElementById('rcCss');
+  f.addEventListener('submit', e => {
+    e.preventDefault(); const b = e.submitter; if (!b) return;
+    fetch(f.action, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ reaction: b.value }).toString() })
+      .then(() => { b.classList.add('on'); if (css) css.href = css.href.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }).catch(() => {});
+  });
+  return box;
 }
 
 let homeFs = null;
