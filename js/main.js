@@ -546,7 +546,7 @@ function openCredits() {
 
 // like / dislike counter (reactioncount.com): votes post in the background so the game never navigates away
 function reactionBox() {
-  const box = h('div', {}, h('p', {}, 'Leave a rating (⁠◍⁠•⁠ᴗ⁠•⁠◍⁠)♥️'));
+  const box = h('div', {}, h('p', { class: 'rate-title' }, 'Leave a rating (⁠◍⁠•⁠ᴗ⁠•⁠◍⁠)♥️'));
   const wrap = h('div', {}); box.append(wrap);
   wrap.innerHTML = '<div class="reaction-counter"><form id="rcdc-745179" action="https://api.reactioncount.com/api/reaction?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179" method="post"><button type="submit" name="reaction" value="rcdc-745179-a" aria-label="Like" title="Like"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-a-count"></span></button><button type="submit" name="reaction" value="rcdc-745179-b" aria-label="Dislike" title="Dislike"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-b-count"></span></button></form></div>';
   const f = wrap.querySelector('form');
@@ -555,7 +555,8 @@ var KEY='bh_rating2',busy=false,btns=f.querySelectorAll('button');
  function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
  function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
  function clr(){try{localStorage.removeItem(KEY)}catch(e){}}
- function mark(){var v=get();btns.forEach(function(b){var a=b.value.slice(-1)===v;b.classList.toggle('on',a);b.disabled=v==='a'||a;});}
+ var root=f;while(root.parentNode&&!root.querySelector('.rate-title'))root=root.parentNode;var ttl=root.querySelector('.rate-title'),ttl0=ttl?ttl.textContent:'';
+ function mark(){var v=get();if(ttl)ttl.textContent=v==='a'?'Thanks for liking!':ttl0;btns.forEach(function(b){var a=b.value.slice(-1)===v;b.classList.toggle('on',a);b.disabled=v==='a'||a;});}
  function num(side){var s=document.getElementById('rcdc-745179-'+side+'-count');if(!s)return null;var t='';try{t=getComputedStyle(s,'::after').content+' '+getComputedStyle(s,'::before').content+' '+s.textContent}catch(e){}var m=t.match(/\d+/);return m?+m[0]:0;}
  function reload(){return new Promise(function(res){var o=document.getElementById('rcCss');if(!o)return res();var n=document.createElement('link'),d=false;n.rel='stylesheet';n.href=o.href.replace(/&t=\d+$/,'')+'&t='+Date.now();
   function fin(){if(d)return;d=true;o.remove();n.id='rcCss';res();}
