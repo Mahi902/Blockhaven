@@ -173,13 +173,32 @@ function scanStep(onCode, what) {
 
 // ---- home screen: host or join --------------------------------------------------
 export function openMultiplayer(worlds) {
-  const lan = !!window.RTCPeerConnection;
   openModal({
-    title: 'Multiplayer', subtitle: 'Online worlds, or play on the same Wi-Fi',
+    title: 'Multiplayer', subtitle: 'How do you want to play together?',
     body: h('div', { class: 'bh-stack' },
-      choice('Online', 'Persistent worlds on a server: browse, join with a link or QR, or make your own', () => import('./online.js').then(o => o.openOnline(worlds))),
-      ...(lan ? [choice('Host on LAN', 'Pick one of your worlds and let others on your Wi-Fi in', () => pickWorld(worlds)),
-        choice('Join on LAN', 'Scan a host\'s code to join their world', openJoin)] : [])),
+      choice('Instant Connect', 'Connect two devices directly with a QR code', () => openInstant(worlds)),
+      choice('Online Servers', 'Persistent worlds anyone can join (needs internet)', () => import('./online.js').then(o => o.openOnline(worlds))),
+      choice('Open to LAN', 'Let people on your Wi-Fi join your world', () => openLanHelp(worlds))),
+  });
+}
+function openInstant(worlds) {
+  if (!window.RTCPeerConnection) { toast('This browser does not support multiplayer'); return; }
+  openModal({
+    title: 'Instant Connect', subtitle: 'Are you hosting or joining?',
+    body: h('div', { class: 'bh-stack' },
+      choice('Host', 'Pick one of your worlds and let others in', () => pickWorld(worlds)),
+      choice('Join', 'Scan a host\'s code to join their world', openJoin)),
+    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openMultiplayer(worlds) }],
+  });
+}
+function openLanHelp(worlds) {
+  const step = (n, t) => h('div', { class: 'bh-setrow', style: 'justify-content:flex-start' }, h('div', { style: 'font:800 22px Fredoka,sans-serif;color:#fde047;min-width:24px' }, n), h('div', { class: 'bh-set-t' }, t));
+  openModal({
+    title: 'Open to LAN', subtitle: 'Players on the same Wi-Fi can then join from their world list',
+    body: h('div', { class: 'bh-stack' },
+      step('1', 'Open a single player world'), step('2', 'Go to Settings'), step('3', 'Click "Open to LAN"'),
+      h('p', { class: 'bh-text' }, 'Everyone else on your Wi-Fi will see your world in their list and can tap it to join.')),
+    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openMultiplayer(worlds) }],
   });
 }
 function pickWorld(worlds) {
