@@ -162,7 +162,7 @@ export class Room extends DurableObject {
       const nw = Math.floor(Number(m.w)), nh = Math.floor(Number(m.h)), W0 = this.world;
       if (!Number.isFinite(nw) || !Number.isFinite(nh) || nw < SIZE_MIN || nh < SIZE_MIN || nw > SIZE_MAX || nh > SIZE_MAX) return r(false, 'Size must be between ' + SIZE_MIN + ' and ' + SIZE_MAX + ' in each direction');
       if (nw === W0.w && nh === W0.h) return r(false, 'The world is already ' + nw + 'x' + nh);
-      if ((nw < W0.w || nh < W0.h) && !m.ownerOk) return r(false, 'Making a world smaller removes everything outside the new size. Type the server owner key first.');
+      if (!m.ownerOk) return r(false, 'Changing the world size needs the server owner key.');
       const dx = shiftFor(nw, BASE_W) - shiftFor(W0.w, BASE_W), dy = shiftFor(nh, BASE_H) - shiftFor(W0.h, BASE_H), w = this.mk(nw, nh); let dropped = 0;
       for (const e of W0.edges.values()) { const c = { ...e, x: e.x + dx, y: e.y + dy }; if (w.edgeInBounds(c.o, c.x, c.y) && !w.emap.has(c.o + c.x + ',' + c.y)) w.putEdge(c); else dropped++; }
       for (const rm of W0.rooms.values()) { const x0 = Math.max(0, rm.x + dx), y0 = Math.max(0, rm.y + dy), x1 = Math.min(nw, rm.x + dx + rm.w), y1 = Math.min(nh, rm.y + dy + rm.h); if (x1 > x0 && y1 > y0) w.rooms.set(rm.id, { ...rm, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); else dropped++; }

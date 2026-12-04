@@ -17,7 +17,7 @@ import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanTex
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
 const RECOVERY_MS = 24 * 60 * 60 * 1000;
-const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe'];
+const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
