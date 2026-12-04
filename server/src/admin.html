@@ -56,6 +56,9 @@ tr.off td:first-child b{color:var(--mut)}
 .badge.emo{background:#f9a8d4;color:#500724}.badge.duo{background:#c084fc;color:#2e1065}
 .chat .em{color:#f9a8d4}
 #mpick{margin-top:10px}
+.btn.tint{background:linear-gradient(#f87171,#b91c1c);box-shadow:0 4px 0 #7f1d1d,inset 0 0 0 40px rgba(220,38,38,.35);color:#fff}
+.tintbox{border-color:#7f1d1d;background:linear-gradient(rgba(220,38,38,.22),rgba(127,29,29,.22)),var(--p2)}
+.flash{animation:fl 1.6s ease-out}@keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--yellow),0 0 24px var(--yellow)}100%{box-shadow:0 0 0 0 transparent}}
 .chat{max-height:56vh;overflow:auto;padding:8px 10px;background:#020617;border-radius:10px;border:2px solid #334155}
 .chat div{padding:2px 0;word-break:break-word}.chat time{color:#64748b;font-size:12px;margin-right:6px}
 .bar{height:8px;border-radius:4px;background:var(--blue);min-width:2px}
@@ -210,7 +213,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       (pend.length ? '<div style="margin-top:8px"><b>Waiting to be allowed:</b> ' + pend.map(function (x) { return '<span class="chip2">' + esc(x.name) + ' <button class="btn sm" data-a="wladd" data-k="' + esc(x.k) + '" type="button">Allow</button></span>'; }).join('') + '</div>' : '') + '</div>' +
       '<h3>Time and weather</h3><div class="panel"><div class="row"><button class="btn blue" data-a="night" data-on="' + (i.night ? 0 : 1) + '" type="button">' + (i.night ? 'Make it day' : 'Make it night') + '</button><select class="inp" id="wthr">' + WEATHER.map(function (w) { return '<option' + (w === i.weather ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select><button class="btn blue" data-a="weather" type="button">Set weather</button></div></div>' +
       '<h3>Save and copy</h3><div class="panel"><div class="row"><button class="btn" data-a="save" type="button">Save now</button><button class="btn blue" data-a="export" type="button">Download world file</button><button class="btn red" data-a="clearchat" type="button">Clear chat history</button></div></div>' +
-      '<h3>World size</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Currently <b>' + i.w + ' x ' + i.h + '</b> tiles. Pick anything from 10 to 4000 in each direction. The world grows and shrinks around the centre, so shrinking back to ' + 40 + ' x ' + 30 + ' gives the original plot again. Growing is free. Shrinking removes anything outside the new size and needs the server owner key.</div><div class="row"><label class="mut">Width <input class="inp" id="rw" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label>' + okBox() + '<button class="btn blue" data-a="resize" type="button">Resize world</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
+      '<h3>World size</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Currently <b>' + i.w + ' x ' + i.h + '</b> tiles. Pick anything from 10 to 4000 in each direction. The world grows and shrinks around the centre, so shrinking back to ' + 40 + ' x ' + 30 + ' gives the original plot again. Growing is free here. Making it smaller removes anything outside the new size, so it lives in Keys & danger and needs the server owner key.</div><div class="row"><label class="mut">Width <input class="inp" id="rw" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label><button class="btn blue" data-a="resize" type="button">Resize world</button><button class="btn tint" data-go="shrink" type="button">Make smaller (owner key)</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
       '<h3>Build limits</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Most pieces this world can hold. Furniture up to 3,000,000, walls, doors and windows up to 5,000,000, rooms up to 120,000. Very large numbers make the world slow to load, so raise them only as far as you need. Lowering a limit never removes what is already built.</div><div class="grid2">' +
       '<label>Max furniture (now ' + d.build.items + ')<input class="inp" id="lmi" type="number" min="1" max="3000000" value="' + d.build.limits.items + '"></label>' +
       '<label>Max walls, doors, windows (now ' + d.build.edges + ')<input class="inp" id="lme" type="number" min="1" max="5000000" value="' + d.build.limits.edges + '"></label>' +
@@ -218,7 +221,9 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="limits" type="button">Save limits</button><button class="btn sm" data-a="deflimits" type="button">Back to 3,000 / 5,000 / 120</button></div></div>' +
       '<h3>Background music</h3><div class="panel"><div class="mut" style="margin-bottom:8px">' + (i.music ? 'Playing for everyone in this world: <b>' + esc(i.music.name) + '</b> (' + (i.musicSize / 1048576).toFixed(1) + ' MB). It loops.' : 'No music yet. Players hear the music while they are in this world.') + ' Upload an mp3, 8 MB at most.</div>' +
       '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
-      '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>';
+      '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>' +
+      '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
+      [['import', 'Replace world with a file'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['shrink', 'Make the world smaller'], ['recovery', 'Recovery key'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
   function tFurniture(d) {
     var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
@@ -236,12 +241,15 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   function tSettings(d) {
     var i = d.info, cands = d.members.filter(function (x) { return x.role !== 'owner'; });
     return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
-      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only. Needs the server owner key.</div><div class="row">' + okBox() + '<select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
-      '<h3>Danger zone <span class="badge warn">server owner key</span></h3><div class="panel"><div class="mut" style="margin-bottom:8px">Everything here needs the server owner key on top of the admin key. Deleting a world removes it and everything in it for good.</div><div class="row" style="margin-bottom:12px">' + okBox() + '</div>' +
-      '<div class="row" style="margin-bottom:10px"><input type="file" id="impfile" accept=".json,.txt,application/json" class="inp"><button class="btn red" data-a="import" type="button">Replace world with this file</button></div>' +
-      '<div class="row" style="margin-bottom:10px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div>' +
-      '<div class="row" style="margin-bottom:10px"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div>' +
-      '<div class="row"><button class="btn red" data-a="delete" type="button">Delete this world</button></div></div>';
+      '<h3>Server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">Everything below needs this key on top of the admin key. It is only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
+      '<h3>Recovery key <span class="badge warn">owner key</span></h3><div class="panel tintbox" data-item="recovery"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
+      '<h3>Danger zone <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:12px">Deleting a world removes it and everything in it for good.</div>' +
+      '<div data-item="shrink" style="margin-bottom:14px"><b>Make the world smaller</b><div class="mut" style="margin-bottom:6px">Now ' + i.w + ' x ' + i.h + '. Shrinks towards the centre and removes everything outside the new size. Growing it is in the World tab.</div><div class="row"><input class="inp" id="rw2" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"><input class="inp" id="rh2" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"><button class="btn red" data-a="shrink" type="button">Resize world</button></div></div>' +
+      '<div data-item="import" style="margin-bottom:14px"><b>Replace the world with a file</b><div class="row" style="margin-top:6px"><input type="file" id="impfile" accept=".json,.txt,application/json" class="inp"><button class="btn red" data-a="import" type="button">Replace world with this file</button></div></div>' +
+      '<div data-item="wipe" style="margin-bottom:14px"><b>Remove all furniture</b><div class="row" style="margin-top:6px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button></div></div>' +
+      '<div data-item="reset" style="margin-bottom:14px"><b>Reset to an empty world</b><div class="row" style="margin-top:6px"><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div></div>' +
+      '<div data-item="transfer" style="margin-bottom:14px"><b>Hand over ownership</b><div class="row" style="margin-top:6px"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div></div>' +
+      '<div data-item="delete"><b>Delete this world</b><div class="row" style="margin-top:6px"><button class="btn red" data-a="delete" type="button">Delete this world</button></div></div></div>';
   }
 
   // ---------- live map ----------
@@ -297,6 +305,15 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     drawMap();
   }
 
+  function goTo(item, pre) {
+    stopMap(); S.tab = 'settings'; setTools(); drawWorld();
+    setTimeout(function () {
+      if (pre) { if ($('rw2')) $('rw2').value = pre.w; if ($('rh2')) $('rh2').value = pre.h; }
+      var el = document.querySelector('[data-item="' + item + '"]'); if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }, 30);
+  }
+
   // ---------- actions ----------
   function act(p) { return api({ action: 'act', id: S.sel, p: p }).then(function (j) { toast(j.msg || (j.ok ? 'Done' : 'Failed'), j.ok); return loadWorld().then(loadList).then(function () { if (S.tab === 'map') { M.data = null; startMap(); } }); }).catch(function (e) { toast(e.message, false); }); }
   function sure(b, label) { if (b.getAttribute('data-sure')) return true; b.setAttribute('data-sure', '1'); var old = b.textContent; b.textContent = label || 'Sure?'; setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = old; }, 3500); return false; }
@@ -318,6 +335,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   $('main').addEventListener('click', function (e) {
     if (e.target.id === 'mapcv') return mapClick(e);
     var w = e.target.closest('[data-w]'); if (w) return select(w.getAttribute('data-w'));
+    var go = e.target.closest('[data-go]'); if (go) return goTo(go.getAttribute('data-go'));
     var t = e.target.closest('[data-tab]'); if (t) { stopMap(); S.tab = t.getAttribute('data-tab'); setTools(); drawWorld(); return; }
     if (e.target.id === 'gsend') { var g = $('gmsg'); say('*', g.value); g.value = ''; return; }
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1', ty = b.getAttribute('data-t');
@@ -336,7 +354,8 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     if (a === 'deflimits') { $('lmi').value = 3000; $('lme').value = 5000; $('lmr').value = 120; return; }
     if (a === 'limits') return act({ a: 'limits', items: parseInt($('lmi').value, 10), edges: parseInt($('lme').value, 10), rooms: parseInt($('lmr').value, 10) });
     if (a === 'origsize') { $('rw').value = 40; $('rh').value = 30; return; }
-    if (a === 'resize') { var rw = parseInt($('rw').value, 10), rh = parseInt($('rh').value, 10); if (!(rw >= 10 && rw <= 4000 && rh >= 10 && rh <= 4000)) { toast('Size must be 10 to 4000 in each direction', false); return; } return act({ a: 'resize', w: rw, h: rh }); }
+    if (a === 'resize') { var rw = parseInt($('rw').value, 10), rh = parseInt($('rh').value, 10); if (!(rw >= 10 && rw <= 4000 && rh >= 10 && rh <= 4000)) { toast('Size must be 10 to 4000 in each direction', false); return; } if (rw < S.d.info.w || rh < S.d.info.h) { toast('Making it smaller needs the server owner key', false); return goTo('shrink', { w: rw, h: rh }); } return act({ a: 'resize', w: rw, h: rh }); }
+    if (a === 'shrink') { var sw = parseInt($('rw2').value, 10), sh = parseInt($('rh2').value, 10); if (!(sw >= 10 && sw <= 4000 && sh >= 10 && sh <= 4000)) { toast('Size must be 10 to 4000 in each direction', false); return; } if (!sure(b, 'Really resize?')) return; return act({ a: 'resize', w: sw, h: sh }); }
     if (a === 'musicvol') return act({ a: 'musicvol', v: (+$('mvol').value) / 100 });
     if (a === 'musicdel') { if (!sure(b, 'Really remove?')) return; return act({ a: 'musicdel' }); }
     if (a === 'music') {
