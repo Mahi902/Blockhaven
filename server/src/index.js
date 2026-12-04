@@ -11,6 +11,7 @@ import { Room } from './room.js';
 import { Registry } from './registry.js';
 import { CV } from './version.js';
 import STATUS_HTML from './status.html';
+import ADMIN_HTML from './admin.html';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
 
 export { Room, Registry };
@@ -94,6 +95,19 @@ async function adminApi(request, env, host) {
   if (!env.ADMIN_KEY) return fail('denied', 'Wrong admin key', 403)   // same answer as a wrong key, so visitors learn nothing about the setup;
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
   const R = reg(env);
+  const room = id => env.ROOM.get(env.ROOM.idFromName(id));
+  if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
+  if (b.action === 'world' || b.action === 'act') {
+    const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+    if (b.action === 'world') { const d = await room(id).adminDetail(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
+    return json(await room(id).adminAct(b.p && typeof b.p === 'object' ? b.p : {}));
+  }
+  if (b.action === 'say') {   // a message to one world, or to every world with id "*"
+    const text = cleanText(b.text, 200); if (!text) return fail('text', 'Write a message first');
+    const ids = b.id === '*' ? (await R.all()).map(r => r.id) : [String(b.id || '').toUpperCase()].filter(i => ROOM_RE.test(i));
+    let worlds = 0; for (const id of ids) { try { const r = await room(id).adminAct({ a: 'say', text }); if (r && r.ok) worlds++; } catch (e) { /* skip */ } }
+    return json({ ok: true, worlds });
+  }
   if (b.action === 'delete') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }

@@ -17,7 +17,7 @@ export class Room extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sess = new Map();                // WebSocket -> session
     this.world = new World(catalog);
-    this.meta = null; this.log = [];
+    this.meta = null; this.log = []; this.chat = []; this.chatDirty = false; this.act = [];
     this.dirty = { i: new Set(), e: new Set(), r: new Set(), f: new Set() }; this.metaDirty = false; this.logDirty = false;
     this.posDirty = new Set(); this.seq = 1; this.leaderId = null; this.wind = null; this.npc = null;
     this.tick = 0; this.lastTouch = 0; this.touchT = 0; this.lastPlayers = -1;
@@ -34,7 +34,7 @@ export class Room extends DurableObject {
     q('CREATE TABLE IF NOT EXISTS members (kh TEXT PRIMARY KEY, name TEXT, role TEXT, seen INTEGER, first INTEGER, muted INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, pend INTEGER DEFAULT 0)');
     q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
-    this.meta = kv('meta'); this.log = kv('log') || [];
+    this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || [];
     if (!this.meta) return;
     this.world = new World(catalog, this.meta.w || 40, this.meta.h || 30);
     for (const r of this.sql.exec('SELECT k, id, v FROM ent')) { const o = JSON.parse(r.v); if (r.k === 'i') this.world.putItem(o); else if (r.k === 'e') this.world.putEdge(o); else this.world.rooms.set(r.id, o); }
@@ -43,7 +43,7 @@ export class Room extends DurableObject {
   }
   persist() {
     if (!this.meta) return;
-    const any = this.metaDirty || this.logDirty || Object.values(this.dirty).some(s => s.size);
+    const any = this.metaDirty || this.logDirty || this.chatDirty || Object.values(this.dirty).some(s => s.size);
     if (!any) return;
     this.ctx.storage.transactionSync(() => {
       const put = (k, id, o) => this.sql.exec('INSERT OR REPLACE INTO ent (k, id, v) VALUES (?, ?, ?)', k, id, JSON.stringify(o));
@@ -51,6 +51,7 @@ export class Room extends DurableObject {
       for (const c of this.dirty.f) { const v = this.world.floors.get(c); if (v) this.sql.exec('INSERT OR REPLACE INTO flr (c, v) VALUES (?, ?)', c, v); else this.sql.exec('DELETE FROM flr WHERE c=?', c); }
       this.dirty.f.clear();
       if (this.metaDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'meta', JSON.stringify(this.meta)); this.metaDirty = false; }
+      if (this.chatDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'chat', JSON.stringify(this.chat)); this.chatDirty = false; }
       if (this.logDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'log', JSON.stringify(this.log)); this.logDirty = false; }
     });
   }
@@ -102,6 +103,65 @@ export class Room extends DurableObject {
     this.addLog('Recovery key', 'grant ' + r, name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true);
     return { ok: true };
   }
+
+  // ---- server admin panel (RPC from index.js; the Worker has already checked the admin key) ----------------------------------
+  /** Everything about this world for the admin panel: players, chat, logs, furniture. */
+  async adminDetail() {
+    if (!this.meta) return null;
+    const m = this.meta, W = this.world, on = new Map(this.online().map(o => [o.kh, o]));
+    const members = [...this.sql.exec('SELECT kh, name, role, seen, first, muted, wl, pend FROM members ORDER BY seen DESC LIMIT 500')].map(r => {
+      const o = on.get(r.kh);
+      return { k: kidOf(r.kh), name: r.name, role: r.kh === m.owner ? 'owner' : r.role, seen: r.seen, first: r.first, muted: !!r.muted, wl: !!r.wl, pend: !!r.pend, online: !!o, x: o ? Math.floor(o.x / TILE) : null, y: o ? Math.floor(o.y / TILE) : null, joined: o ? o.joined : null };
+    });
+    const bans = [...this.sql.exec('SELECT kh, name, why, at, by FROM bans ORDER BY at DESC LIMIT 200')].map(r => ({ k: kidOf(r.kh), name: r.name, why: r.why, at: r.at, by: r.by }));
+    const types = {}; for (const it of W.items.values()) types[it.type] = (types[it.type] || 0) + 1;
+    const edgeTypes = {}; for (const e of W.edges.values()) edgeTypes[e.type] = (edgeTypes[e.type] || 0) + 1;
+    return {
+      info: { ...this.infoOf(true), frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h },
+      members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(),
+      build: { items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: LIMITS, types, edgeTypes,
+        roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
+        itemList: [...W.items.values()].slice(0, 1500).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
+    };
+  }
+  /** One action from the server admin: say, lock, freeze, kick, ban, unban, mute, role. */
+  async adminAct(m) {
+    const r = (ok, msg) => ({ ok, msg });
+    if (!this.meta) return r(false, 'That world does not exist');
+    const a = String((m && m.a) || ''), meta = this.meta, by = 'Server admin', why = cleanText(m.why, 80);
+    if (a === 'say') {
+      const text = cleanText(m.text, 200); if (!text) return r(false, 'Write a message first');
+      this.addChat('server', 'Server', 'owner', text); this.addLog(by, 'message', '', text); this.schedule();
+      this.bcast({ t: 'sys', text: 'Server: ' + text }); return r(true, 'Sent to ' + this.online().length + ' online');
+    }
+    if (a === 'lock') { meta.locked = !!m.on; this.saveMeta(); this.addLog(by, meta.locked ? 'lock' : 'unlock'); this.pushSettings(); this.touchRegistry(true); return r(true, meta.locked ? 'World locked' : 'World unlocked'); }
+    if (a === 'freeze') { meta.frozen = !!m.on; this.saveMeta(); this.addLog(by, meta.frozen ? 'freeze' : 'unfreeze'); this.pushSettings(); return r(true, meta.frozen ? 'Building frozen' : 'Building open'); }
+    if (a === 'unban') {
+      const b = typeof m.k === 'string' && /^[0-9a-f]{12}$/.test(m.k) ? [...this.sql.exec('SELECT * FROM bans WHERE substr(kh,1,12)=?', m.k)][0] : null;
+      if (!b) return r(false, 'That ban was not found');
+      this.sql.exec('DELETE FROM bans WHERE kh=?', b.kh); this.addLog(by, 'unban', b.name); this.syncStaff(); return r(true, b.name + ' can join again');
+    }
+    const mem = this.memberByKid(m.k); if (!mem) return r(false, 'That player was not found');
+    if (mem.kh === meta.owner) return r(false, 'The world owner cannot be changed here. Use a recovery key.');
+    const s = this.byKh(mem.kh), name = mem.name;
+    const out = (code, ev, text) => { if (!s) return; this.send(s.ws, { t: ev, why: text }); const w = s.ws; this.drop(w); setTimeout(() => { try { w.close(code, ev); } catch (e) { /* gone */ } }, 100); };
+    switch (a) {
+      case 'kick': if (!s) return r(false, name + ' is not online'); this.addLog(by, 'kick', name, why); out(4001, 'kick', 'You were removed from this world' + (why ? ': ' + why : '')); return r(true, name + ' was kicked');
+      case 'ban': this.sql.exec('INSERT OR REPLACE INTO bans (kh, name, why, at, by) VALUES (?, ?, ?, ?, ?)', mem.kh, name, why, Date.now(), by); this.addLog(by, 'ban', name, why); out(4003, 'ban', why); this.syncStaff(); return r(true, name + ' was banned');
+      case 'mute': {
+        const on = !!m.on; this.sql.exec('UPDATE members SET muted=? WHERE kh=?', on ? 1 : 0, mem.kh);
+        if (s) { s.muted = on; this.keep(s); this.bcast({ t: 'mute', id: s.id, on }); this.send(s.ws, { t: 'sys', text: on ? 'You were muted' : 'You can chat again' }); }
+        this.addLog(by, on ? 'mute' : 'unmute', name); this.syncStaff(); return r(true, name + (on ? ' was muted' : ' can chat again'));
+      }
+      case 'role': {
+        const role = String(m.role || ''); if (!['visitor', 'builder', 'mod', 'admin'].includes(role)) return r(false, 'Unknown role');
+        this.sql.exec('UPDATE members SET role=?, pend=0 WHERE kh=?', role, mem.kh);
+        if (s) { s.role = role; this.keep(s); this.bcast({ t: 'role', id: s.id, role }); }
+        this.addLog(by, 'role ' + role, name); this.syncStaff(); return r(true, name + ' is now ' + role);
+      }
+    }
+    return r(false, 'Unknown action');
+  }
   async destroy() {
     if (!this.meta) return;
     for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'This world was deleted by its owner' }); try { ws.close(4010, 'deleted'); } catch (e) { /* gone */ } }
@@ -142,6 +202,8 @@ export class Room extends DurableObject {
     return o;
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
+  addChat(id, name, role, text) { this.chat.push({ t: Date.now(), id, name, role, text }); if (this.chat.length > 150) this.chat.shift(); this.chatDirty = true; }
+  addAct(e, name) { this.act.push({ t: Date.now(), e, name }); if (this.act.length > 100) this.act.shift(); }
   addLog(by, a, to, why) { this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true; }
 
   deny(ws, code, msg) { this.send(ws, { t: 'err', code, msg }); setTimeout(() => { try { ws.close(4002, code); } catch (e) { /* gone */ } }, 80); }
@@ -189,6 +251,7 @@ export class Room extends DurableObject {
     Object.assign(s, { state: 'in', id: 'p' + (this.seq++).toString(36), kh, kid: kidOf(kh), name, look, role: finalRole, muted: !!(mem && mem.muted), joined: now, np: true, x: 0, y: 0, dir: 'down', mv: false, seat: null, lock: null, emote: null });
     this.keep(s); this.elect();
     this.send(ws, { t: 'welcome', id: s.id, role: s.role, room: this.infoOf(rankOf(s.role) >= 3), leader: this.leaderId, players: this.online().filter(o => o !== s).map(o => this.pub(o)), world: this.world.snapshot(this.meta.nextId), night: !!meta.night, weather: meta.weather, wind: this.wind, npc: this.npc, ids: this.grant(), cv: CV });
+    this.addAct('join', name);
     this.bcast({ t: 'join', p: this.pub(s) }, ws);
     this.syncStaff(); this.touchRegistry(); this.schedule(); this.timers();
   }
@@ -199,6 +262,7 @@ export class Room extends DurableObject {
     if (was) {
       this.posDirty.delete(s);
       try { if (this.meta) this.sql.exec('UPDATE members SET seen=? WHERE kh=?', Date.now(), s.kh); } catch (e) { /* storage gone */ }
+      this.addAct('leave', s.name);
       this.bcast({ t: 'leave', id: s.id }); this.elect(); this.syncStaff(); this.touchRegistry(); this.timers();
       if (!this.online().length) this.persist();
     }
@@ -260,6 +324,7 @@ export class Room extends DurableObject {
     const text = cleanText(m.text, 140); if (!text) return;
     if (s.muted) return this.send(ws, { t: 'sys', text: 'You are muted in this world' });
     if (!s.bk.chat.take()) return this.send(ws, { t: 'sys', text: 'Slow down a little' });
+    this.addChat(s.id, s.name, s.role, text); this.schedule();
     this.bcast({ t: 'chat', from: s.id, name: s.name, role: s.role, text }, ws);
   }
   onProf(s, m) {

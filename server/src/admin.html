@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} - Admin panel</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0b0f19;--p1:#1e293b;--p2:#0f172a;--line:#020617;--mut:#94a3b8;--txt:#f1f5f9;--green:#4ade80;--yellow:#fde047;--blue:#38bdf8;--purple:#c084fc;--red:#f87171}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(#0ea5e9,#38bdf8);border-bottom:4px solid var(--line)}
+.top h1{margin:0;font:700 22px Fredoka,sans-serif;color:#fff;text-shadow:0 2px 0 #0f172a;flex:1;min-width:160px}
+.chip{background:#0f172a;color:#fff;border-radius:99px;padding:3px 12px;font:600 13px Fredoka,sans-serif;border:2px solid var(--line)}
+.btn{border:3px solid #0f172a;border-radius:10px;background:linear-gradient(#4ade80,#16a34a);box-shadow:0 4px 0 #0f5a2a,inset 0 2px 0 rgba(255,255,255,.4);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4);font:700 14px Fredoka,sans-serif;padding:4px 12px;cursor:pointer;white-space:nowrap}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0f5a2a}
+.btn.gold{color:#3b2300;text-shadow:none;background:linear-gradient(#fde047,#f59e0b);box-shadow:0 4px 0 #8a5400,inset 0 2px 0 rgba(255,255,255,.55)}
+.btn.red{background:linear-gradient(#f87171,#dc2626);box-shadow:0 4px 0 #7f1d1d,inset 0 2px 0 rgba(255,255,255,.3)}
+.btn.blue{background:linear-gradient(#38bdf8,#0284c7);box-shadow:0 4px 0 #075985,inset 0 2px 0 rgba(255,255,255,.35)}
+.btn.sm{padding:1px 9px;font-size:12px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+.btn.on{outline:3px solid var(--yellow)}
+.body{flex:1;display:flex;min-height:0}
+aside{width:270px;flex:none;border-right:3px solid var(--line);background:var(--p2);display:flex;flex-direction:column;min-height:0}
+aside .tools{padding:10px;display:flex;flex-direction:column;gap:8px}
+.inp{padding:7px 10px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:14px;min-width:0}
+.inp:focus{outline:2px solid var(--blue)}
+#wlist{overflow:auto;flex:1}
+.w{display:block;width:100%;text-align:left;border:0;border-top:1px solid #1e293b;background:none;color:var(--txt);padding:9px 12px;cursor:pointer}
+.w:hover{background:#1e293b}.w.sel{background:#1e3a5f;box-shadow:inset 4px 0 0 var(--yellow)}
+.w b{display:block;font:600 15px Fredoka,sans-serif;word-break:break-word}.w span{font-size:12px;color:var(--mut)}
+.w i{float:right;font:700 13px Fredoka,sans-serif;font-style:normal;color:var(--green)}
+main{flex:1;min-width:0;overflow:auto;padding:16px}
+h2{margin:0 0 10px;font:700 20px Fredoka,sans-serif;color:var(--yellow)}
+h3{margin:18px 0 8px;font:600 16px Fredoka,sans-serif;color:#fff}
+.panel{background:linear-gradient(var(--p1),var(--p2));border:3px solid var(--line);border-radius:12px;box-shadow:0 4px 0 var(--line),inset 0 2px 0 rgba(255,255,255,.08);padding:12px 14px}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.cards .panel small{display:block;color:var(--mut);font:600 12px Fredoka,sans-serif}.cards .panel b{font:700 22px Fredoka,sans-serif}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{border:2px solid var(--line);border-radius:10px;background:#334155;color:#cbd5e1;font:600 14px Fredoka,sans-serif;padding:4px 14px;cursor:pointer}
+.tabs button.on{background:var(--blue);color:#06293d}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font:600 12px Fredoka,sans-serif;color:var(--mut);padding:6px 8px;border-bottom:2px solid #334155}
+td{padding:7px 8px;border-bottom:1px solid #1e293b;vertical-align:middle}
+tr.off td:first-child b{color:var(--mut)}
+.badge{display:inline-block;border-radius:6px;padding:0 8px;font:700 12px Fredoka,sans-serif;background:#334155;color:#e2e8f0}
+.badge.owner{background:#f59e0b;color:#3b2300}.badge.admin{background:#c084fc;color:#2e1065}.badge.mod{background:#38bdf8;color:#06293d}.badge.builder{background:#4ade80;color:#052e16}
+.badge.warn{background:#f87171;color:#450a0a}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#475569;margin-right:6px}.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+.mut{color:var(--mut)}
+.chat{max-height:56vh;overflow:auto;padding:8px 10px;background:#020617;border-radius:10px;border:2px solid #334155}
+.chat div{padding:2px 0;word-break:break-word}.chat time{color:#64748b;font-size:12px;margin-right:6px}
+.bar{height:8px;border-radius:4px;background:var(--blue);min-width:2px}
+.scroll{overflow:auto;max-height:58vh}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:#0f172a;border:3px solid var(--green);color:#fff;font:600 15px Fredoka,sans-serif;display:none;z-index:9}
+#toast.bad{border-color:var(--red)}
+.empty{padding:14px;color:var(--mut)}
+code{color:var(--blue);user-select:all;word-break:break-all}
+@media (max-width:760px){body{overflow:auto}.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:0;border-bottom:3px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>{{NAME}} <span style="opacity:.75;font-size:15px">Admin panel</span></h1>
+  <span class="chip" id="cWorlds">-</span><span class="chip" id="cPlayers">-</span>
+  <button class="btn gold" id="bAll" type="button">Message everyone</button>
+  <button class="btn red" id="bLock" type="button">Lock panel</button>
+</div>
+<div class="body">
+  <aside>
+    <div class="tools"><input class="inp" id="q" placeholder="Search worlds" autocomplete="off"><button class="btn blue" id="home" type="button">Server overview</button></div>
+    <div id="wlist"></div>
+  </aside>
+  <main id="main"><div class="empty">Loading...</div></main>
+</div>
+<div id="toast"></div>
+<script>
+(function () {
+  var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
+  var $ = function (i) { return document.getElementById(i); };
+  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
+  function ago(t) { if (!t) return 'never'; var s = Math.max(0, Math.floor((Date.now() - t) / 1000)); return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' d ago'; }
+  function toast(msg, ok) { var t = $('toast'); t.textContent = msg; t.className = ok === false ? 'bad' : ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
+  function lock() { try { sessionStorage.removeItem('bhk'); } catch (e) {} location.href = '/'; }
+  function api(body) {
+    body.adminKey = KEY;
+    return fetch('/api/admin', { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) { if (j.error === 'denied') lock(); throw new Error(j.msg || j.error); } return j; });
+  }
+  function badge(r) { return '<span class="badge ' + esc(r) + '">' + esc(r) + '</span>'; }
+  function cur() { for (var i = 0; i < S.worlds.length; i++) if (S.worlds[i].id === S.sel) return S.worlds[i]; return null; }
+
+  // ---------- loading ----------
+  function loadList() {
+    return api({ action: 'list' }).then(function (j) {
+      S.worlds = j.rooms; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
+      $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
+      drawList(); if (!S.sel) drawOverview();
+    });
+  }
+  function loadWorld() {
+    if (!S.sel) return Promise.resolve();
+    var id = S.sel;
+    return api({ action: 'world', id: id }).then(function (d) { if (id !== S.sel) return; S.d = d; drawWorld(); }).catch(function (e) { toast(e.message, false); });
+  }
+  function refresh() { if (document.hidden) return; loadList().then(function () { if (S.sel && S.tab !== 'settings') return loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
+
+  // ---------- sidebar ----------
+  function drawList() {
+    var q = S.q.toLowerCase(), l = S.worlds.filter(function (r) { return !q || (r.name + ' ' + r.id + ' ' + r.owner).toLowerCase().indexOf(q) >= 0; });
+    $('wlist').innerHTML = l.length ? l.map(function (r) {
+      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
+    }).join('') : '<div class="empty">No worlds found.</div>';
+  }
+
+  // ---------- overview ----------
+  function drawOverview() {
+    var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
+    $('main').innerHTML = '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
+      '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
+      '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
+        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
+  }
+
+  // ---------- one world ----------
+  function select(id) { S.sel = id; S.d = null; S.tab = 'players'; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
+  function drawWorld() {
+    var d = S.d, i = d.info; if (!d) return;
+    var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
+    if (!$('wshell') || $('wshell').getAttribute('data-id') !== S.sel) {
+      $('main').innerHTML = '<div id="wshell" data-id="' + esc(S.sel) + '"><div id="whead"></div><div class="tabs" id="tabs"></div><div id="tabtools"></div><div id="tabbody"></div></div>';
+      setTools();
+    }
+    $('whead').innerHTML = '<h2>' + esc(i.name) + '</h2><div class="row"><span class="badge">' + (i.public ? 'Public' : 'Private') + '</span>' + (i.locked ? '<span class="badge warn">Locked</span>' : '') + (i.frozen ? '<span class="badge warn">Building frozen</span>' : '') + (i.wl ? '<span class="badge">Player list on</span>' : '') +
+      '<span class="mut">ID <code>' + esc(i.id) + '</code> &middot; owner ' + esc(i.owner) + ' &middot; ' + i.players + '/' + i.max + ' online &middot; ' + (i.night ? 'night' : 'day') + ', ' + esc(i.weather) + ' &middot; created ' + new Date(i.created).toLocaleDateString() + '</span></div>' +
+      '<div class="row" style="margin-top:10px"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
+      '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>';
+    var tabs = [['players', 'Players'], ['chat', 'Chat'], ['logs', 'Logs'], ['build', 'Furniture & build'], ['settings', 'Access & danger']];
+    $('tabs').innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" type="button">' + t[1] + '</button>'; }).join('');
+    drawTab();
+    var b = $('tabbody'); if (b && S.tab !== 'chat') b.scrollTop = keep; var c = document.querySelector('.chat'); if (c && stick) c.scrollTop = c.scrollHeight;
+  }
+  function setTools() {
+    $('tabtools').innerHTML = S.tab === 'build' ? '<div class="row" style="margin-bottom:8px"><input class="inp" id="fq" placeholder="Filter furniture by name (for example: sofa)" value="' + esc(S.fq) + '" style="flex:1;min-width:200px"></div>' : '';
+  }
+  function drawTab() {
+    var d = S.d, t = S.tab, h = '';
+    if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'build') h = tBuild(d); else h = tSettings(d);
+    $('tabbody').innerHTML = h;
+  }
+  function tPlayers(d) {
+    var m = d.members.slice().sort(function (a, b) { return (b.online - a.online) || (b.seen - a.seen); }), on = m.filter(function (x) { return x.online; }).length;
+    var h = '<div class="panel scroll"><div class="mut" style="margin-bottom:6px">' + on + ' online, ' + m.length + ' known players. Server admin can set roles up to World Admin.</div><table><tr><th>Player</th><th>Role</th><th>Status</th><th>Actions</th></tr>' + m.map(function (x) {
+      var own = x.role === 'owner', st = x.online ? '<span class="dot on"></span>Online &middot; tile ' + x.x + ', ' + x.y + ' &middot; joined ' + ago(x.joined) : '<span class="dot"></span>Seen ' + ago(x.seen);
+      var acts = own ? '<span class="mut">World owner</span>' : '<select class="inp" data-role="' + esc(x.k) + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select> ' +
+        '<button class="btn sm blue" data-a="mute" data-k="' + esc(x.k) + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button> ' +
+        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + esc(x.k) + '" type="button">Kick</button> ' : '') + '<button class="btn sm red" data-a="ban" data-k="' + esc(x.k) + '" type="button">Ban</button>';
+      return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + '<br><span class="mut" style="font-size:11px">' + esc(x.k) + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td>' + acts + '</td></tr>';
+    }).join('') + '</table></div>';
+    h += '<h3>Banned players (' + d.bans.length + ')</h3><div class="panel">' + (d.bans.length ? '<table><tr><th>Player</th><th>Reason</th><th>By</th><th>When</th><th></th></tr>' + d.bans.map(function (b) {
+      return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
+    return h;
+  }
+  function tChat(d) {
+    return '<div class="chat">' + (d.chat.length ? d.chat.map(function (c) { return '<div><time>' + clock(c.t) + '</time>' + badge(c.role || 'visitor') + ' <b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</div>'; }).join('') : '<div class="mut">No chat yet. The last 150 messages are kept.</div>') + '</div>';
+  }
+  function tLogs(d) {
+    return '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Moderation log</h3>' + (d.log.length ? d.log.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.by) + '</b> ' + esc(l.a) + (l.to ? ' <b>' + esc(l.to) + '</b>' : '') + (l.why ? ' <span class="mut">(' + esc(l.why) + ')</span>' : '') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div>' +
+      '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Joins and leaves (since the world last woke up)</h3>' + (d.activity.length ? d.activity.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.name) + '</b> ' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div>';
+  }
+  function tBuild(d) {
+    var b = d.build, q = S.fq.toLowerCase(), types = Object.keys(b.types).sort(function (a, c) { return b.types[c] - b.types[a]; }), mx = types.length ? b.types[types[0]] : 1;
+    var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
+    return '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Painted floor tiles</small><b>' + b.floors + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Furniture by type</h3>' + (types.length ? '<table>' + types.filter(function (t) { return !q || t.toLowerCase().indexOf(q) >= 0; }).map(function (t) { return '<tr><td>' + esc(t) + '</td><td style="width:45%"><div class="bar" style="width:' + Math.max(2, 100 * b.types[t] / mx) + '%"></div></td><td><b>' + b.types[t] + '</b></td></tr>'; }).join('') + '</table>' : '<div class="mut">No furniture yet.</div>') + '</div>' +
+      '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Rooms</h3>' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div></div>' +
+      '<h3>Furniture list (' + items.length + (b.items > b.itemList.length ? ', first ' + b.itemList.length + ' of ' + b.items : '') + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>';
+  }
+  function tSettings(d) {
+    var i = d.info, host = HOST;
+    return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + host + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
+      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only. Needs the server owner key.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><input class="inp" id="rowner" type="password" autocomplete="off" placeholder="Server owner key"><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
+      '<h3>Danger zone</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Deleting a world removes it and everything in it for good.</div><button class="btn red" data-a="delete" type="button">Delete this world</button></div>';
+  }
+
+  // ---------- actions ----------
+  function act(p) { return api({ action: 'act', id: S.sel, p: p }).then(function (j) { toast(j.msg || (j.ok ? 'Done' : 'Failed'), j.ok); return loadWorld().then(loadList); }).catch(function (e) { toast(e.message, false); }); }
+  function sure(b, label) { if (b.getAttribute('data-sure')) return true; b.setAttribute('data-sure', '1'); var old = b.textContent; b.textContent = label || 'Sure?'; setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = old; }, 3500); return false; }
+  function say(id, text) { text = (text || '').trim(); if (!text) { toast('Write a message first', false); return; } api({ action: 'say', id: id, text: text }).then(function (j) { toast('Sent to ' + j.worlds + (j.worlds === 1 ? ' world' : ' worlds'), true); if (S.sel) loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
+
+  $('wlist').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (b) select(b.getAttribute('data-w')); });
+  $('home').addEventListener('click', function () { select(null); });
+  $('q').addEventListener('input', function (e) { S.q = e.target.value; drawList(); });
+  $('bLock').addEventListener('click', lock);
+  $('bAll').addEventListener('click', function () { select(null); setTimeout(function () { var g = $('gmsg'); if (g) g.focus(); }, 0); });
+  $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
+  $('main').addEventListener('input', function (e) { if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); } });
+  $('main').addEventListener('change', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); });
+  $('main').addEventListener('click', function (e) {
+    var w = e.target.closest('[data-w]'); if (w) return select(w.getAttribute('data-w'));
+    var t = e.target.closest('[data-tab]'); if (t) { S.tab = t.getAttribute('data-tab'); setTools(); drawWorld(); return; }
+    if (e.target.id === 'gsend') { var g = $('gmsg'); say('*', g.value); g.value = ''; return; }
+    var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1';
+    if (a === 'wsay') { var m = $('wmsg'); say(S.sel, m.value); m.value = ''; return; }
+    if (a === 'lock' || a === 'freeze') return act({ a: a, on: on });
+    if (a === 'mute') return act({ a: 'mute', k: k, on: on });
+    if (a === 'unban') return act({ a: 'unban', k: k });
+    if (a === 'kick') { var why = window.prompt('Reason (optional)', ''); if (why === null) return; return act({ a: 'kick', k: k, why: why }); }
+    if (a === 'ban') { var why2 = window.prompt('Ban reason (optional)', ''); if (why2 === null) return; return act({ a: 'ban', k: k, why: why2 }); }
+    if (a === 'recovery') {
+      var out = $('rres'); b.disabled = true;
+      api({ action: 'recovery', id: S.sel, role: $('rrole').value, ownerKey: $('rowner').value }).then(function (j) {
+        b.disabled = false; out.innerHTML = '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047"><div style="color:#fde047;font-size:13px">Copy it now. It is shown once, works one time and expires ' + esc(new Date(j.expires).toLocaleString()) + '.</div><input class="inp" readonly value="' + esc(j.recoveryKey) + '" onclick="this.select()" style="width:100%;margin-top:6px;font-family:monospace"></div>';
+      }).catch(function (er) { b.disabled = false; out.innerHTML = '<div style="color:#f87171;margin-top:8px">' + esc(er.message) + '</div>'; });
+      return;
+    }
+    if (a === 'delete') { if (!sure(b, 'Really delete?')) return; api({ action: 'delete', id: S.sel }).then(function () { toast('World deleted', true); select(null); loadList(); }).catch(function (er) { toast(er.message, false); }); }
+  });
+  loadList().catch(function (e) { toast(e.message, false); });
+  setInterval(refresh, 4000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>
