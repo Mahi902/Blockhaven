@@ -17,6 +17,7 @@ import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanTex
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
 const RECOVERY_MS = 24 * 60 * 60 * 1000;
+const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
@@ -97,10 +98,13 @@ async function adminApi(request, env, host) {
   const R = reg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
   if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
-  if (b.action === 'world' || b.action === 'act') {
+  if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     if (b.action === 'world') { const d = await room(id).adminDetail(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
-    return json(await room(id).adminAct(b.p && typeof b.p === 'object' ? b.p : {}));
+    if (b.action === 'map' || b.action === 'live') { const d = b.action === 'map' ? await room(id).adminMap() : await room(id).adminLive(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
+    const p = b.p && typeof b.p === 'object' ? b.p : {};
+    if (OWNER_ACTS.includes(String(p.a))) { const e = await ownerCheck(env, b); if (e) return e; }
+    return json(await room(id).adminAct(p));
   }
   if (b.action === 'say') {   // a message to one world, or to every world with id "*"
     const text = cleanText(b.text, 200); if (!text) return fail('text', 'Write a message first');
@@ -109,6 +113,7 @@ async function adminApi(request, env, host) {
     return json({ ok: true, worlds });
   }
   if (b.action === 'delete') {
+    const oe = await ownerCheck(env, b); if (oe) return oe;
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }
     await R.remove(id); return json({ ok: true });
@@ -127,6 +132,13 @@ async function adminApi(request, env, host) {
   const rooms = await R.all(), out = [];
   for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
   return json({ rooms: out });
+}
+
+async function ownerCheck(env, b) {
+  if (!env.OWNER_KEY) return fail('noowner', 'This needs the server owner key, and none is set. The server owner must add the secret OWNER_KEY to this Worker.', 403);
+  if (typeof b.ownerKey !== 'string' || !b.ownerKey) return fail('needowner', 'This needs the server owner key. Type it in the Server owner key box.', 403);
+  if ((await sha256hex(b.ownerKey)) !== (await sha256hex(String(env.OWNER_KEY)))) return fail('denied', 'Wrong server owner key', 403);
+  return null;
 }
 
 // A player redeems a recovery key: it is used up and their device gets the chosen role in the chosen world.

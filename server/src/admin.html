@@ -51,6 +51,11 @@ tr.off td:first-child b{color:var(--mut)}
 .badge.warn{background:#f87171;color:#450a0a}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#475569;margin-right:6px}.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.25)}
 .mut{color:var(--mut)}
+.grid2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.grid2 label{display:block;font:600 12px Fredoka,sans-serif;color:var(--mut)}.grid2 .inp{width:100%;margin-top:3px}
+.chip2{display:inline-flex;align-items:center;gap:6px;background:#0f172a;border:2px solid #7f1d1d;border-radius:99px;padding:2px 4px 2px 12px;margin:0 6px 6px 0;font:600 13px Fredoka,sans-serif}
+.badge.emo{background:#f9a8d4;color:#500724}.badge.duo{background:#c084fc;color:#2e1065}
+.chat .em{color:#f9a8d4}
+#mpick{margin-top:10px}
 .chat{max-height:56vh;overflow:auto;padding:8px 10px;background:#020617;border-radius:10px;border:2px solid #334155}
 .chat div{padding:2px 0;word-break:break-word}.chat time{color:#64748b;font-size:12px;margin-right:6px}
 .bar{height:8px;border-radius:4px;background:var(--blue);min-width:2px}
@@ -81,7 +86,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '', ok: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -89,8 +94,8 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   function toast(msg, ok) { var t = $('toast'); t.textContent = msg; t.className = ok === false ? 'bad' : ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
   function lock() { try { sessionStorage.removeItem('bhk'); } catch (e) {} location.href = '/'; }
   function api(body) {
-    body.adminKey = KEY;
-    return fetch('/api/admin', { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) { if (j.error === 'denied') lock(); throw new Error(j.msg || j.error); } return j; });
+    body.adminKey = KEY; if (S.ok && !body.ownerKey) body.ownerKey = S.ok;
+    return fetch('/api/admin', { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) { if (j.error === 'denied' && /admin key/i.test(j.msg || '')) lock(); throw new Error(j.msg || j.error); } return j; });
   }
   function badge(r) { return '<span class="badge ' + esc(r) + '">' + esc(r) + '</span>'; }
   function cur() { for (var i = 0; i < S.worlds.length; i++) if (S.worlds[i].id === S.sel) return S.worlds[i]; return null; }
@@ -108,7 +113,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     var id = S.sel;
     return api({ action: 'world', id: id }).then(function (d) { if (id !== S.sel) return; S.d = d; drawWorld(); }).catch(function (e) { toast(e.message, false); });
   }
-  function refresh() { if (document.hidden) return; loadList().then(function () { if (S.sel && S.tab !== 'settings') return loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
+  function refresh() { if (document.hidden) return; loadList().then(function () { if (S.sel && S.tab !== 'settings' && S.tab !== 'world') return loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
 
   // ---------- sidebar ----------
   function drawList() {
@@ -128,7 +133,10 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   }
 
   // ---------- one world ----------
-  function select(id) { S.sel = id; S.d = null; S.tab = 'players'; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
+  var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
+  var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0 };
+  function stopMap() { clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
+  function select(id) { stopMap(); S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
     var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
@@ -140,56 +148,149 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       '<span class="mut">ID <code>' + esc(i.id) + '</code> &middot; owner ' + esc(i.owner) + ' &middot; ' + i.players + '/' + i.max + ' online &middot; ' + (i.night ? 'night' : 'day') + ', ' + esc(i.weather) + ' &middot; created ' + new Date(i.created).toLocaleDateString() + '</span></div>' +
       '<div class="row" style="margin-top:10px"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
       '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>';
-    var tabs = [['players', 'Players'], ['chat', 'Chat'], ['logs', 'Logs'], ['build', 'Furniture & build'], ['settings', 'Access & danger']];
+    var tabs = [['players', 'Players'], ['chat', 'Chat & emotes'], ['logs', 'Logs'], ['world', 'World'], ['furniture', 'Furniture'], ['map', 'Live map'], ['settings', 'Keys & danger']];
     $('tabs').innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" type="button">' + t[1] + '</button>'; }).join('');
     drawTab();
-    var b = $('tabbody'); if (b && S.tab !== 'chat') b.scrollTop = keep; var c = document.querySelector('.chat'); if (c && stick) c.scrollTop = c.scrollHeight;
+    var b = $('tabbody'); if (b && S.tab !== 'chat' && S.tab !== 'map') b.scrollTop = keep; var c = document.querySelector('.chat'); if (c && stick) c.scrollTop = c.scrollHeight;
   }
   function setTools() {
-    $('tabtools').innerHTML = S.tab === 'build' ? '<div class="row" style="margin-bottom:8px"><input class="inp" id="fq" placeholder="Filter furniture by name (for example: sofa)" value="' + esc(S.fq) + '" style="flex:1;min-width:200px"></div>' : '';
+    $('tabtools').innerHTML = S.tab === 'furniture' ? '<div class="row" style="margin-bottom:8px"><input class="inp" id="fq" placeholder="Search furniture by name (for example: sofa)" value="' + esc(S.fq) + '" style="flex:1;min-width:200px"></div>' : '';
   }
   function drawTab() {
     var d = S.d, t = S.tab, h = '';
-    if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'build') h = tBuild(d); else h = tSettings(d);
+    if (t === 'map') { if (!$('mapcv')) { $('tabbody').innerHTML = tMap(); startMap(); } return; }
+    if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = tSettings(d);
     $('tabbody').innerHTML = h;
   }
   function tPlayers(d) {
     var m = d.members.slice().sort(function (a, b) { return (b.online - a.online) || (b.seen - a.seen); }), on = m.filter(function (x) { return x.online; }).length;
     var h = '<div class="panel scroll"><div class="mut" style="margin-bottom:6px">' + on + ' online, ' + m.length + ' known players. Server admin can set roles up to World Admin.</div><table><tr><th>Player</th><th>Role</th><th>Status</th><th>Actions</th></tr>' + m.map(function (x) {
-      var own = x.role === 'owner', st = x.online ? '<span class="dot on"></span>Online &middot; tile ' + x.x + ', ' + x.y + ' &middot; joined ' + ago(x.joined) : '<span class="dot"></span>Seen ' + ago(x.seen);
-      var acts = own ? '<span class="mut">World owner</span>' : '<select class="inp" data-role="' + esc(x.k) + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select> ' +
-        '<button class="btn sm blue" data-a="mute" data-k="' + esc(x.k) + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button> ' +
-        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + esc(x.k) + '" type="button">Kick</button> ' : '') + '<button class="btn sm red" data-a="ban" data-k="' + esc(x.k) + '" type="button">Ban</button>';
-      return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + '<br><span class="mut" style="font-size:11px">' + esc(x.k) + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td>' + acts + '</td></tr>';
+      var own = x.role === 'owner', st = x.online ? '<span class="dot on"></span>Online &middot; tile ' + x.x + ', ' + x.y + ' &middot; joined ' + ago(x.joined) + (x.emote ? ' &middot; <span class="badge ' + (x.emoteWith ? 'duo' : 'emo') + '">' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : '') + '</span>' : '') : '<span class="dot"></span>Seen ' + ago(x.seen);
+      var k = esc(x.k), acts = own ? '<span class="mut">World owner</span>' : '<select class="inp" data-role="' + k + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select> ' +
+        '<button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button> ' +
+        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> ' : '') +
+        '<button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button> <button class="btn sm" data-a="rename" data-k="' + k + '" type="button">Rename</button> <button class="btn sm" data-a="' + (x.wl ? 'wlrem' : 'wladd') + '" data-k="' + k + '" type="button">' + (x.wl ? 'Unallow' : 'Allow') + '</button> <button class="btn sm red" data-a="forget" data-k="' + k + '" type="button">Forget</button>';
+      return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + (x.wl ? ' <span class="badge">allowed</span>' : '') + '<br><span class="mut" style="font-size:11px">' + k + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td>' + acts + '</td></tr>';
     }).join('') + '</table></div>';
     h += '<h3>Banned players (' + d.bans.length + ')</h3><div class="panel">' + (d.bans.length ? '<table><tr><th>Player</th><th>Reason</th><th>By</th><th>When</th><th></th></tr>' + d.bans.map(function (b) {
-      return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
+      return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table><div style="margin-top:8px"><button class="btn sm red" data-a="unbanall" type="button">Lift every ban</button></div>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
     return h;
   }
   function tChat(d) {
-    return '<div class="chat">' + (d.chat.length ? d.chat.map(function (c) { return '<div><time>' + clock(c.t) + '</time>' + badge(c.role || 'visitor') + ' <b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</div>'; }).join('') : '<div class="mut">No chat yet. The last 150 messages are kept.</div>') + '</div>';
+    var rows = d.chat.map(function (c) { return { t: c.t, h: '<div><time>' + clock(c.t) + '</time>' + badge(c.role || 'visitor') + ' <b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</div>' }; });
+    (d.emotes || []).forEach(function (e) { rows.push({ t: e.t, h: '<div class="em"><time>' + clock(e.t) + '</time><span class="badge ' + (e.with ? 'duo' : 'emo') + '">' + (e.with ? 'together emote' : 'emote') + '</span> <b>' + esc(e.name) + '</b> did <b>' + esc(e.id) + '</b>' + (e.with ? ' with <b>' + esc(e.with) + '</b>' : '') + '</div>' }); });
+    rows.sort(function (a, b) { return a.t - b.t; });
+    var now = d.members.filter(function (x) { return x.online && x.emote; });
+    return '<div class="row" style="margin-bottom:8px"><span class="mut">Right now: ' + (now.length ? now.map(function (x) { return '<b>' + esc(x.name) + '</b> ' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : ''); }).join(', ') : 'nobody is doing an emote') + '</span><button class="btn sm red" data-a="clearchat" type="button" style="margin-left:auto">Clear chat history</button></div>' +
+      '<div class="chat">' + (rows.length ? rows.map(function (r) { return r.h; }).join('') : '<div class="mut">No chat yet. The last 150 messages and 100 emotes are kept.</div>') + '</div>';
   }
   function tLogs(d) {
     return '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Moderation log</h3>' + (d.log.length ? d.log.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.by) + '</b> ' + esc(l.a) + (l.to ? ' <b>' + esc(l.to) + '</b>' : '') + (l.why ? ' <span class="mut">(' + esc(l.why) + ')</span>' : '') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div>' +
       '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Joins and leaves (since the world last woke up)</h3>' + (d.activity.length ? d.activity.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.name) + '</b> ' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div>';
   }
-  function tBuild(d) {
-    var b = d.build, q = S.fq.toLowerCase(), types = Object.keys(b.types).sort(function (a, c) { return b.types[c] - b.types[a]; }), mx = types.length ? b.types[types[0]] : 1;
+  function okBox() { return '<input class="inp" id="okey" type="password" autocomplete="off" placeholder="Server owner key" value="' + esc(S.ok) + '" style="min-width:200px">'; }
+  function tWorld(d) {
+    var i = d.info, wl = d.members.filter(function (x) { return x.wl; }), pend = d.members.filter(function (x) { return x.pend && !x.wl; }), cands = d.members.filter(function (x) { return x.role !== 'owner'; });
+    var WEATHER = ['sunny', 'rain', 'autumn', 'lateautumn', 'spring', 'winter'];
+    return '<div class="panel"><h3 style="margin-top:0">World settings</h3><div class="grid2">' +
+      '<label>World name<input class="inp" id="sname" maxlength="40" value="' + esc(i.name) + '"></label>' +
+      '<label>Description<input class="inp" id="sdesc" maxlength="140" value="' + esc(i.desc || '') + '"></label>' +
+      '<label>Most players at once (2 to 50)<input class="inp" id="smax" type="number" min="2" max="50" value="' + i.max + '"></label>' +
+      '<label>Who can find it<select class="inp" id="spub"><option value="1"' + (i.public ? ' selected' : '') + '>Public (shown in the server list)</option><option value="0"' + (i.public ? '' : ' selected') + '>Private (invite only)</option></select></label>' +
+      '<label>New players start as<select class="inp" id="sdef"><option value="builder"' + (i.defaultRole === 'builder' ? ' selected' : '') + '>Builder</option><option value="visitor"' + (i.defaultRole === 'visitor' ? ' selected' : '') + '>Visitor</option></select></label>' +
+      '</div><div class="row" style="margin-top:10px"><button class="btn" data-a="settings" type="button">Save settings</button></div></div>' +
+      '<h3>Access</h3><div class="panel"><div class="row">' +
+      '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button>' +
+      '<button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button>' +
+      '<button class="btn blue" data-a="wl" data-on="' + (i.wl ? 0 : 1) + '" type="button">' + (i.wl ? 'Turn allow list off' : 'Turn allow list on') + '</button>' +
+      '<button class="btn gold" data-a="invite" type="button">New invite</button><button class="btn red" data-a="kickall" type="button">Kick everyone</button></div>' +
+      '<div style="margin-top:8px">Invite: ' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">not available</span>') + '</div></div>' +
+      '<h3>Allow list (' + wl.length + ')</h3><div class="panel"><div class="mut" style="margin-bottom:6px">When the allow list is on, only these players and staff can join. Players who tried to join are listed as waiting.</div>' +
+      (wl.length ? wl.map(function (x) { return '<span class="chip2">' + esc(x.name) + ' <button class="btn sm red" data-a="wlrem" data-k="' + esc(x.k) + '" type="button">x</button></span>'; }).join('') : '<span class="mut">Nobody on the list yet.</span>') +
+      (pend.length ? '<div style="margin-top:8px"><b>Waiting to be allowed:</b> ' + pend.map(function (x) { return '<span class="chip2">' + esc(x.name) + ' <button class="btn sm" data-a="wladd" data-k="' + esc(x.k) + '" type="button">Allow</button></span>'; }).join('') + '</div>' : '') + '</div>' +
+      '<h3>Time and weather</h3><div class="panel"><div class="row"><button class="btn blue" data-a="night" data-on="' + (i.night ? 0 : 1) + '" type="button">' + (i.night ? 'Make it day' : 'Make it night') + '</button><select class="inp" id="wthr">' + WEATHER.map(function (w) { return '<option' + (w === i.weather ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select><button class="btn blue" data-a="weather" type="button">Set weather</button></div></div>' +
+      '<h3>Save and copy</h3><div class="panel"><div class="row"><button class="btn" data-a="save" type="button">Save now</button><button class="btn blue" data-a="export" type="button">Download world file</button><button class="btn red" data-a="clearchat" type="button">Clear chat history</button></div></div>' +
+      '<h3>Serious actions <span class="badge warn">server owner key</span></h3><div class="panel"><div class="mut" style="margin-bottom:8px">These need the server owner key as well as the admin key.</div><div class="row" style="margin-bottom:10px">' + okBox() + '</div>' +
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="impfile" accept=".json,.txt,application/json" class="inp"><button class="btn red" data-a="import" type="button">Replace world with this file</button></div>' +
+      '<div class="row" style="margin-bottom:10px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div>' +
+      '<div class="row"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div></div>';
+  }
+  function tFurniture(d) {
+    var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
+    var cat = b.catalog.filter(function (c) { return !q || c.type.toLowerCase().indexOf(q) >= 0; });
     var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
-    return '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Painted floor tiles</small><b>' + b.floors + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
-      '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Furniture by type</h3>' + (types.length ? '<table>' + types.filter(function (t) { return !q || t.toLowerCase().indexOf(q) >= 0; }).map(function (t) { return '<tr><td>' + esc(t) + '</td><td style="width:45%"><div class="bar" style="width:' + Math.max(2, 100 * b.types[t] / mx) + '%"></div></td><td><b>' + b.types[t] + '</b></td></tr>'; }).join('') + '</table>' : '<div class="mut">No furniture yet.</div>') + '</div>' +
-      '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Rooms</h3>' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div></div>' +
-      '<h3>Furniture list (' + items.length + (b.items > b.itemList.length ? ', first ' + b.itemList.length + ' of ' + b.items : '') + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>';
+    return '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Banned types</small><b>' + ban.length + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
+      '<div class="panel"><h3 style="margin-top:0">Banned in this world</h3>' + (ban.length ? ban.map(function (t) { return '<span class="chip2">' + esc(t) + ' <button class="btn sm" data-a="unbantype" data-t="' + esc(t) + '" type="button">Allow</button></span>'; }).join('') : '<span class="mut">Nothing is banned. Players can build every piece of furniture.</span>') + '<div class="mut" style="margin-top:6px">A banned piece cannot be placed. Pieces already built stay unless you remove them.</div></div>' +
+      '<h3>All furniture (' + cat.length + ')</h3><div class="panel scroll"><table><tr><th>Furniture</th><th>Size</th><th>Placed</th><th>Status</th><th>Actions</th></tr>' + (cat.length ? cat.map(function (c) {
+        var n = (types[c.type] || 0) + (edgeT[c.type] || 0), isb = ban.indexOf(c.type) >= 0, t = esc(c.type);
+        return '<tr><td><b>' + t + '</b>' + (c.edge ? ' <span class="badge">wall piece</span>' : '') + '</td><td class="mut">' + c.w + 'x' + c.h + '</td><td>' + n + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
+          (isb ? '<button class="btn sm" data-a="unbantype" data-t="' + t + '" type="button">Allow</button> ' : '<button class="btn sm red" data-a="bantype" data-t="' + t + '" type="button">Ban</button> <button class="btn sm red" data-a="bantype" data-rm="1" data-t="' + t + '" type="button">Ban + remove placed</button> ') + (n ? '<button class="btn sm gold" data-a="deltype" data-t="' + t + '" type="button">Remove all ' + n + '</button>' : '') + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="empty">No furniture matches.</td></tr>') + '</table></div>' +
+      '<h3>Placed furniture (' + items.length + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th><th></th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td><td><button class="btn sm red" data-a="delitem" data-id="' + i.id + '" type="button">Remove</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>' +
+      '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
   }
   function tSettings(d) {
-    var i = d.info, host = HOST;
-    return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + host + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
-      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only. Needs the server owner key.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><input class="inp" id="rowner" type="password" autocomplete="off" placeholder="Server owner key"><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
-      '<h3>Danger zone</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Deleting a world removes it and everything in it for good.</div><button class="btn red" data-a="delete" type="button">Delete this world</button></div>';
+    var i = d.info;
+    return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
+      '<h3>Server owner key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Needed for recovery keys, deleting a world, resetting, importing, wiping furniture and handing over ownership. Only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
+      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
+      '<h3>Danger zone</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Deleting a world removes it and everything in it for good. Needs the server owner key.</div><button class="btn red" data-a="delete" type="button">Delete this world</button></div>';
+  }
+
+  // ---------- live map ----------
+  function tMap() {
+    return '<div class="row" style="margin-bottom:8px"><span class="mut"><b id="mcount">Loading map...</b></span><label class="mut">Zoom <input type="range" id="mzoom" min="6" max="40" value="14"></label><label class="mut"><input type="checkbox" id="mnames" checked> names</label><label class="mut"><input type="checkbox" id="mgrid"> grid</label><span class="mut">Click a player or furniture.</span></div>' +
+      '<div class="panel" style="overflow:auto;max-height:68vh;padding:6px"><canvas id="mapcv" style="display:block"></canvas></div><div id="mpick"></div>';
+  }
+  function startMap() {
+    stopMap(); M.pick = null; var id = S.sel;
+    function alive() { return S.sel === id && S.tab === 'map' && $('mapcv'); }
+    function loadMap() { if (document.hidden) return Promise.resolve(); return api({ action: 'map', id: id }).then(function (j) { if (!alive()) return; M.data = j; if (!M.zoom) { M.zoom = Math.max(8, Math.min(32, Math.floor(($('main').clientWidth - 60) / j.w))); $('mzoom').value = M.zoom; } drawMap(); }).catch(function (e) { toast(e.message, false); }); }
+    function loadLive() { if (document.hidden || !M.data) return; api({ action: 'live', id: id }).then(function (j) { if (!alive()) { stopMap(); return; } M.live = j.players; drawMap(); }).catch(function () {}); }
+    loadMap().then(loadLive);
+    M.t1 = setInterval(loadLive, 1000); M.t2 = setInterval(loadMap, 6000);
+  }
+  function foot(D, type, rot) { var c = D.cat[type] || [1, 1]; return rot % 2 === 1 ? [c[1], c[0]] : [c[0], c[1]]; }
+  function drawMap() {
+    var cv = $('mapcv'), D = M.data; if (!cv || !D) return;
+    var T = M.zoom || 14, ctx = cv.getContext('2d'), names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked;
+    cv.width = D.w * T; cv.height = D.h * T;
+    ctx.fillStyle = D.night ? '#0b1220' : '#1e293b'; ctx.fillRect(0, 0, cv.width, cv.height);
+    D.rooms.forEach(function (r) { if (r.floor) { ctx.fillStyle = HEX[r.floor] || '#334155'; ctx.globalAlpha = 0.55; ctx.fillRect(r.x * T, r.y * T, r.w * T, r.h * T); ctx.globalAlpha = 1; } });
+    Object.keys(D.floors).forEach(function (k) { var p = k.split(','); ctx.fillStyle = HEX[D.floors[k]] || '#334155'; ctx.fillRect(p[0] * T, p[1] * T, T, T); });
+    if (grid) { ctx.strokeStyle = 'rgba(148,163,184,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (var x = 0; x <= D.w; x++) { ctx.moveTo(x * T + .5, 0); ctx.lineTo(x * T + .5, D.h * T); } for (var y = 0; y <= D.h; y++) { ctx.moveTo(0, y * T + .5); ctx.lineTo(D.w * T, y * T + .5); } ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(253,224,71,.55)'; ctx.lineWidth = 2; ctx.fillStyle = '#fde047'; ctx.font = '600 ' + Math.max(9, Math.min(13, T * .8)) + 'px Fredoka,sans-serif'; ctx.textBaseline = 'top';
+    D.rooms.forEach(function (r) { ctx.strokeRect(r.x * T + 1, r.y * T + 1, r.w * T - 2, r.h * T - 2); if (names && T >= 10) ctx.fillText(r.name, r.x * T + 4, r.y * T + 3); });
+    D.items.forEach(function (it) {
+      var f = foot(D, it[1], it[4]); ctx.fillStyle = HEX[it[5]] || '#94a3b8'; ctx.fillRect(it[2] * T + 1, it[3] * T + 1, f[0] * T - 2, f[1] * T - 2);
+      ctx.strokeStyle = 'rgba(2,6,23,.75)'; ctx.lineWidth = 1; ctx.strokeRect(it[2] * T + 1.5, it[3] * T + 1.5, f[0] * T - 3, f[1] * T - 3);
+      if (M.pick && M.pick.kind === 'i' && M.pick.id === it[0]) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.strokeRect(it[2] * T + 1, it[3] * T + 1, f[0] * T - 2, f[1] * T - 2); }
+      if (T >= 16) { ctx.fillStyle = 'rgba(2,6,23,.85)'; ctx.font = '600 ' + Math.max(8, T * .45) + 'px Plus Jakarta Sans,sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(it[1].slice(0, Math.max(2, Math.floor(f[0] * 3))), it[2] * T + 3, it[3] * T + T / 2); }
+    });
+    ctx.lineCap = 'round';
+    D.edges.forEach(function (e) {
+      var t = e[1].toLowerCase(); ctx.strokeStyle = t.indexOf('door') >= 0 ? '#d97706' : t.indexOf('window') >= 0 ? '#7dd3fc' : '#e2e8f0'; ctx.lineWidth = Math.max(2, T / 6);
+      ctx.beginPath(); if (e[2] === 'h') { ctx.moveTo(e[3] * T, e[4] * T); ctx.lineTo((e[3] + 1) * T, e[4] * T); } else { ctx.moveTo(e[3] * T, e[4] * T); ctx.lineTo(e[3] * T, (e[4] + 1) * T); } ctx.stroke();
+    });
+    M.live.forEach(function (p) {
+      if (p.np) return; var cx = p.x * T, cy = p.y * T, rad = Math.max(4, T * .3);
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.2832); ctx.fillStyle = p.role === 'owner' ? '#f59e0b' : p.role === 'admin' ? '#c084fc' : p.role === 'mod' ? '#38bdf8' : '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = (M.pick && M.pick.kind === 'p' && M.pick.k === p.k) ? '#fde047' : '#020617'; ctx.stroke();
+      if (names) { ctx.font = '700 ' + Math.max(10, Math.min(13, T * .8)) + 'px Fredoka,sans-serif'; ctx.textBaseline = 'bottom'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#020617'; var lab = p.name + (p.emote ? '  [' + p.emote + (p.emoteWith ? ' + ' + p.emoteWith : '') + ']' : ''); ctx.strokeText(lab, cx, cy - rad - 2); ctx.fillStyle = p.emote ? '#f9a8d4' : '#fff'; ctx.fillText(lab, cx, cy - rad - 2); ctx.textAlign = 'left'; }
+    });
+    var n = M.live.filter(function (p) { return !p.np; }).length; if ($('mcount')) $('mcount').textContent = D.w + 'x' + D.h + ' tiles, ' + D.items.length + ' furniture, ' + n + ' player' + (n === 1 ? '' : 's') + ' live, ' + (D.night ? 'night' : 'day') + ', ' + D.weather;
+  }
+  function mapClick(e) {
+    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, tx = (e.clientX - rc.left) * (cv.width / rc.width) / T, ty = (e.clientY - rc.top) * (cv.height / rc.height) / T, hit = null, best = 1.1;
+    M.live.forEach(function (p) { if (p.np) return; var dd = Math.hypot(p.x - tx, p.y - ty); if (dd < best) { best = dd; hit = { kind: 'p', k: p.k, p: p }; } });
+    if (!hit) D.items.forEach(function (it) { var f = foot(D, it[1], it[4]); if (tx >= it[2] && tx < it[2] + f[0] && ty >= it[3] && ty < it[3] + f[1]) hit = { kind: 'i', id: it[0], it: it }; });
+    M.pick = hit; var o = $('mpick'); if (!o) return;
+    if (!hit) { o.innerHTML = '<div class="mut">Tile ' + Math.floor(tx) + ', ' + Math.floor(ty) + '</div>'; drawMap(); return; }
+    if (hit.kind === 'p') { var p = hit.p, k = esc(p.k); o.innerHTML = '<div class="panel"><b>' + esc(p.name) + '</b> ' + badge(p.role) + ' &middot; tile ' + Math.floor(p.x) + ', ' + Math.floor(p.y) + (p.emote ? ' &middot; <span class="badge emo">' + esc(p.emote) + (p.emoteWith ? ' with ' + esc(p.emoteWith) : '') + '</span>' : '') + '<div class="row" style="margin-top:8px"><button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> <button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (p.muted ? 0 : 1) + '" type="button">' + (p.muted ? 'Unmute' : 'Mute') + '</button> <button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button></div></div>'; }
+    else { var it = hit.it; o.innerHTML = '<div class="panel"><b>' + esc(it[1]) + '</b> &middot; #' + it[0] + ' &middot; ' + esc(it[5]) + ' &middot; tile ' + it[2] + ', ' + it[3] + '<div class="row" style="margin-top:8px"><button class="btn sm red" data-a="delitem" data-id="' + it[0] + '" type="button">Remove this</button> <button class="btn sm red" data-a="bantype" data-t="' + esc(it[1]) + '" data-rm="1" type="button">Ban ' + esc(it[1]) + ' + remove all</button></div></div>'; }
+    drawMap();
   }
 
   // ---------- actions ----------
-  function act(p) { return api({ action: 'act', id: S.sel, p: p }).then(function (j) { toast(j.msg || (j.ok ? 'Done' : 'Failed'), j.ok); return loadWorld().then(loadList); }).catch(function (e) { toast(e.message, false); }); }
+  function act(p) { return api({ action: 'act', id: S.sel, p: p }).then(function (j) { toast(j.msg || (j.ok ? 'Done' : 'Failed'), j.ok); return loadWorld().then(loadList).then(function () { if (S.tab === 'map') { M.data = null; startMap(); } }); }).catch(function (e) { toast(e.message, false); }); }
   function sure(b, label) { if (b.getAttribute('data-sure')) return true; b.setAttribute('data-sure', '1'); var old = b.textContent; b.textContent = label || 'Sure?'; setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = old; }, 3500); return false; }
   function say(id, text) { text = (text || '').trim(); if (!text) { toast('Write a message first', false); return; } api({ action: 'say', id: id, text: text }).then(function (j) { toast('Sent to ' + j.worlds + (j.worlds === 1 ? ' world' : ' worlds'), true); if (S.sel) loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
 
@@ -199,22 +300,45 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   $('bLock').addEventListener('click', lock);
   $('bAll').addEventListener('click', function () { select(null); setTimeout(function () { var g = $('gmsg'); if (g) g.focus(); }, 0); });
   $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
-  $('main').addEventListener('input', function (e) { if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); } });
-  $('main').addEventListener('change', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); });
+  $('main').addEventListener('input', function (e) {
+    if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); }
+    if (e.target.id === 'okey') S.ok = e.target.value;
+    if (e.target.id === 'mzoom') { M.zoom = +e.target.value; drawMap(); }
+  });
+  $('main').addEventListener('change', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); if (e.target.id === 'mnames' || e.target.id === 'mgrid') drawMap(); });
   $('main').addEventListener('click', function (e) {
+    if (e.target.id === 'mapcv') return mapClick(e);
     var w = e.target.closest('[data-w]'); if (w) return select(w.getAttribute('data-w'));
-    var t = e.target.closest('[data-tab]'); if (t) { S.tab = t.getAttribute('data-tab'); setTools(); drawWorld(); return; }
+    var t = e.target.closest('[data-tab]'); if (t) { stopMap(); S.tab = t.getAttribute('data-tab'); setTools(); drawWorld(); return; }
     if (e.target.id === 'gsend') { var g = $('gmsg'); say('*', g.value); g.value = ''; return; }
-    var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1';
+    var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1', ty = b.getAttribute('data-t');
     if (a === 'wsay') { var m = $('wmsg'); say(S.sel, m.value); m.value = ''; return; }
-    if (a === 'lock' || a === 'freeze') return act({ a: a, on: on });
+    if (a === 'lock' || a === 'freeze' || a === 'wl' || a === 'night') return act({ a: a, on: on });
     if (a === 'mute') return act({ a: 'mute', k: k, on: on });
-    if (a === 'unban') return act({ a: 'unban', k: k });
+    if (a === 'unban' || a === 'wladd' || a === 'wlrem' || a === 'invite' || a === 'save') return act({ a: a, k: k });
     if (a === 'kick') { var why = window.prompt('Reason (optional)', ''); if (why === null) return; return act({ a: 'kick', k: k, why: why }); }
     if (a === 'ban') { var why2 = window.prompt('Ban reason (optional)', ''); if (why2 === null) return; return act({ a: 'ban', k: k, why: why2 }); }
+    if (a === 'tell') { var tx = window.prompt('Message to this player', ''); if (!tx) return; return act({ a: 'tell', k: k, text: tx }); }
+    if (a === 'rename') { var nn = window.prompt('New name for this player (up to 16 letters)', ''); if (!nn) return; return act({ a: 'rename', k: k, name: nn }); }
+    if (a === 'forget') { if (!sure(b, 'Really?')) return; return act({ a: 'forget', k: k }); }
+    if (a === 'unbanall' || a === 'kickall' || a === 'clearchat') { if (!sure(b, 'Really?')) return; return act({ a: a }); }
+    if (a === 'settings') return act({ a: 'settings', name: $('sname').value, desc: $('sdesc').value, max: parseInt($('smax').value, 10), public: $('spub').value === '1', defaultRole: $('sdef').value });
+    if (a === 'weather') return act({ a: 'weather', v: $('wthr').value });
+    if (a === 'bantype') return act({ a: 'bantype', type: ty, remove: b.getAttribute('data-rm') === '1' });
+    if (a === 'unbantype') return act({ a: 'unbantype', type: ty });
+    if (a === 'deltype') { if (!sure(b, 'Really remove?')) return; return act({ a: 'deltype', type: ty }); }
+    if (a === 'delitem') return act({ a: 'delitem', id: +b.getAttribute('data-id') });
+    if (a === 'export') { api({ action: 'act', id: S.sel, p: { a: 'export' } }).then(function (j) { var f = document.createElement('a'); f.href = URL.createObjectURL(new Blob([j.world], { type: 'application/json' })); f.download = (j.name || 'world').replace(/[^\w.-]+/g, '_') + '.json'; document.body.appendChild(f); f.click(); setTimeout(function () { URL.revokeObjectURL(f.href); f.remove(); }, 500); toast('World file downloaded', true); }).catch(function (er) { toast(er.message, false); }); return; }
+    if (a === 'reset') { if (!sure(b, 'Really reset?')) return; return act({ a: 'reset', confirm: true }); }
+    if (a === 'wipe') { if (!sure(b, 'Really remove all?')) return; return act({ a: 'wipe' }); }
+    if (a === 'transfer') { var x = $('xfer'); if (!x || !x.value) { toast('Choose a player first', false); return; } if (!sure(b, 'Really hand over?')) return; return act({ a: 'transfer', k: x.value }); }
+    if (a === 'import') {
+      var fl = $('impfile') && $('impfile').files[0]; if (!fl) { toast('Choose a world file first', false); return; } if (fl.size > 3000000) { toast('That file is too big (3 MB at most)', false); return; }
+      if (!sure(b, 'Really replace?')) return; var rd = new FileReader(); rd.onload = function () { act({ a: 'import', world: String(rd.result), confirm: true }); }; rd.readAsText(fl); return;
+    }
     if (a === 'recovery') {
       var out = $('rres'); b.disabled = true;
-      api({ action: 'recovery', id: S.sel, role: $('rrole').value, ownerKey: $('rowner').value }).then(function (j) {
+      api({ action: 'recovery', id: S.sel, role: $('rrole').value, ownerKey: S.ok }).then(function (j) {
         b.disabled = false; out.innerHTML = '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047"><div style="color:#fde047;font-size:13px">Copy it now. It is shown once, works one time and expires ' + esc(new Date(j.expires).toLocaleString()) + '.</div><input class="inp" readonly value="' + esc(j.recoveryKey) + '" onclick="this.select()" style="width:100%;margin-top:6px;font-family:monospace"></div>';
       }).catch(function (er) { b.disabled = false; out.innerHTML = '<div style="color:#f87171;margin-top:8px">' + esc(er.message) + '</div>'; });
       return;
