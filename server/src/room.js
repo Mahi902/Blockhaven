@@ -1,0 +1,470 @@
+// One Blockhaven world = one Durable Object. It owns the world: it keeps it in memory, saves it to its own SQLite storage,
+// checks every change a player sends, and relays what is allowed to everybody else in the room.
+import { DurableObject } from 'cloudflare:workers';
+import catalog from './catalog.json';
+import { CV } from './version.js';
+import { World, TILE, COLORS, FLOORS, LIMITS, cleanState } from './world.js';
+import { PROTO, RANKS, rankOf, WEATHER, sha256hex, kidOf, KEY_RE, cleanText, cleanLook, num, Bucket, randomInvite } from './util.js';
+
+const BLOCK = 2000;                       // ids handed to a player at a time
+const MAX_CAP = 50;                       // no world may allow more players than this
+const DIRS = ['up', 'down', 'left', 'right'];
+const clone = o => JSON.parse(JSON.stringify(o));
+
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sess = new Map();                // WebSocket -> session
+    this.world = new World(catalog);
+    this.meta = null; this.log = [];
+    this.dirty = { i: new Set(), e: new Set(), r: new Set(), f: new Set() }; this.metaDirty = false; this.logDirty = false;
+    this.posDirty = new Set(); this.seq = 1; this.leaderId = null; this.wind = null; this.npc = null;
+    this.tick = 0; this.lastTouch = 0; this.touchT = 0; this.lastPlayers = -1;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    ctx.blockConcurrencyWhile(async () => { this.open(); this.adoptAll(); });
+  }
+
+  // ---- storage -------------------------------------------------------------------------------------------------------------
+  open() {
+    const q = s => this.sql.exec(s);
+    q('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+    q('CREATE TABLE IF NOT EXISTS ent (k TEXT NOT NULL, id INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, id))');
+    q('CREATE TABLE IF NOT EXISTS flr (c TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    q('CREATE TABLE IF NOT EXISTS members (kh TEXT PRIMARY KEY, name TEXT, role TEXT, seen INTEGER, first INTEGER, muted INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, pend INTEGER DEFAULT 0)');
+    q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
+    const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
+    this.meta = kv('meta'); this.log = kv('log') || [];
+    if (!this.meta) return;
+    this.world = new World(catalog, this.meta.w || 40, this.meta.h || 30);
+    for (const r of this.sql.exec('SELECT k, id, v FROM ent')) { const o = JSON.parse(r.v); if (r.k === 'i') this.world.putItem(o); else if (r.k === 'e') this.world.putEdge(o); else this.world.rooms.set(r.id, o); }
+    for (const r of this.sql.exec('SELECT c, v FROM flr')) this.world.floors.set(r.c, r.v);
+    this.wind = kv('wind');
+  }
+  persist() {
+    if (!this.meta) return;
+    const any = this.metaDirty || this.logDirty || Object.values(this.dirty).some(s => s.size);
+    if (!any) return;
+    this.ctx.storage.transactionSync(() => {
+      const put = (k, id, o) => this.sql.exec('INSERT OR REPLACE INTO ent (k, id, v) VALUES (?, ?, ?)', k, id, JSON.stringify(o));
+      for (const k of ['i', 'e', 'r']) { for (const id of this.dirty[k]) { const o = this.world.get(k, id); if (o) put(k, id, o); else this.sql.exec('DELETE FROM ent WHERE k=? AND id=?', k, id); } this.dirty[k].clear(); }
+      for (const c of this.dirty.f) { const v = this.world.floors.get(c); if (v) this.sql.exec('INSERT OR REPLACE INTO flr (c, v) VALUES (?, ?)', c, v); else this.sql.exec('DELETE FROM flr WHERE c=?', c); }
+      this.dirty.f.clear();
+      if (this.metaDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'meta', JSON.stringify(this.meta)); this.metaDirty = false; }
+      if (this.logDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'log', JSON.stringify(this.log)); this.logDirty = false; }
+    });
+  }
+  saveMeta() { this.metaDirty = true; this.persist(); }
+  writeAll() {   // the whole world replaces what is stored (create, reset)
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM ent'); this.sql.exec('DELETE FROM flr');
+      for (const k of ['i', 'e', 'r']) for (const [id, o] of this.world.maps(k)) this.sql.exec('INSERT INTO ent (k, id, v) VALUES (?, ?, ?)', k, id, JSON.stringify(o));
+      for (const [c, v] of this.world.floors) this.sql.exec('INSERT INTO flr (c, v) VALUES (?, ?)', c, v);
+      for (const k of Object.keys(this.dirty)) this.dirty[k].clear();
+      this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'meta', JSON.stringify(this.meta)); this.metaDirty = false;
+    });
+  }
+  member(kh) { return [...this.sql.exec('SELECT * FROM members WHERE kh=?', kh)][0] || null; }
+  memberByKid(k) { return typeof k === 'string' && /^[0-9a-f]{12}$/.test(k) ? [...this.sql.exec('SELECT * FROM members WHERE substr(kh,1,12)=?', k)][0] || null : null; }
+
+  // ---- RPC from the worker (index.js) ----------------------------------------------------------------------------------------
+  async create(o) {
+    if (this.meta) return { ok: false, error: 'exists' };
+    this.meta = { id: o.id, name: o.name, desc: o.desc, public: !!o.public, max: o.max, defaultRole: o.defaultRole, locked: false, frozen: false, wl: false, owner: o.ownerKh, ownerName: o.ownerName, invite: randomInvite(), created: Date.now(), nextId: 1000, night: false, weather: 'sunny', w: 40, h: 30 };
+    this.world = new World(catalog, 40, 30);
+    let stats = { kept: 0, dropped: 0 };
+    if (o.world) stats = this.world.load(o.world);
+    this.meta.nextId = Math.max(1000, this.world.maxId() + 1);
+    const now = Date.now();
+    this.sql.exec('INSERT OR REPLACE INTO members (kh, name, role, seen, first) VALUES (?, ?, ?, ?, ?)', o.ownerKh, o.ownerName, 'owner', now, now);
+    this.writeAll();
+    return { ok: true, invite: this.meta.invite, ...stats };
+  }
+  async info() { return this.meta ? this.infoOf(false) : null; }
+  async destroy() {
+    if (!this.meta) return;
+    for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'This world was deleted by its owner' }); try { ws.close(4010, 'deleted'); } catch (e) { /* gone */ } }
+    this.sess.clear(); this.meta = null; clearInterval(this.iv); this.iv = 0;
+    await this.ctx.storage.deleteAll();
+  }
+
+  // ---- connections ---------------------------------------------------------------------------------------------------------
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    if (!this.meta) { server.accept(); server.send(JSON.stringify({ t: 'err', code: 'gone', msg: 'This world no longer exists' })); server.close(4010, 'gone'); return new Response(null, { status: 101, webSocket: client }); }
+    this.ctx.acceptWebSocket(server);
+    const s = this.fresh(server); this.sess.set(server, s); server.serializeAttachment({ s: 'new' });
+    this.schedule();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  fresh(ws) { return { ws, state: 'new', t: Date.now(), last: Date.now(), bk: { pos: new Bucket(30, 40), ops: new Bucket(150, 1500), chat: new Bucket(0.6, 5), adm: new Bucket(5, 40), prof: new Bucket(0.5, 3), ids: new Bucket(0.5, 3), misc: new Bucket(10, 30), duo: new Bucket(8, 16) } }; }
+  adoptAll() {      // after the object slept: rebuild the sessions from what each socket remembered
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment(), s = this.fresh(ws);
+      if (a && a.id) Object.assign(s, { state: 'in', id: a.id, kh: a.kh, kid: kidOf(a.kh), name: a.name, look: a.look, role: a.role, muted: !!a.muted, joined: a.joined, np: true, x: 0, y: 0, dir: 'down', mv: false, seat: null, lock: null, emote: null });
+      this.sess.set(ws, s);
+      const seq = parseInt(String(s.id || '').slice(1), 36); if (seq >= this.seq) this.seq = seq + 1;
+    }
+    this.elect(true);
+  }
+  keep(s) { try { s.ws.serializeAttachment({ s: 'in', id: s.id, kh: s.kh, name: s.name, look: s.look, role: s.role, muted: s.muted, joined: s.joined }); } catch (e) { /* closed */ } }
+  send(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { /* closed */ } }
+  bcast(o, except) { const t = JSON.stringify(o); for (const [ws, s] of this.sess) if (s.state === 'in' && ws !== except) this.send(ws, t); }
+  online() { return [...this.sess.values()].filter(s => s.state === 'in'); }
+  byId(id) { for (const s of this.sess.values()) if (s.state === 'in' && s.id === id) return s; return null; }
+  byKh(kh) { for (const s of this.sess.values()) if (s.state === 'in' && s.kh === kh) return s; return null; }
+  pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
+  infoOf(admin) {
+    const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
+    if (admin) o.invite = m.invite;
+    return o;
+  }
+  grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
+  addLog(by, a, to, why) { this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true; }
+
+  deny(ws, code, msg) { this.send(ws, { t: 'err', code, msg }); setTimeout(() => { try { ws.close(4002, code); } catch (e) { /* gone */ } }, 80); }
+
+  async webSocketMessage(ws, data) {
+    if (!this.meta || typeof data !== 'string' || data.length > 700000) return;
+    let s = this.sess.get(ws); if (!s) { s = this.fresh(ws); this.sess.set(ws, s); }
+    let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+    s.last = Date.now();
+    try {
+      if (s.state === 'new') { if (m.t === 'hello') await this.hello(ws, s, m); return; }
+      if (s.state !== 'in') return;
+      this.onMsg(ws, s, m);
+    } catch (e) { console.error('room', m.t, e && e.stack || e); }
+  }
+  webSocketClose(ws) { this.drop(ws); }
+  webSocketError(ws) { this.drop(ws); }
+
+  async hello(ws, s, m) {
+    s.state = 'auth';
+    const meta = this.meta;
+    if (m.proto !== PROTO) return this.deny(ws, 'proto', 'This server speaks a different version of Blockhaven online play. Refresh the game and try again.');
+    if (typeof m.key !== 'string' || !KEY_RE.test(m.key)) return this.deny(ws, 'key', 'Your player key is not valid');
+    const kh = await sha256hex(m.key);
+    if (!this.meta || !this.sess.has(ws)) return;
+    const name = cleanText(m.name, 16, 'Guest'), look = cleanLook(m.look), now = Date.now();
+    const ban = [...this.sql.exec('SELECT * FROM bans WHERE kh=?', kh)][0];
+    if (ban) { this.send(ws, { t: 'ban', why: ban.why || '' }); setTimeout(() => { try { ws.close(4003, 'banned'); } catch (e) { /* gone */ } }, 80); return; }
+    let mem = this.member(kh); const isOwner = kh === meta.owner;
+    const role = isOwner ? 'owner' : (mem && !mem.pend ? mem.role : null), rank = rankOf(role || 'visitor');
+    if (rank < 2) {
+      const noteAttempt = () => { if (mem) this.sql.exec('UPDATE members SET name=?, seen=? WHERE kh=?', name, now, kh); else this.sql.exec('INSERT INTO members (kh, name, role, seen, first, pend) VALUES (?, ?, ?, ?, ?, 1)', kh, name, 'visitor', now, now); this.syncStaff(); };
+      if (meta.locked) return this.deny(ws, 'locked', 'This server is locked right now. Try again later.');
+      if (meta.wl && !(mem && mem.wl)) { noteAttempt(); return this.deny(ws, 'wl', 'Only players on the owner\'s list can join this world.'); }
+      if (!meta.public && !(mem && !mem.pend) && m.invite !== meta.invite) return this.deny(ws, 'private', 'This world is private. Ask its owner for an invite link.');
+      if (this.online().length >= meta.max) return this.deny(ws, 'full', 'This world is full (' + meta.max + ' players).');
+    }
+    const other = this.byKh(kh);
+    if (other) { this.send(other.ws, { t: 'closed', why: 'You joined this world from somewhere else' }); this.drop(other.ws); try { other.ws.close(4004, 'replaced'); } catch (e) { /* gone */ } }
+    let finalRole = role;
+    if (!finalRole) finalRole = meta.defaultRole;
+    if (mem) this.sql.exec('UPDATE members SET name=?, seen=?, pend=0, role=? WHERE kh=?', name, now, finalRole, kh);
+    else { this.sql.exec('INSERT INTO members (kh, name, role, seen, first) VALUES (?, ?, ?, ?, ?)', kh, name, finalRole, now, now); mem = { muted: 0 }; }
+    Object.assign(s, { state: 'in', id: 'p' + (this.seq++).toString(36), kh, kid: kidOf(kh), name, look, role: finalRole, muted: !!(mem && mem.muted), joined: now, np: true, x: 0, y: 0, dir: 'down', mv: false, seat: null, lock: null, emote: null });
+    this.keep(s); this.elect();
+    this.send(ws, { t: 'welcome', id: s.id, role: s.role, room: this.infoOf(rankOf(s.role) >= 3), leader: this.leaderId, players: this.online().filter(o => o !== s).map(o => this.pub(o)), world: this.world.snapshot(this.meta.nextId), night: !!meta.night, weather: meta.weather, wind: this.wind, npc: this.npc, ids: this.grant(), cv: CV });
+    this.bcast({ t: 'join', p: this.pub(s) }, ws);
+    this.syncStaff(); this.touchRegistry(); this.schedule(); this.timers();
+  }
+
+  drop(ws) {
+    const s = this.sess.get(ws); if (!s) return; this.sess.delete(ws);
+    const was = s.state === 'in'; s.state = 'gone';
+    if (was) {
+      this.posDirty.delete(s);
+      try { if (this.meta) this.sql.exec('UPDATE members SET seen=? WHERE kh=?', Date.now(), s.kh); } catch (e) { /* storage gone */ }
+      this.bcast({ t: 'leave', id: s.id }); this.elect(); this.syncStaff(); this.touchRegistry(); this.timers();
+      if (!this.online().length) this.persist();
+    }
+  }
+  elect(quiet) {
+    const on = this.online().sort((a, b) => a.joined - b.joined), id = on.length ? on[0].id : null;
+    if (id !== this.leaderId) { this.leaderId = id; if (!quiet && id) this.bcast({ t: 'leader', id }); }
+  }
+
+  // ---- messages from a player ------------------------------------------------------------------------------------------------
+  onMsg(ws, s, m) {
+    const rank = rankOf(s.role);
+    switch (m.t) {
+      case 'pos': return this.onPos(s, m);
+      case 'chat': return this.onChat(ws, s, m);
+      case 'ops': return this.onOps(ws, s, m);
+      case 'prof': return this.onProf(s, m);
+      case 'ids': if (s.bk.ids.take()) this.send(ws, { t: 'ids', ...(() => { const [a, b] = this.grant(); return { a, b }; })() }); return;
+      case 'night': if (rank >= 1 && s.bk.misc.take()) { this.meta.night = !!m.v; this.saveMeta(); this.bcast({ t: 'night', v: this.meta.night }); } return;
+      case 'weather': if (rank >= 1 && WEATHER.includes(m.v) && s.bk.misc.take()) { this.meta.weather = m.v; this.saveMeta(); this.bcast({ t: 'weather', v: m.v }); } return;
+      case 'wind': {
+        if (s.id !== this.leaderId || !m.w || typeof m.w !== 'object' || !s.bk.misc.take()) return;
+        const w = {}; for (const k of ['dx', 'dy', 's', 'ox', 'oy']) w[k] = num(m.w[k], -1e6, 1e6);
+        this.wind = w; this.bcast({ t: 'wind', w }, ws); return;
+      }
+      case 'npc': {
+        if (s.id !== this.leaderId || !m.d || typeof m.d !== 'object') return;
+        const txt = JSON.stringify(m.d); if (txt.length > 90000) return;
+        this.npc = m.d; this.bcast({ t: 'npc', d: m.d }, ws); return;
+      }
+      case 'duo': {
+        if (typeof m.to !== 'string' || !s.bk.duo.take()) return;
+        const to = this.byId(m.to); if (!to) return;
+        const o = { ...m, from: s.id, to: m.to }; if (JSON.stringify(o).length > 2000) return;
+        this.send(to.ws, o); return;
+      }
+      case 'adm': return this.onAdm(ws, s, m);
+      case 'bye': this.drop(ws); try { ws.close(1000, 'bye'); } catch (e) { /* gone */ } return;
+    }
+  }
+
+  onPos(s, m) {
+    if (!s.bk.pos.take()) return;
+    const W = this.world.w * TILE, H = this.world.h * TILE;
+    s.x = num(m.x, 0, W, s.x); s.y = num(m.y, 0, H, s.y);
+    s.dir = DIRS.includes(m.dir) ? m.dir : 'down'; s.mv = !!m.mv; s.np = false;
+    s.seat = this.small(m.seat, 400); s.lock = m.lock && typeof m.lock === 'object' && typeof m.lock.anim === 'string' ? { anim: cleanText(m.lock.anim, 30) } : null;
+    const e = m.emote; s.emote = null;
+    if (e && typeof e.id === 'string' && Number.isFinite(e.n)) { s.emote = { id: e.id.slice(0, 40), n: e.n }; if (typeof e.with === 'string') { s.emote.with = e.with.slice(0, 16); s.emote.role = e.role === 1 ? 1 : 0; s.emote.side = e.side === 1 ? 1 : -1; } }
+    this.posDirty.add(s);
+  }
+  small(v, max) { if (!v || typeof v !== 'object') return null; const c = cleanState(v); return c && JSON.stringify(c).length <= max ? c : null; }
+  flushPositions() {
+    if (!this.posDirty.size) return;
+    const l = [...this.posDirty].filter(s => s.state === 'in').map(s => ({ id: s.id, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, muted: !!s.muted }));
+    this.posDirty.clear(); if (l.length) this.bcast({ t: 'p', l });
+  }
+  onChat(ws, s, m) {
+    const text = cleanText(m.text, 140); if (!text) return;
+    if (s.muted) return this.send(ws, { t: 'sys', text: 'You are muted in this world' });
+    if (!s.bk.chat.take()) return this.send(ws, { t: 'sys', text: 'Slow down a little' });
+    this.bcast({ t: 'chat', from: s.id, name: s.name, role: s.role, text }, ws);
+  }
+  onProf(s, m) {
+    if (!s.bk.prof.take()) return;
+    const name = cleanText(m.name, 16, s.name), look = cleanLook(m.look) || s.look;
+    if (name === s.name && JSON.stringify(look) === JSON.stringify(s.look)) return;
+    s.name = name; s.look = look; this.keep(s);
+    this.sql.exec('UPDATE members SET name=? WHERE kh=?', name, s.kh);
+    this.bcast({ t: 'prof', id: s.id, name, look }, s.ws); this.syncStaff();
+  }
+
+  // ---- building: the rules ---------------------------------------------------------------------------------------------------
+  onOps(ws, s, m) {
+    const seq = m.seq, d = m.d, W = this.world, rank = rankOf(s.role);
+    const ack = fix => this.send(ws, fix ? { t: 'ack', seq, fix } : { t: 'ack', seq });
+    if (!d || typeof d !== 'object') return ack(null);
+    let n = 0; for (const k of ['i', 'e', 'r', 'f']) if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) n += Object.keys(d[k]).length;
+    if (!n) return ack(null);
+    const fix = { i: {}, e: {}, r: {}, f: {} }, acc = { i: {}, e: {}, r: {}, f: {} }; let nfix = 0, nacc = 0;
+    const authoritative = (k, id) => { const o = k === 'f' ? W.floors.get(id) : W.get(k, +id); return o ? (k === 'f' ? o : clone(o)) : null; };
+    const refuse = (k, id) => { fix[k][id] = authoritative(k, id); nfix++; };
+    if (n > 1300 || !s.bk.ops.take(n)) { for (const k of ['i', 'e', 'r', 'f']) for (const id of Object.keys(d[k] || {}).slice(0, 1300)) refuse(k, id); return ack(fix); }
+    const canBuild = rank >= 1 && (!this.meta.frozen || rank >= 3);
+    for (const k of ['i', 'e', 'r']) {
+      const src = d[k]; if (!src || typeof src !== 'object') continue;
+      const ents = Object.entries(src).sort((a, b) => (a[1] === null ? 0 : 1) - (b[1] === null ? 0 : 1));
+      for (const [sid, v] of ents) {
+        const id = Number(sid); if (!Number.isSafeInteger(id) || id < 1 || id >= 2147483647) continue;
+        const cur = W.get(k, id);
+        if (v === null) {
+          if (!canBuild) { if (cur) refuse(k, id); continue; }
+          if (cur) { this.removeEntity(k, id); acc[k][id] = null; nacc++; }
+          continue;
+        }
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { refuse(k, id); continue; }
+        if (!canBuild) {                                           // visitors may only use things: change the state of something that exists
+          const keys = Object.keys(v).filter(f => f !== 'id');
+          const st = keys.length === 1 && keys[0] === 'state' ? cleanState(v.state) : null;
+          if (!cur || !st || k === 'r') { if (keys.length) refuse(k, id); continue; }
+          if (JSON.stringify(cur.state) !== JSON.stringify(st)) { cur.state = st; this.dirty[k].add(id); acc[k][id] = { state: st }; nacc++; }
+          continue;
+        }
+        let c;
+        if (cur) {
+          c = W.cleanEntity(k, id, v, cur);
+          if (!c || !this.allowed(k, c, cur, fix, acc)) { refuse(k, id); continue; }
+          const patch = {}; for (const f of Object.keys(c)) if (f !== 'id' && JSON.stringify(c[f]) !== JSON.stringify(cur[f])) patch[f] = c[f];
+          if (!Object.keys(patch).length) continue;
+          this.putEntity(k, c); acc[k][id] = patch; nacc++;
+        } else {
+          if (id >= this.meta.nextId) { refuse(k, id); continue; }
+          c = W.cleanEntity(k, id, v, null);
+          if (!c || !this.allowed(k, c, null, fix, acc)) { refuse(k, id); continue; }
+          this.putEntity(k, c); acc[k][id] = c; nacc++;
+        }
+      }
+    }
+    if (d.f && typeof d.f === 'object') {
+      for (const [key, v] of Object.entries(d.f)) {
+        const mm = /^(\d+),(\d+)$/.exec(key);
+        if (!canBuild || !mm || !W.inBounds(+mm[1], +mm[2]) || (v !== null && !FLOORS.includes(v))) { refuse('f', key); continue; }
+        if (v === 'water' && W.waterBlocked([[+mm[1], +mm[2]]])) { refuse('f', key); continue; }
+        if (v === null) { if (W.floors.delete(key)) { this.dirty.f.add(key); acc.f[key] = null; nacc++; } }
+        else if (W.floors.get(key) !== v) { W.floors.set(key, v); this.dirty.f.add(key); acc.f[key] = v; nacc++; }
+      }
+    }
+    if (nacc) this.bcast({ t: 'ops', d: this.trim(acc) }, ws);
+    ack(nfix ? this.trim(fix) : null);
+    this.persistLater();
+  }
+  trim(o) { const r = {}; for (const k of Object.keys(o)) if (Object.keys(o[k]).length) r[k] = o[k]; return r; }
+  allowed(k, c, cur, fix, acc) {
+    const W = this.world;
+    if (k === 'i') { if (!cur && W.items.size >= LIMITS.items) return false; return W.canPlace(c, c.id); }
+    if (k === 'e') {
+      if (!cur && W.edges.size >= LIMITS.edges) return false;
+      const at = W.emap.get(c.o + c.x + ',' + c.y);
+      if (at !== undefined && at !== c.id) { this.removeEntity('e', at); acc.e[at] = null; fix.e[at] = null; }   // an edge already there is replaced, as in the game
+      return true;
+    }
+    if (!cur && W.rooms.size >= LIMITS.rooms) return false;
+    return true;
+  }
+  putEntity(k, c) { if (k === 'i') this.world.putItem(c); else if (k === 'e') this.world.putEdge(c); else this.world.rooms.set(c.id, c); this.dirty[k].add(c.id); }
+  removeEntity(k, id) { if (k === 'i') this.world.dropItem(id); else if (k === 'e') this.world.dropEdge(id); else this.world.rooms.delete(id); this.dirty[k].add(id); }
+  persistLater() { this.schedule(); }
+
+  // ---- moderation ------------------------------------------------------------------------------------------------------------
+  target(m) {
+    if (typeof m.id === 'string') { const s = this.byId(m.id); if (s) return { kh: s.kh, kid: s.kid, name: s.name, role: s.role, sess: s }; }
+    const r = this.memberByKid(m.k); if (!r) return null;
+    const s = this.byKh(r.kh); return { kh: r.kh, kid: kidOf(r.kh), name: r.name, role: r.kh === this.meta.owner ? 'owner' : r.role, sess: s };
+  }
+  onAdm(ws, s, m) {
+    const a = String(m.a || ''), rank = rankOf(s.role);
+    const reply = (ok, msg, extra) => this.send(ws, { t: 'admr', a, ok, msg: msg || '', ...(extra || {}) });
+    if (rank < 2) return reply(false, 'You are not allowed to do that');
+    if (!s.bk.adm.take()) return reply(false, 'Slow down a little');
+    const meta = this.meta, tg = ['kick', 'ban', 'mute', 'role', 'wladd', 'transfer'].includes(a) ? this.target(m) : null;
+    const needTarget = () => { if (!tg) { reply(false, 'That player was not found'); return false; } if (tg.kh === s.kh) { reply(false, 'That is you'); return false; } if (rankOf(tg.role) >= rank) { reply(false, 'You can only do that to players below your own role'); return false; } return true; };
+    const why = cleanText(m.why, 80);
+    switch (a) {
+      case 'staff': this.syncStaff(s); return reply(true);
+      case 'kick': {
+        if (!needTarget()) return;
+        if (!tg.sess) return reply(false, tg.name + ' is not online');
+        this.addLog(s.name, 'kick', tg.name, why); this.send(tg.sess.ws, { t: 'kick', why: 'You were removed from this world' + (why ? ': ' + why : '') });
+        const ws2 = tg.sess.ws; this.drop(ws2); setTimeout(() => { try { ws2.close(4001, 'kicked'); } catch (e) { /* gone */ } }, 100);
+        return reply(true, tg.name + ' was kicked');
+      }
+      case 'ban': {
+        if (!needTarget()) return;
+        this.sql.exec('INSERT OR REPLACE INTO bans (kh, name, why, at, by) VALUES (?, ?, ?, ?, ?)', tg.kh, tg.name, why, Date.now(), s.name);
+        this.addLog(s.name, 'ban', tg.name, why);
+        if (tg.sess) { this.send(tg.sess.ws, { t: 'ban', why }); const ws2 = tg.sess.ws; this.drop(ws2); setTimeout(() => { try { ws2.close(4003, 'banned'); } catch (e) { /* gone */ } }, 100); }
+        this.syncStaff(); return reply(true, tg.name + ' was banned');
+      }
+      case 'unban': {
+        if (rank < 3) return reply(false, 'Only admins can lift a ban');
+        const r = typeof m.k === 'string' && /^[0-9a-f]{12}$/.test(m.k) ? [...this.sql.exec('SELECT * FROM bans WHERE substr(kh,1,12)=?', m.k)][0] : null;
+        if (!r) return reply(false, 'That ban was not found');
+        this.sql.exec('DELETE FROM bans WHERE kh=?', r.kh); this.addLog(s.name, 'unban', r.name); this.syncStaff(); return reply(true, r.name + ' can join again');
+      }
+      case 'mute': {
+        if (!needTarget()) return;
+        const on = !!m.on; this.sql.exec('UPDATE members SET muted=? WHERE kh=?', on ? 1 : 0, tg.kh);
+        if (tg.sess) { tg.sess.muted = on; this.keep(tg.sess); this.bcast({ t: 'mute', id: tg.sess.id, on }); this.send(tg.sess.ws, { t: 'sys', text: on ? 'You were muted' : 'You can chat again' }); }
+        this.addLog(s.name, on ? 'mute' : 'unmute', tg.name); this.syncStaff(); return reply(true, tg.name + (on ? ' was muted' : ' can chat again'));
+      }
+      case 'role': {
+        const role = String(m.role || '');
+        if (!['visitor', 'builder', 'mod', 'admin'].includes(role)) return reply(false, 'Unknown role');
+        if (!needTarget()) return;
+        if (rankOf(role) >= rank) return reply(false, 'You can only give roles below your own');
+        this.sql.exec('UPDATE members SET role=? WHERE kh=?', role, tg.kh);
+        if (tg.sess) { tg.sess.role = role; this.keep(tg.sess); this.bcast({ t: 'role', id: tg.sess.id, role }); }
+        this.addLog(s.name, 'role ' + role, tg.name); this.syncStaff(); return reply(true, tg.name + ' is now ' + role);
+      }
+      case 'wladd': case 'wlrem': {
+        if (rank < 3) return reply(false, 'Only admins can change the list');
+        const r = this.memberByKid(m.k) || (typeof m.id === 'string' && this.byId(m.id) ? this.member(this.byId(m.id).kh) : null);
+        if (!r) return reply(false, 'That player was not found');
+        const add = a === 'wladd'; this.sql.exec('UPDATE members SET wl=?, pend=? WHERE kh=?', add ? 1 : 0, add ? 0 : r.pend, r.kh);
+        this.addLog(s.name, add ? 'allow' : 'unallow', r.name); this.syncStaff(); return reply(true, r.name + (add ? ' may join' : ' was taken off the list'));
+      }
+      case 'wl': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.wl = !!m.on; this.saveMeta(); this.addLog(s.name, meta.wl ? 'list on' : 'list off'); this.pushSettings(); return reply(true, meta.wl ? 'Only listed players can join now' : 'Anyone with access can join'); }
+      case 'lock': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.locked = !!m.on; this.saveMeta(); this.addLog(s.name, meta.locked ? 'lock' : 'unlock'); this.pushSettings(); return reply(true, meta.locked ? 'Locked: nobody new can join' : 'Unlocked'); }
+      case 'freeze': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.frozen = !!m.on; this.saveMeta(); this.addLog(s.name, meta.frozen ? 'freeze' : 'unfreeze'); this.pushSettings(); return reply(true, meta.frozen ? 'Building is frozen for everyone below admin' : 'Building is open again'); }
+      case 'settings': {
+        if (rank < 3) return reply(false, 'Only admins can change settings');
+        if (typeof m.name === 'string') meta.name = cleanText(m.name, 40, meta.name);
+        if (typeof m.desc === 'string') meta.desc = cleanText(m.desc, 140);
+        if (typeof m.public === 'boolean') meta.public = m.public;
+        if (Number.isInteger(m.max)) meta.max = Math.min(MAX_CAP, Math.max(2, m.max));
+        if (m.defaultRole === 'visitor' || m.defaultRole === 'builder') meta.defaultRole = m.defaultRole;
+        this.saveMeta(); this.addLog(s.name, 'settings'); this.pushSettings(); this.touchRegistry(true); return reply(true, 'Settings saved');
+      }
+      case 'invite': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.invite = randomInvite(); this.saveMeta(); this.addLog(s.name, 'new invite'); this.pushSettings(); return reply(true, 'New invite link made. Old links no longer work for new players.'); }
+      case 'transfer': {
+        if (rank < 4) return reply(false, 'Only the owner can give the world away');
+        if (!tg) return reply(false, 'That player was not found'); if (tg.kh === s.kh) return reply(false, 'That is you');
+        meta.owner = tg.kh; meta.ownerName = tg.name; this.saveMeta();
+        this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'owner', tg.kh); this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'admin', s.kh);
+        for (const [x, r] of [[tg.sess, 'owner'], [s, 'admin']]) if (x) { x.role = r; this.keep(x); this.bcast({ t: 'role', id: x.id, role: r }); }
+        this.addLog(s.name, 'transfer', tg.name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true); return reply(true, tg.name + ' now owns this world');
+      }
+      case 'save': { if (rank < 3) return reply(false, 'Only admins can do that'); this.persist(); return reply(true, 'World saved'); }
+      case 'export': { if (rank < 3) return reply(false, 'Only admins can do that'); return reply(true, '', { world: this.world.snapshot(meta.nextId), name: meta.name }); }
+      case 'reset': {
+        if (rank < 3) return reply(false, 'Only admins can reset the world');
+        if (m.confirm !== true) return reply(false, 'Not confirmed');
+        const w = new World(catalog, meta.w, meta.h); let st = { kept: 0, dropped: 0 };
+        if (typeof m.world === 'string' && m.world) { if (m.world.length > 3000000) return reply(false, 'That world is too big'); st = w.load(m.world); }
+        this.world = w; meta.nextId = Math.max(meta.nextId, w.maxId() + 1); this.writeAll();
+        const snap = this.world.snapshot(meta.nextId);
+        for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: s.name, ids: this.grant() });
+        this.addLog(s.name, 'reset'); return reply(true, 'The world was reset', st);
+      }
+      case 'delete': {
+        if (rank < 4) return reply(false, 'Only the owner can delete the world');
+        if (m.confirm !== true) return reply(false, 'Not confirmed');
+        const id = meta.id; this.send(ws, { t: 'admr', a, ok: true, msg: 'World deleted' });
+        this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).remove(id).catch(() => {});
+        this.destroy(); return;
+      }
+      default: return reply(false, 'Unknown action');
+    }
+  }
+  pushSettings() { for (const o of this.online()) this.send(o.ws, { t: 'settings', room: this.infoOf(rankOf(o.role) >= 3) }); }
+  syncStaff(only) {
+    const targets = only ? [only] : this.online().filter(o => rankOf(o.role) >= 2); if (!targets.length) return;
+    const on = new Map(this.online().map(o => [o.kh, o.id]));
+    const members = [...this.sql.exec('SELECT kh, name, role, seen, muted, wl, pend FROM members ORDER BY seen DESC LIMIT 300')].map(r => ({ k: kidOf(r.kh), name: r.name, role: r.kh === this.meta.owner ? 'owner' : r.role, seen: r.seen, muted: !!r.muted, wl: !!r.wl, pend: !!r.pend, id: on.get(r.kh) || null }));
+    const bans = [...this.sql.exec('SELECT kh, name, why, at, by FROM bans ORDER BY at DESC LIMIT 200')].map(r => ({ k: kidOf(r.kh), name: r.name, why: r.why, at: r.at, by: r.by }));
+    const msg = JSON.stringify({ t: 'staff', members, bans, log: this.log.slice(-30).reverse() });
+    for (const o of targets) this.send(o.ws, msg);
+  }
+
+  // ---- housekeeping ----------------------------------------------------------------------------------------------------------
+  touchRegistry(force) {
+    if (!this.meta) return;
+    const n = this.online().length, now = Date.now();
+    if (!force && n === this.lastPlayers && now - this.lastTouch < 300000) return;
+    const go = () => {
+      this.touchT = 0; if (!this.meta) return;
+      this.lastTouch = Date.now(); this.lastPlayers = this.online().length; const m = this.meta;
+      this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).touch(m.id, { name: m.name, descr: m.desc, pub: m.public ? 1 : 0, max: m.max, players: this.lastPlayers, owner: m.ownerName, locked: m.locked ? 1 : 0, wl: m.wl ? 1 : 0, defrole: m.defaultRole }).catch(() => {});
+    };
+    if (force || now - this.lastTouch > 8000) go(); else if (!this.touchT) this.touchT = setTimeout(go, 8000 - (now - this.lastTouch));
+  }
+  timers() {   // positions go out in batches ten times a second, only while somebody else is there to see them
+    const need = this.online().length >= 2;
+    if (need && !this.iv) this.iv = setInterval(() => { try { this.flushPositions(); if (++this.tick % 30 === 0) this.persist(); } catch (e) { console.error(e); } }, 100);
+    else if (!need && this.iv) { clearInterval(this.iv); this.iv = 0; }
+  }
+  schedule() { this.ctx.storage.getAlarm().then(a => { if (!a) this.ctx.storage.setAlarm(Date.now() + 3000); }).catch(() => {}); }
+  async alarm() {
+    if (!this.meta) return;
+    const now = Date.now();
+    this.persist(); this.timers();
+    for (const [ws, s] of [...this.sess]) {
+      if (s.state !== 'in') { if (now - s.t > 15000) { this.drop(ws); try { ws.close(4008, 'timeout'); } catch (e) { /* gone */ } } continue; }
+      let ts = 0; try { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws); ts = a ? a.getTime() : 0; } catch (e) { /* none */ }
+      if (now - Math.max(s.last, ts) > 50000) { this.drop(ws); try { ws.close(4009, 'idle'); } catch (e) { /* gone */ } }
+    }
+    this.touchRegistry();
+    if (this.online().length || [...this.sess.values()].length || Object.values(this.dirty).some(x => x.size) || this.metaDirty) await this.ctx.storage.setAlarm(Date.now() + 3000);
+  }
+}

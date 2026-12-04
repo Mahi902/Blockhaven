@@ -1,0 +1,24 @@
+{
+  // Blockhaven cloud server. Deploy it for free from your own Cloudflare account (see README.md or the in-game guide).
+  "name": "blockhaven-server",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "Room" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room", "Registry"] }
+  ],
+  // Every 2 hours a server that has public worlds announces its address so the in-game browser can list them.
+  "triggers": { "crons": ["0 */2 * * *"] },
+  "vars": {
+    "SERVER_NAME": "My Blockhaven Server",
+    "MAX_WORLDS": "25",
+    "MAX_PER_PLAYER": "5",
+    "ANNOUNCE": "true",
+    "CREATE_KEY": ""
+  }
+}

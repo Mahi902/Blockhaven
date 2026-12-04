@@ -1,0 +1,155 @@
+// End-to-end test of the cloud server: starts `wrangler dev` (or uses SERVER_URL), then plays through joining, building, validation, moderation and persistence.
+// Run:  cd server && npm install && npm test
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { mkdtempSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..');
+const PORT = 8799, HOST = 'localhost:' + PORT, BASE = 'http://' + HOST;
+const persist = mkdtempSync(path.join(tmpdir(), 'bh-test-'));
+let proc = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function start() {
+  if (process.env.SERVER_URL) return;
+  const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
+  proc = spawn(bin, ['dev', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
+  throw new Error('wrangler dev did not start:\n' + log.slice(-2000));
+}
+async function stop() { if (proc) { proc.kill('SIGINT'); await sleep(800); proc.kill('SIGKILL'); proc = null; } }
+
+const post = async (p, b) => { const r = await fetch(BASE + p, { method: 'POST', body: JSON.stringify(b) }); return { s: r.status, j: await r.json() }; };
+const get = async p => { const r = await fetch(BASE + p); return { s: r.status, j: await r.json() }; };
+const master = () => randomBytes(32).toString('hex');
+const keyFor = (m, host) => createHash('sha256').update(m + '|' + host).digest('hex');   // any 64 hex chars are fine for the server
+
+class Client {
+  constructor(name, key) { this.name = name; this.key = key || master(); this.msgs = []; this.waiters = []; this.closed = null; }
+  async connect(room, invite, extra = {}) {
+    this.ws = new WebSocket('ws://' + HOST + '/ws/' + room);
+    this.ws.on('message', d => { const s = d.toString(); if (s === 'pong') { this.pong = true; return; } const m = JSON.parse(s); let used = false; this.waiters = this.waiters.filter(w => { if (used) return true; used = w(m); return !used; }); if (!used) this.msgs.push(m); });
+    this.ws.on('close', (c) => { this.closed = c; });
+    await new Promise((res, rej) => { this.ws.on('open', res); this.ws.on('error', rej); });
+    this.send({ t: 'hello', proto: 1, key: this.key, name: this.name, look: { shirt: '#fff' }, invite: invite || '', v: '2.97', ...extra });
+    return this;
+  }
+  send(o) { this.ws.send(JSON.stringify(o)); }
+  wait(pred, ms = 4000) { const hit = this.msgs.find(pred); if (hit) { this.msgs.splice(this.msgs.indexOf(hit), 1); return Promise.resolve(hit); } return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout waiting for message; got ' + JSON.stringify(this.msgs.map(m => m.t)))), ms); this.waiters.push(m => { if (pred(m)) { clearTimeout(t); res(m); return true; } return false; }); }); }
+  type(t, ms) { return this.wait(m => m.t === t, ms); }
+  async adm(a, p = {}) { this.send({ t: 'adm', a, ...p }); return this.wait(m => m.t === 'admr' && m.a === a); }
+  close() { try { this.ws.close(); } catch (e) { /* ignore */ } }
+}
+let passed = 0; const ok = (name) => { passed++; console.log('  ok  ' + name); };
+
+try {
+  await start();
+  console.log('server up');
+  const info = (await get('/api/info')).j; assert.equal(info.blockhaven, 1); ok('info');
+
+  // ---- create + browse
+  const ownerM = master(), ownerKey = keyFor(ownerM, HOST);
+  let r = await post('/api/rooms', { key: ownerKey, name: 'Test World', desc: 'hi', public: true, max: 3, defaultRole: 'builder', ownerName: 'Owner' });
+  assert.equal(r.s, 200, JSON.stringify(r.j)); const ROOM = r.j.id, INVITE = r.j.invite; assert.match(ROOM, /^[A-HJ-NP-Z2-9]{8}$/); ok('create world');
+  r = await post('/api/rooms', { key: ownerKey, name: 'x', ownerName: 'Owner' }); assert.equal(r.s, 400); ok('create refuses a short name');
+  assert.equal((await get('/api/rooms')).j.rooms.some(x => x.id === ROOM), true); ok('public world is listed');
+  const priv = (await post('/api/rooms', { key: ownerKey, name: 'Private One', public: false, max: 4, defaultRole: 'visitor', ownerName: 'Owner' })).j;
+  assert.equal((await get('/api/rooms')).j.rooms.some(x => x.id === priv.id), false); ok('private world is not listed');
+  assert.equal((await get('/api/room/' + ROOM)).j.name, 'Test World'); assert.equal((await get('/api/room/ZZZZZZZZ')).s, 404); ok('room info / missing room');
+
+  // ---- joining
+  const owner = await new Client('Owner', ownerKey).connect(ROOM);
+  const w1 = await owner.type('welcome'); assert.equal(w1.role, 'owner'); assert.equal(w1.room.invite.length > 5, true); assert.ok(w1.ids[1] > w1.ids[0]); assert.equal(JSON.parse(w1.world).w, 40); ok('owner joins as owner and gets ids');
+  const bob = await new Client('Bob').connect(ROOM); const wb = await bob.type('welcome'); assert.equal(wb.role, 'builder'); assert.equal(wb.room.invite, undefined); assert.equal(wb.players.length, 1);
+  const j = await owner.type('join'); assert.equal(j.p.name, 'Bob'); assert.equal(j.p.role, 'builder'); ok('guest joins; owner is told; invite hidden from guests');
+  assert.equal(wb.leader, w1.leader); ok('one leader');
+
+  // ---- positions
+  bob.send({ t: 'pos', x: 100, y: 120, dir: 'left', mv: true }); const p = await owner.wait(m => m.t === 'p' && m.l.some(u => u.id === wb.id));
+  assert.equal(p.l.find(u => u.id === wb.id).x, 100); bob.send({ t: 'pos', x: 99999, y: -5, dir: 'sideways' }); const p2 = await owner.wait(m => m.t === 'p' && m.l.some(u => u.id === wb.id && u.x === 1920)); assert.equal(p2.l[0].y, 0); assert.equal(p2.l[0].dir, 'down'); ok('movement is relayed and clamped');
+
+  // ---- building + validation
+  let seq = 0; const myId = () => wb.ids[0]++ ;
+  const i1 = myId(); bob.send({ t: 'ops', seq: ++seq, d: { i: { [i1]: { id: i1, type: 'bed', x: 5, y: 5, rot: 0, color: 'red', state: {} } } } });
+  const a1 = await bob.type('ack'); assert.equal(a1.fix, undefined); const o1 = await owner.type('ops'); assert.equal(o1.d.i[i1].type, 'bed'); ok('a valid item is accepted and relayed');
+  const i2 = myId(); bob.send({ t: 'ops', seq: ++seq, d: { i: { [i2]: { id: i2, type: 'bed', x: 5, y: 5, rot: 0, color: 'red', state: {} } } } });
+  const a2 = await bob.type('ack'); assert.equal(a2.fix.i[i2], null); ok('overlapping item is refused and reverted');
+  const i3 = myId(); bob.send({ t: 'ops', seq: ++seq, d: { i: { [i3]: { id: i3, type: 'nonsense', x: 1, y: 1, rot: 0, color: 'red' } } } });
+  assert.equal((await bob.type('ack')).fix.i[i3], null); ok('unknown furniture is refused');
+  bob.send({ t: 'ops', seq: ++seq, d: { i: { 99999999: { id: 99999999, type: 'chair', x: 1, y: 1, rot: 0, color: 'red' } } } });
+  assert.equal((await bob.type('ack')).fix.i[99999999], null); ok('an id that was never granted is refused');
+  const i4 = myId(); bob.send({ t: 'ops', seq: ++seq, d: { i: { [i4]: { id: i4, type: 'chair', x: 500, y: 1, rot: 0, color: 'red' } } } });
+  assert.equal((await bob.type('ack')).fix.i[i4], null); ok('out of bounds is refused');
+  bob.send({ t: 'ops', seq: ++seq, d: { i: { [i1]: { x: 9, y: 9 } } } }); assert.equal((await bob.type('ack')).fix, undefined); const mv = await owner.type('ops'); assert.deepEqual(mv.d.i[i1], { x: 9, y: 9 }); ok('moving an item sends only the change');
+  const e1 = myId(); bob.send({ t: 'ops', seq: ++seq, d: { e: { [e1]: { id: e1, type: 'wall', o: 'h', x: 2, y: 2, color: 'white', state: {} } }, f: { '3,3': 'brown', '99,99': 'brown' } } });
+  const a5 = await bob.type('ack'); assert.equal(a5.fix.f['99,99'], null); assert.equal(a5.fix.f['3,3'], undefined); const o5 = await owner.type('ops'); assert.equal(o5.d.e[e1].type, 'wall'); assert.equal(o5.d.f['3,3'], 'brown'); ok('walls and floors; bad floor cell refused');
+  const bigger = {}; for (let k = 0; k < 40; k++) { const id = myId(); bigger[id] = { id, type: 'chair', x: k % 40, y: 20 + Math.floor(k / 40), rot: 0, color: 'blue' }; }
+  bob.send({ t: 'ops', seq: ++seq, d: { i: bigger } }); assert.equal((await bob.type('ack')).fix, undefined); ok('a row of 40 items in one go');
+  const evil = myId(); bob.send({ t: 'ops', seq: ++seq, d: { i: { [evil]: { id: evil, type: 'chair', x: 20, y: 2, rot: 0, color: 'red', state: { a: 'x'.repeat(5000) } } } } });
+  assert.equal((await bob.type('ack')).fix.i[evil], null); ok('oversized state is refused');
+  owner.send({ t: 'ops', seq: 1, d: { i: { [i1]: null } } }); await owner.type('ack'); const del = await bob.type('ops'); assert.equal(del.d.i[i1], null); ok('deleting relays');
+
+  // ---- night / weather / chat
+  owner.send({ t: 'night', v: true }); assert.equal((await bob.type('night')).v, true); owner.send({ t: 'weather', v: 'rain' }); assert.equal((await bob.type('weather')).v, 'rain'); owner.send({ t: 'weather', v: 'lava' });
+  bob.send({ t: 'chat', text: '  hello   there \u0007 ' }); const c = await owner.type('chat'); assert.equal(c.text, 'hello there'); assert.equal(c.name, 'Bob'); ok('night, weather, chat (cleaned)');
+
+  // ---- visitor + private + full
+  const pOwner = await new Client('Owner', ownerKey).connect(priv.id); await pOwner.type('welcome');
+  const nope = await new Client('Nobody').connect(priv.id); const er = await nope.type('err'); assert.equal(er.code, 'private'); ok('private world refuses without invite');
+  const vis = await new Client('Vera').connect(priv.id, priv.invite); const wv = await vis.type('welcome'); assert.equal(wv.role, 'visitor'); ok('private world accepts the invite');
+  const v1 = wv.ids[0]; vis.send({ t: 'ops', seq: 1, d: { i: { [v1]: { id: v1, type: 'chair', x: 1, y: 1, rot: 0, color: 'red' } } } }); assert.equal((await vis.type('ack')).fix.i[v1], null); ok('visitor cannot build');
+  vis.send({ t: 'night', v: true }); await sleep(150); assert.equal(vis.msgs.some(m => m.t === 'night'), false); ok('visitor cannot change the sky');
+  pOwner.close(); vis.close();
+  const c3 = await new Client('Cy').connect(ROOM); await c3.type('welcome'); const c4 = await new Client('Di').connect(ROOM); assert.equal((await c4.type('err')).code, 'full'); ok('player limit'); c3.close();
+  await sleep(300);
+
+  // ---- moderation
+  const bobAfter = bob; // bob is builder
+  bob.send({ t: 'adm', a: 'kick', id: 'p1' }); assert.equal((await bob.type('admr')).ok, false); ok('builder cannot moderate');
+  const okick = await owner.adm('role', { id: wb.id, role: 'mod' }); assert.equal(okick.ok, true); assert.equal((await bob.type('role')).role, 'mod'); ok('owner makes a moderator');
+  const st = await bob.type('staff'); assert.ok(st.members.length >= 2); ok('moderator receives the staff list');
+  const carl = await new Client('Carl').connect(ROOM); const wc = await carl.type('welcome');
+  const mu = await bob.adm('mute', { id: wc.id, on: true }); assert.equal(mu.ok, true); carl.send({ t: 'chat', text: 'can you hear me' }); assert.equal((await carl.type('sys')).text.includes('muted'), true); ok('mute stops chat');
+  assert.equal((await bob.adm('role', { id: wc.id, role: 'admin' })).ok, false); ok('moderator cannot promote above themselves');
+  const kk = await bob.adm('kick', { id: wc.id, why: 'testing' }); assert.equal(kk.ok, true); assert.equal((await carl.type('kick')).why.includes('testing'), true); ok('kick');
+  await sleep(300);
+  const carl2 = await new Client('Carl', carl.key).connect(ROOM); const wc2 = await carl2.type('welcome'); ok('a kicked player may come back');
+  assert.equal((await bob.adm('ban', { id: wc2.id, why: 'rude' })).ok, true); await carl2.type('ban'); await sleep(300);
+  const carl3 = await new Client('Carl', carl.key).connect(ROOM); assert.equal((await carl3.type('ban')).why, 'rude'); ok('banned player is refused');
+  const sl = await owner.wait(m => m.t === 'staff' && m.bans.some(b => b.name === 'Carl')); const bn = sl.bans.find(b => b.name === 'Carl'); assert.ok(bn);
+  assert.equal((await bob.adm('unban', { k: bn.k })).ok, false); assert.equal((await owner.adm('unban', { k: bn.k })).ok, true); ok('only admins lift bans');
+  await sleep(200); const carl4 = await new Client('Carl', carl.key).connect(ROOM); await carl4.type('welcome'); carl4.close(); await sleep(300);
+  assert.equal((await owner.adm('lock', { on: true })).ok, true); const late = await new Client('Late').connect(ROOM); assert.equal((await late.type('err')).code, 'locked'); await owner.adm('lock', { on: false }); ok('lock server');
+  assert.equal((await owner.adm('freeze', { on: true })).ok, true);
+  const f1 = myId(); bob.send({ t: 'ops', seq: 51, d: { i: { [f1]: { id: f1, type: 'chair', x: 30, y: 2, rot: 0, color: 'red' } } } }); assert.equal((await bob.type('ack')).fix.i[f1], null);
+  const f2 = w1.ids[0]++; owner.send({ t: 'ops', seq: 52, d: { i: { [f2]: { id: f2, type: 'chair', x: 30, y: 2, rot: 0, color: 'red' } } } }); assert.equal((await owner.type('ack')).fix, undefined);
+  await owner.adm('freeze', { on: false }); ok('freeze building (admins still build)');
+  assert.equal((await owner.adm('wl', { on: true })).ok, true); const st2 = new Client('Walt'); await st2.connect(ROOM); assert.equal((await st2.type('err')).code, 'wl');
+  await sleep(200); const s3 = await owner.wait(m => m.t === 'staff' && m.members.some(x => x.name === 'Walt' && x.pend)); const walt = s3.members.find(x => x.name === 'Walt');
+  assert.equal((await owner.adm('wladd', { k: walt.k })).ok, true); const walt2 = await new Client('Walt', st2.key).connect(ROOM); await walt2.type('welcome'); await owner.adm('wl', { on: false }); ok('whitelist: request, approve, join'); walt2.close();
+  const set = await owner.adm('settings', { name: 'Renamed', desc: 'd', max: 6, public: false, defaultRole: 'visitor' }); assert.equal(set.ok, true); assert.ok(await bob.wait(m => m.t === 'settings' && m.room.name === 'Renamed')); assert.equal((await get('/api/rooms')).j.rooms.some(x => x.id === ROOM), false); ok('settings change, world becomes private');
+  await owner.adm('settings', { public: true, max: 8, defaultRole: 'builder' });
+  const tr = await owner.adm('transfer', { id: wb.id }); assert.equal(tr.ok, true); const rl = await owner.type('role'); ok('transfer ownership (new owner: Bob)');
+  const back = await bob.adm('transfer', { k: (await bob.wait(m => m.t === 'staff' && m.members.some(x => x.name === 'Owner')).catch(() => ({ members: [] }))).members.find(x => x.name === 'Owner')?.k }); assert.equal(back.ok, true); ok('and back');
+  await sleep(200);
+
+  // ---- export, reset, persistence
+  const ex = await owner.adm('export'); const snap = JSON.parse(ex.world); assert.ok(snap.items.length >= 40); assert.ok(snap.floors['3,3'] === 'brown'); ok('export');
+  const rs = await owner.adm('reset', { confirm: true }); assert.equal(rs.ok, true, JSON.stringify(rs)); const rm = await bob.type('reset'); assert.equal(JSON.parse(rm.world).items.length, 0); assert.ok(rm.ids[1] > rm.ids[0]); ok('reset the world');
+  const rs2 = await owner.adm('reset', { confirm: true, world: ex.world }); assert.equal(rs2.ok, true); assert.ok(rs2.kept >= 40); await bob.type('reset'); ok('reset to an uploaded world');
+  owner.close(); bob.close(); await sleep(1200);
+  if (!process.env.SERVER_URL) { await stop(); await start(); }
+  const again = await new Client('Owner', ownerKey).connect(ROOM); const wa = await again.type('welcome'); const sa = JSON.parse(wa.world);
+  assert.ok(sa.items.length >= 40); assert.equal(sa.floors['3,3'], 'brown'); assert.equal(wa.role, 'owner'); ok('the world and roles survive a restart');
+  const ban2 = await new Client('Carl', carl.key).connect(ROOM); await ban2.type('welcome'); ok('unbanned stays unbanned after restart');
+
+  // ---- delete
+  const bye = await again.adm('delete', { confirm: true }); assert.equal(bye.ok, true); await sleep(400); assert.equal((await get('/api/room/' + ROOM)).s, 404); ok('delete world');
+  console.log(`\n${passed} checks passed`);
+} catch (e) { console.error('\nFAILED:', e && e.stack || e); process.exitCode = 1; }
+finally { await stop(); process.exit(process.exitCode || 0); }

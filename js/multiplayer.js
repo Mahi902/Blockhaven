@@ -1,5 +1,7 @@
-// Blockhaven - multiplayer. Peer to peer over WebRTC; the two devices swap connection codes as QR codes
-// (or pasted text), so no server or internet is needed (same Wi-Fi / hotspot).
+// Blockhaven - multiplayer. Two kinds, one set of entry points:
+//  - LAN: peer to peer over WebRTC; devices swap connection codes (QR / text) or find each other on the same Wi-Fi.
+//  - Online: a world on a Cloudflare server (js/cloud.js for the connection, js/online.js for the screens).
+// Everything else in the game asks this module (active, canEdit, requestNight...) and never needs to know which kind it is.
 import { S } from './state.js';
 import * as W from './world.js';
 import { h, button, choice, openModal, closeModal, toast } from './ui.js';
@@ -7,16 +9,19 @@ import { sound } from './audio.js';
 import * as Weather from './weather.js';
 import { VERSION } from './config.js';
 import { npcSnapshot, npcApply } from './npc.js';
+import * as Cloud from './cloud.js';
 
 export const MP = { role: null, started: false, myRole: 'editor', myId: null, peers: new Map(), defaultRole: 'viewer', lobby: null };
 let hooks = null, seq = 1, applying = false, lastSent = '', worldTimer = 0, posTimer = 0;
-export const active = () => !!MP.role;
-export const isGuest = () => MP.role === 'guest';
+export const active = () => !!MP.role || Cloud.active();
+export const isOnline = () => Cloud.active();
+export const isGuest = () => MP.role === 'guest' || Cloud.active();   // an online world is somebody else's world too: no host controls, no cover photo
 export const isHost = () => MP.role === 'host';
-export const canEdit = () => MP.role !== 'guest' || MP.myRole === 'editor';
+export const canEdit = () => (Cloud.active() ? Cloud.canEdit() : MP.role !== 'guest' || MP.myRole === 'editor');
 // Day / night: only editors (and the host) may change it. Requests within 300 ms of each other are settled by picking one at random.
 let nightReqs = [], nightTimer = 0;
 export function requestNight(v) {
+  if (Cloud.active()) { Cloud.requestNight(v); return; }
   if (isGuest()) { send(MP.dc, { t: 'nightReq', v }); return; }
   queueNight({ v });
 }
@@ -30,10 +35,21 @@ function queueNight(r) {
 }
 // Weather: same rules as day / night (editors and the host); the host decides and tells everyone.
 export function requestWeather(v) {
+  if (Cloud.active()) { Cloud.requestWeather(v); return; }
   if (isGuest()) { send(MP.dc, { t: 'weatherReq', v }); return; }
   Weather.set(v); toAll({ t: 'weather', v: S.weather }); hooks.syncBar();
 }
-export function init(h_) { hooks = h_; Weather.hooks.auth = () => !isGuest(); Weather.hooks.send = w => toAll({ t: 'wind', w }); }
+export function init(h_) {
+  hooks = h_;
+  Weather.hooks.auth = () => (Cloud.active() ? Cloud.windAuth() : !isGuest());
+  Weather.hooks.send = w => { if (Cloud.active()) Cloud.sendWind(w); else toAll({ t: 'wind', w }); };
+  Cloud.setHooks({
+    syncBar: () => hooks.syncBar(), exitToMenu: () => hooks.exitToMenu(), startGuest: snap => hooks.startGuest(snap),
+    beforeEnter: () => { if (MP.role) stop(true); closeModal(); },   // an online world replaces any LAN session
+    duo: m => { if (duoHandler) duoHandler(m); },
+    afterLeave: () => hooks.syncBar(),
+  });
+}
 
 // ---- codes ------------------------------------------------------------------
 const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -244,6 +260,7 @@ let duoHandler = null;
 export const onDuo = fn => { duoHandler = fn; };
 /** msg: { k: 'req' | 'yes' | 'no' | 'cancel', id, n, ... }. The host relays between guests. */
 export function sendDuo(to, msg) {
+  if (Cloud.active()) { Cloud.sendDuo(to, msg); return; }
   const m = { t: 'duo', from: MP.myId, to, ...msg };
   if (isHost()) routeDuo(m); else if (isGuest()) send(MP.dc, m);
 }
@@ -364,7 +381,7 @@ function chatIn(id, name, text) {
   if (r) r.bubble = { text, ttl: 6 };
   toast(name + ': ' + text, 3500); sound('chat');
 }
-export function tickRemote(dt) { for (const r of S.remote) { if (r.bubble) r.bubble.ttl -= dt; if (r.mv) r.walk = (r.walk || 0) + dt * 11; } }
+export function tickRemote(dt) { if (S.onCloudTick) S.onCloudTick(dt); for (const r of S.remote) { if (r.bubble) r.bubble.ttl -= dt; if (r.mv) r.walk = (r.walk || 0) + dt * 11; } }
 function onWorldChange() {
   if (applying || !S.started) return;
   clearTimeout(worldTimer);
@@ -399,6 +416,7 @@ export function stop(silent) {   // host stops the session
   cleanup(); if (!silent) toast('Multiplayer session stopped');
 }
 export function leave(fromHost) {
+  if (Cloud.active()) { Cloud.leave(); return; }
   if (!MP.role) return;
   if (isGuest() && MP.dc) { if (!fromHost) send(MP.dc, { t: 'bye' }); const d = MP.dc; setTimeout(() => { try { d.close(); } catch (e) { /* ignore */ } }, 150); }
   try { MP.pc && MP.pc.close(); } catch (e) { /* ignore */ }

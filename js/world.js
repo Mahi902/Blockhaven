@@ -5,6 +5,7 @@ import { catalog } from './catalog.js';
 export let world = fresh();
 export let version = 0;
 export const listeners = [];
+export const hooks = { nid: null };   // online play (js/cloud.js): new ids come from the server, so two players never pick the same one
 let undoStack = [], redoStack = [], saveTimer = 0, saveKey = null;
 const MAX_UNDO = 60;
 
@@ -65,7 +66,7 @@ function fresh() { return { w: WORLD_W, h: WORLD_H, next: 1, items: [], edges: [
 const snap = () => JSON.stringify(world, (k, v) => (k[0] === '_' ? undefined : v));   // "_" keys = transient, not saved
 export const ckey = (x, y) => `${x},${y}`;
 export const inBounds = (x, y) => x >= 0 && y >= 0 && x < world.w && y < world.h;
-const nid = () => world.next++;
+const nid = () => (hooks.nid ? hooks.nid() : world.next++);
 
 // ---- history / saving
 export function touch() {
@@ -205,6 +206,32 @@ export function setRoomWalls(room, color) {
     const onV = e.o === 'v' && e.y >= room.y && e.y < room.y + room.h && (e.x === room.x || e.x === room.x + room.w);
     if (onH || onV) e.color = color;
   }
+}
+
+/** Online play: change the world by a small diff { i, e, r, f }. For items (i), edges (e) and rooms (r) an id maps to null (removed), a full object (new) or just the changed fields. f = floor cells. */
+export function applyDiff(d) {
+  if (!d) return;
+  const lists = { i: world.items, e: world.edges, r: world.rooms };
+  for (const k of ['i', 'e', 'r']) {
+    if (!d[k]) continue;
+    const arr = lists[k];
+    for (const [sid, v] of Object.entries(d[k])) {
+      const id = +sid, at = arr.findIndex(o => o.id === id);
+      if (v === null) { if (at >= 0) arr.splice(at, 1); }
+      else if (at >= 0) Object.assign(arr[at], v);
+      else arr.push({ ...v, id });
+      if (id >= world.next) world.next = id + 1;
+    }
+  }
+  if (d.f) {
+    for (const [key, v] of Object.entries(d.f)) {
+      const m = /^(\d+),(\d+)$/.exec(key); if (!m) continue;
+      if (v) world.floors[key] = v; else delete world.floors[key];
+      floorDirty.add(((+m[2] >> 3) * 1024) + (+m[1] >> 3));
+    }
+    floorVer++;
+  }
+  dirty = true; touch();
 }
 
 /** Multiplayer: the whole world as text, and swapping in a world received from someone else. */

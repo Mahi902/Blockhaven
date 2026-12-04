@@ -1,0 +1,17 @@
+{
+  "name": "blockhaven-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Blockhaven cloud multiplayer server (Cloudflare Workers + Durable Objects)",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0",
+    "ws": "^8.18.0"
+  }
+}
