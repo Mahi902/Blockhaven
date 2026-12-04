@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function start() {
   if (process.env.SERVER_URL) return;
   const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
-  proc = spawn(bin, ['dev', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(bin, ['dev', '--var', 'ALLOW_OPEN_CREATION:true', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
   throw new Error('wrangler dev did not start:\n' + log.slice(-2000));

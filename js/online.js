@@ -6,7 +6,7 @@ import { sound } from './audio.js';
 import * as C from './cloud.js';
 import * as Wm from './worlds.js';
 
-const RUN = 'cd server\nnpm install\nnpx wrangler deploy';
+const RUN = 'cd server\nnpm install\nnpx wrangler deploy\nnpx wrangler secret put CREATE_KEY';
 const copy = (t, msg = 'Copied') => { try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) { /* ignore */ } ta.remove(); } toast(msg); };
 const stopKeys = el => { el.addEventListener('keydown', e => e.stopPropagation()); return el; };
 const input = (ph, val = '', max = 80) => stopKeys(h('input', { class: 'bh-input', type: 'text', placeholder: ph, value: val, maxlength: max, autocapitalize: 'off', spellcheck: 'false' }));
@@ -119,7 +119,7 @@ export function openJoin(worlds) {
 export function openCreate(worlds, host0) {
   const o = { public: false, defaultRole: 'builder' };
   const host = C.cleanHost(host0 || hostOf()) || ''; let editing = !host;
-  const hostIn = input('Example: my-server.workers.dev', host), name = input('Example: Our Hangout', '', 40), desc = input('Optional', '', 140), key = input('Only if your server asks for one', '', 60);
+  const hostIn = input('Example: my-server.workers.dev', host), name = input('Example: Our Hangout', '', 40), desc = input('Optional', '', 140), key = input('Ask the person who runs the server', '', 60);
   const sel = h('select', { class: 'bh-input' }, ...[['', 'A new empty world'], ...worlds.map(w => [w.id, 'My world: ' + w.name])].map(([id, n]) => h('option', { value: id }, n)));
   const max = h('select', { class: 'bh-input' }, ...[2, 4, 6, 10, 20, 30, 50].map(n => h('option', { value: n, selected: n === 10 ? '' : null }, n + ' players')));
   const err = h('p', { class: 'bh-text', style: 'color:#fda4af' });
@@ -141,10 +141,11 @@ export function openCreate(worlds, host0) {
     } catch (e) { err.textContent = e.message; }
   };
   const more = h('details', { style: 'margin-top:6px' }, h('summary', { class: 'bh-set-s', style: 'cursor:pointer' }, 'More options'),
-    h('div', { class: 'bh-stack' }, label('Description'), desc, label('Most players at once'), max, label('New players are allowed to'), roleChips('builder', [['builder', 'Build and move things'], ['visitor', 'Only look around']], v => { o.defaultRole = v; }), label('Creation key'), key));
+    h('div', { class: 'bh-stack' }, label('Description'), desc, label('Most players at once'), max, label('New players are allowed to'), roleChips('builder', [['builder', 'Build and move things'], ['visitor', 'Only look around']], v => { o.defaultRole = v; })));
   openModal({ title: 'Always-online world', subtitle: 'Your world stays online, so friends can join any time', wide: true, body: h('div', { class: 'bh-stack' },
     label('Server'), serverBox,
     label('World name'), name,
+    label('Creation key (needed to make a world here)'), key,
     label('Start with'), sel,
     label('Who can join?'), roleChips('private', [['private', 'Only people I invite'], ['public', 'Anyone (listed publicly)']], v => { o.public = v === 'public'; }),
     more, err),
@@ -178,7 +179,7 @@ function openGuide(worlds) {
   openModal({ title: 'Host your own server', subtitle: 'Free on Cloudflare. No card, no hosting bill.', wide: true, body: h('div', { class: 'bh-stack' },
     step('1', 'Make a free Cloudflare account', 'cloudflare.com, then sign up. Nothing to pay.', button('Open Cloudflare', { kind: 'blue', small: true, onClick: () => window.open('https://dash.cloudflare.com/sign-up', '_blank', 'noopener') })),
     step('2', 'Get the server code', 'It is the "server" folder of the Blockhaven repo on GitHub. Install Node.js (nodejs.org) if you do not have it.', button('Open the repo', { kind: 'blue', small: true, onClick: () => window.open('https://github.com/Mahi902/Blockhaven/tree/main/server', '_blank', 'noopener') })),
-    step('3', 'Deploy it', 'In a terminal inside the downloaded repo, run these. A browser window asks you to log in to Cloudflare once.', h('div', {}, code, button('Copy commands', { kind: 'dark', small: true, onClick: () => copy(RUN, 'Commands copied') }))),
+    step('3', 'Deploy it', 'In a terminal inside the downloaded repo, run these. A browser window asks you to log in to Cloudflare once. The last command asks you to type a creation key: only people with it can make worlds on your server.', h('div', {}, code, button('Copy commands', { kind: 'dark', small: true, onClick: () => copy(RUN, 'Commands copied') }))),
     step('3b', 'On a phone? No terminal needed (not fully tested)', 'In the Cloudflare dashboard open Workers & Pages, then Create, then connect GitHub. Pick the Blockhaven repo (fork it first) and set the Root directory to "server". Deploy. If it complains, use a computer for this step once.', button('Open dashboard', { kind: 'dark', small: true, onClick: () => window.open('https://dash.cloudflare.com/?to=/:account/workers-and-pages/create', '_blank', 'noopener') })),
     step('4', 'Copy your address', 'The last command prints a link ending in workers.dev. Open it: the page shows your server address. Then tap Back and paste it into Always-online world.'),
     step('5', 'Play', 'Create a world here, share its link or QR code, and friends join from the browser or LAN-free anywhere.')),

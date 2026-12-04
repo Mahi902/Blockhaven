@@ -24,6 +24,9 @@
     "MAX_WORLDS": "25",
     "MAX_PER_PLAYER": "5",
     "ANNOUNCE": "true",
-    "CREATE_KEY": ""
+    // World creation is CLOSED by default. Set a secret named CREATE_KEY (run: npx wrangler secret put CREATE_KEY) and share it only with people
+    // allowed to make worlds. Keep it a secret, not a var here, so it is never committed or reset by a redeploy.
+    // Only set this to "true" if you really want anyone with the server link to be able to make worlds.
+    "ALLOW_OPEN_CREATION": "false"
   }
 }
