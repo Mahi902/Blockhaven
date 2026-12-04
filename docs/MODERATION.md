@@ -453,3 +453,7 @@ Server roles are keys, not players, so they are independent of the world roles. 
 **Does Rename in the admin panel last?** Only until the player changes their name or joins again. A player's own name is set from their device each time they join.
 
 **What does Forget do?** It removes a player from the member list (and kicks them if they are online). They come back as a brand new player with the default role. It does **not** lift a ban.
+
+---
+
+For servers hosted using BSS: This server and every world on it run BSS (Blockhaven Server Software). The BSS server code, the Blockhaven name and the Blockhaven game are created and owned by Mahi902, and all rights are reserved. Whoever hosts this server runs it on their own Cloudflare account and is solely responsible for it: its security, its uptime and availability, its data and backups, its players, its moderation and everything that happens on it. Self-hosted servers and worlds are provided as is, with no warranty of any kind, and Blockhaven and Mahi902 do not operate, control, monitor or take responsibility for them, for any content or behaviour on them, or for any loss, downtime or damage that comes from using or hosting one. Join and host at your own risk.
