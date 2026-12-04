@@ -173,12 +173,13 @@ function scanStep(onCode, what) {
 
 // ---- home screen: host or join --------------------------------------------------
 export function openMultiplayer(worlds) {
-  if (!window.RTCPeerConnection) { toast('This browser does not support multiplayer'); return; }
+  const lan = !!window.RTCPeerConnection;
   openModal({
-    title: 'Multiplayer', subtitle: 'Are you hosting or joining?',
+    title: 'Multiplayer', subtitle: 'Online worlds, or play on the same Wi-Fi',
     body: h('div', { class: 'bh-stack' },
-      choice('Host', 'Pick one of your worlds and let others in', () => pickWorld(worlds)),
-      choice('Join', 'Scan a host\'s code to join their world', openJoin)),
+      choice('Online', 'Persistent worlds on a server: browse, join with a link or QR, or make your own', () => import('./online.js').then(o => o.openOnline(worlds))),
+      ...(lan ? [choice('Host on LAN', 'Pick one of your worlds and let others on your Wi-Fi in', () => pickWorld(worlds)),
+        choice('Join on LAN', 'Scan a host\'s code to join their world', openJoin)] : [])),
   });
 }
 function pickWorld(worlds) {

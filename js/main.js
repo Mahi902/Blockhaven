@@ -142,6 +142,8 @@ function openSettings() {
       } });
       return h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Open to LAN'), h('div', { class: 'bh-set-s' }, 'Players on your Wi-Fi see this world in their list and can join.')), b);
     })()]),
+    ...(MPm.isOnline() ? [h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Online world'), h('div', { class: 'bh-set-s' }, 'Players, invite link and server controls.')),
+      button('Open', { kind: 'blue', small: true, onClick: () => import('./online.js').then(o => o.openServerPanel()) }))] : []),
     ...(MPm.isHost() ? [h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Multiplayer'), h('div', { class: 'bh-set-s' }, 'Permissions, invites and stopping the session.')),
       button('Permissions', { kind: 'blue', small: true, onClick: MPm.openPermissions }))] : []),
     h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, MPm.isGuest() ? 'Session' : 'Worlds'), h('div', { class: 'bh-set-s' }, MPm.isGuest() ? 'Leave this multiplayer game.' : 'Save and go back to the home screen.')),
@@ -281,6 +283,7 @@ async function boot() {
   $('goPlay').addEventListener('click', () => $('paneLook').classList.add('hidden'));
   $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('goPlay').click(); });
   $('verTag').textContent = 'v' + VERSION;
+  if (/[?&]join=/.test(location.search)) import('./online.js').then(o => o.joinFromUrl());   // an invite link opens the join screen
   document.querySelectorAll('img[src^="img/"]').forEach(im => { const s = im.getAttribute('src'); if (!s.includes('?')) im.setAttribute('src', s + '?v=' + VERSION); });   // static images too
   try { localStorage.setItem('bh_app_version', VERSION); } catch (e) {}   // lets the website tell whether this installed app is outdated
   const vt = $('verTag'); vt.style.cursor = 'pointer'; vt.style.pointerEvents = 'auto'; vt.title = 'Click to check for updates';

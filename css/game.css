@@ -295,3 +295,10 @@ html,body{background:#020617!important}
 /* like / dislike */
 .reaction-counter{display:inline-block}.reaction-counter form{display:flex;gap:12px;justify-content:center}.reaction-counter button{font:700 16px Fredoka,sans-serif;color:#fff;background:#1e293b;border:3px solid #0f172a;border-radius:12px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 0 #0f172a}.reaction-counter button:hover{filter:brightness(1.15)}.reaction-counter button:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button[value$="-a"]{background:#16a34a}.reaction-counter button[value$="-b"]{background:#dc2626}.reaction-counter button.on{filter:brightness(.5);transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button:disabled{cursor:default}.reaction-counter button:disabled:not(.on){filter:brightness(.75)}.reaction-counter button:disabled:hover{filter:none}.reaction-counter button.on:hover{filter:brightness(.5)}.reaction-counter svg{width:22px;height:22px}#rcdc-745179-b-count{visibility:hidden!important;position:absolute!important}html.perf-on #rcdc-745179-b-count{visibility:visible!important;position:static!important}
 .credits .reaction-counter{margin-top:8px}
+/* online play */
+.world .bh-btn{flex:0 0 auto}
+select.bh-input{appearance:auto}
+pre.bh-input{overflow:auto}
+.cloud-banner{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 14px;background:#1e293b;border:3px solid #020617;border-radius:12px;color:#fde047;font:700 14px Fredoka,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.cb-dot{width:10px;height:10px;border-radius:50%;background:#f59e0b;animation:cbp 1s infinite alternate}
+@keyframes cbp{to{opacity:.25}}

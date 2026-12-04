@@ -1,0 +1,228 @@
+// Blockhaven - online play screens: server browser, join (link / ID / QR), create a world, the free-server guide, invite sharing and the admin panel.
+// The connection itself lives in js/cloud.js; this file is only what the player sees.
+import { S } from './state.js';
+import { h, button, choice, openModal, closeModal, toast } from './ui.js';
+import { sound } from './audio.js';
+import * as C from './cloud.js';
+import * as Wm from './worlds.js';
+
+const RUN = 'cd server\nnpm install\nnpx wrangler deploy';
+const copy = (t, msg = 'Copied') => { try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) { /* ignore */ } ta.remove(); } toast(msg); };
+const stopKeys = el => { el.addEventListener('keydown', e => e.stopPropagation()); return el; };
+const input = (ph, val = '', max = 80) => stopKeys(h('input', { class: 'bh-input', type: 'text', placeholder: ph, value: val, maxlength: max, autocapitalize: 'off', spellcheck: 'false' }));
+const label = t => h('div', { class: 'bh-label' }, t);
+const back = fn => button('Back', { kind: 'dark', small: true, onClick: fn });
+const toggle = (on, set) => { const b = button(on ? 'On' : 'Off', { kind: on ? 'green' : 'dark', small: true, onClick: () => { on = !on; set(on); b.querySelector('span').textContent = on ? 'On' : 'Off'; b.className = `bh-btn bh-${on ? 'green' : 'dark'} bh-small`; } }); return b; };
+const roleChips = (cur, roles, set) => { const wrap = h('div', { class: 'bh-chips' }); const draw = () => { wrap.replaceChildren(...roles.map(([id, name]) => { const b = h('button', { class: 'bh-tab' + (cur === id ? ' on' : ''), type: 'button' }, name); b.addEventListener('click', () => { sound('click'); cur = id; set(id); draw(); }); return b; })); }; draw(); return wrap; };
+const hostOf = () => C.cleanHost(C.lastHost()) || '';
+const setup = () => (window.__bhSetup = window.__bhSetup || {});
+
+function row(title, sub, onClick, tag) {
+  const cov = h('div', { class: 'world-cov lan-cov' }, h('img', { src: 'img/icons/multiplayer.svg', alt: '' }));
+  const el = h('div', { class: 'world lan-world', tabindex: '0' }, cov, h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, title, tag ? h('span', { class: 'lan-stamp' }, tag) : null), h('div', { class: 'world-s' }, sub)));
+  el.addEventListener('click', onClick); el.addEventListener('keydown', e => { if (e.key === 'Enter') onClick(); });
+  return el;
+}
+
+// ---- hub ---------------------------------------------------------------------------------------------------------------------
+export function openOnline(worlds) {
+  worlds = worlds || Wm.list();
+  openModal({ title: 'Online worlds', subtitle: 'Persistent worlds on a Cloudflare server', body: h('div', { class: 'bh-stack' },
+    choice('Browse servers', 'Public worlds anyone can join', () => openBrowse(worlds)),
+    choice('Join with a link, ID or QR', 'Paste an invite link or scan a QR code', () => openJoinBox(worlds)),
+    choice('My servers', 'Worlds you joined or made before', () => openSaved(worlds)),
+    choice('Create an online world', 'Put one of your worlds (or a new one) online', () => openCreate(worlds)),
+    choice('Host your own server', 'Free, takes about 5 minutes', () => openGuide(worlds))) });
+}
+export async function joinTo(t, worlds) {
+  const room = t.room;
+  if (!room) return openServer(t.host, worlds);
+  const dlg = openModal({ title: 'Joining...', subtitle: room + '@' + t.host, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'Connecting...'), locked: true,
+    buttons: [{ label: 'Cancel', kind: 'red', onClick: () => { C.leave(true); openOnline(worlds); } }] });
+  S.player.name = (document.getElementById('nameInput') && document.getElementById('nameInput').value.trim()) || S.player.name || 'Guest';
+  try { await C.join({ host: t.host, room, invite: t.invite }); }
+  catch (e) {
+    if (e.code === 'private') return askInvite(t, worlds, e.message);
+    toast(e.message || 'Could not join', 4500); openOnline(worlds);
+  }
+}
+function askInvite(t, worlds, msg) {
+  const inp = input('Invite code (from the link)', '', 16);
+  openModal({ title: 'Private world', subtitle: msg, body: h('div', { class: 'bh-stack' }, label('Invite code'), inp),
+    buttons: [{ label: 'Join', kind: 'green', onClick: () => inp.value.trim() && joinTo({ ...t, invite: inp.value.trim() }, worlds) }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+}
+/** From a ?join= link on the page address. */
+export function joinFromUrl() {
+  let t = null; try { t = C.parseJoin(location.href); } catch (e) { /* none */ }
+  const q = new URLSearchParams(location.search); if (!q.get('join')) return false;
+  if (!t || !t.room) return false;
+  history.replaceState(null, '', location.pathname + '?web');
+  openModal({ title: 'Join this world?', subtitle: t.room + '@' + t.host, body: h('p', { class: 'bh-text' }, 'Someone invited you to an online Blockhaven world.'),
+    buttons: [{ label: 'Join', kind: 'green', onClick: () => joinTo(t) }, { label: 'Not now', kind: 'dark', onClick: closeModal }] });
+  return true;
+}
+
+// ---- browse / saved / server page ---------------------------------------------------------------------------------------------
+function roomRow(r, worlds) {
+  const tags = [r.locked ? 'LOCKED' : null, r.wl ? 'LIST' : null].filter(Boolean).join(' ');
+  return row(r.name, `${r.players}/${r.max} online \u00b7 by ${r.owner}${r.desc ? ' \u00b7 ' + r.desc : ''}`, () => joinTo({ host: r.host, room: r.id }, worlds), tags || (r.public === false ? 'PRIVATE' : ''));
+}
+async function openBrowse(worlds) {
+  const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Looking for servers...'));
+  const add = input('Add a server address (name.workers.dev)'); 
+  openModal({ title: 'Public worlds', subtitle: 'Live from every announced server', wide: true, body: h('div', { class: 'bh-stack' }, list, label('Know a server?'), add,
+    button('Open that server', { kind: 'blue', small: true, onClick: () => { const hst = C.cleanHost(add.value); if (!hst) return toast('That is not a server address'); openServer(hst, worlds); } })),
+    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+  const rooms = await C.discover();
+  list.replaceChildren(...(rooms.length ? rooms.map(r => roomRow(r, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds found right now. Make one, or open a friend\'s server address below.')]));
+}
+function openSaved(worlds) {
+  const sv = C.saved();
+  const body = h('div', { class: 'bh-stack' }, ...(sv.length ? sv.map(s => { const el = row(s.name || s.room, `${s.room}@${s.host}${s.owner ? ' \u00b7 yours' : ''}`, () => joinTo({ host: s.host, room: s.room }, worlds), s.owner ? 'OWNER' : '');
+    const x = button('', { kind: 'red', small: true, icon: 'close', title: 'Forget', onClick: e => { e.stopPropagation(); C.forgetServer(s.host, s.room); openSaved(worlds); } }); el.append(x); return el; }) : [h('p', { class: 'bh-text' }, 'Nothing here yet. Worlds you join show up here.')]));
+  openModal({ title: 'My servers', body, wide: true, buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+}
+async function openServer(host, worlds) {
+  const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Contacting ' + host + '...'));
+  openModal({ title: host, subtitle: 'Worlds on this server', wide: true, body: list, buttons: [{ label: 'Create a world here', kind: 'green', onClick: () => openCreate(worlds, host) }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+  try {
+    const info = await C.serverInfo(host); C.rememberHost(host);
+    const rooms = await C.listRooms(host);
+    list.replaceChildren(h('p', { class: 'bh-text' }, `${info.name} \u00b7 ${info.worlds} worlds \u00b7 ${info.players} online`), ...(rooms.length ? rooms.map(r => roomRow({ ...r, host }, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds yet. Join a private one with its invite link.')]));
+  } catch (e) { list.replaceChildren(h('p', { class: 'bh-text' }, e.message)); }
+}
+
+// ---- join with text / QR -----------------------------------------------------------------------------------------------------------
+function openJoinBox(worlds) {
+  const inp = input('Invite link, ROOMID@server, or server address');
+  const area = h('div', {}); let stop = null;
+  const go = txt => { const t = C.parseJoin(txt); if (!t) return toast('That is not a Blockhaven link or address', 3000); if (stop) stop(); joinTo(t, worlds); };
+  const scan = () => {
+    if (!navigator.mediaDevices || !window.jsQR) return toast('Camera not available - paste the link instead', 3000);
+    const video = h('video', { class: 'mp-video', playsinline: true, muted: true }), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let alive = true, st = null, done = false;
+    stop = () => { alive = false; if (st) st.getTracks().forEach(t => t.stop()); };
+    area.replaceChildren(video);
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => { st = s; video.srcObject = s; video.play();
+      const tick = () => { if (!alive) return; if (video.videoWidth) { cv.width = video.videoWidth; cv.height = video.videoHeight; cx.drawImage(video, 0, 0); const r = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); if (r && r.data && !done) { done = true; go(r.data); return; } } requestAnimationFrame(tick); }; tick();
+    }).catch(() => { area.replaceChildren(); toast('Camera not available - paste the link instead', 3000); });
+  };
+  openModal({ title: 'Join a world', subtitle: 'Paste an invite link or scan its QR code', body: h('div', { class: 'bh-stack' }, inp, button('Join', { kind: 'green', onClick: () => go(inp.value) }), button('Scan a QR code', { kind: 'blue', small: true, onClick: scan }), area),
+    onClose: () => { if (stop) stop(); }, buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(inp.value); });
+}
+
+// ---- create ------------------------------------------------------------------------------------------------------------------------
+function openCreate(worlds, host0) {
+  const o = { public: true, max: 10, defaultRole: 'builder', src: '' };
+  const hostIn = input('Your server address (name.workers.dev)', host0 || hostOf()), name = input('World name', '', 40), desc = input('Short description (optional)', '', 140), key = input('Creation key (only if the server asks)', '', 60);
+  const srcs = [['', 'Empty world'], ...worlds.map(w => [w.id, w.name])];
+  const sel = h('select', { class: 'bh-input' }, ...srcs.map(([id, n]) => h('option', { value: id }, n)));
+  const max = h('select', { class: 'bh-input' }, ...[2, 4, 6, 10, 20, 30, 50].map(n => h('option', { value: n, selected: n === 10 ? '' : null }, n + ' players')));
+  const err = h('p', { class: 'bh-text', style: 'color:#fda4af' });
+  const make = async () => {
+    const host = C.cleanHost(hostIn.value); if (!host) return toast('Enter your server address first (see "Host your own server")', 3500);
+    if (name.value.trim().length < 2) return toast('Give the world a name', 2500);
+    let world = null; if (sel.value) { try { world = localStorage.getItem(Wm.keyOf(sel.value)); } catch (e) { /* none */ } }
+    err.textContent = ''; toast('Creating...', 1500);
+    try {
+      const r = await C.createWorld(host, { name: name.value.trim(), desc: desc.value.trim(), public: o.public, max: +max.value, defaultRole: o.defaultRole, world, createKey: key.value.trim() });
+      C.rememberHost(host); C.saveServer({ host, room: r.id, name: r.name, owner: true });
+      openCreated(host, r, worlds);
+    } catch (e) { err.textContent = e.message; }
+  };
+  openModal({ title: 'Create an online world', subtitle: 'The world lives on the server and saves itself', wide: true, body: h('div', { class: 'bh-stack' },
+    label('Server'), hostIn, label('Name'), name, desc, label('Start from'), sel,
+    h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Public'), h('div', { class: 'bh-set-s' }, 'Listed in the server browser. Off = invite link only.')), toggle(true, v => { o.public = v; })),
+    label('Players allowed'), max, label('New players can'), roleChips('builder', [['builder', 'Build'], ['visitor', 'Only look']], v => { o.defaultRole = v; }), key, err),
+    buttons: [{ label: 'Create', kind: 'green', onClick: make }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+}
+function openCreated(host, r, worlds) {
+  openModal({ title: 'World created', subtitle: r.name, body: shareBody(host, r.id, r.invite, r.public), buttons: [{ label: 'Enter now', kind: 'green', onClick: () => joinTo({ host, room: r.id }, worlds) }, { label: 'Later', kind: 'dark', onClick: () => openOnline(worlds) }] });
+}
+
+// ---- invite sharing ----------------------------------------------------------------------------------------------------------------------
+function shareBody(host, room, invite, pub) {
+  const link = C.inviteLink(host, room, pub ? '' : invite), id = room + '@' + host;
+  let qr = null; try { const q = window.qrcode(0, 'M'); q.addData(link); q.make(); qr = h('img', { class: 'mp-qr', src: q.createDataURL(4, 2), alt: 'QR code' }); } catch (e) { /* no qr library */ }
+  return h('div', { class: 'bh-stack' }, qr, label('Invite link'), stopKeys(h('input', { class: 'bh-input', readonly: true, value: link })), button('Copy link', { kind: 'blue', small: true, onClick: () => copy(link, 'Link copied') }),
+    label('Server ID'), stopKeys(h('input', { class: 'bh-input', readonly: true, value: id })), button('Copy ID', { kind: 'dark', small: true, onClick: () => copy(id, 'ID copied') }),
+    h('p', { class: 'bh-text' }, pub ? 'This world is public: anyone with the ID can join.' : 'This world is private: only people with the link can join.'));
+}
+export function openInvite() {
+  const c = C.C, info = c.info; if (!info) return;
+  const pub = !!info.public, inv = info.invite || '';
+  if (!pub && !inv) return toast('Only admins can share a private world\'s link', 3000);
+  openModal({ title: 'Invite players', subtitle: info.name, body: shareBody(c.host, c.room, inv, pub) });
+}
+
+// ---- the free-server guide ---------------------------------------------------------------------------------------------------------------
+function openGuide(worlds) {
+  const step = (n, t, sub, extra) => h('div', { class: 'bh-setrow', style: 'align-items:flex-start' }, h('div', { style: 'font:800 22px Fredoka,sans-serif;color:#fde047;min-width:24px' }, n), h('div', { style: 'flex:1' }, h('div', { class: 'bh-set-t' }, t), h('div', { class: 'bh-set-s' }, sub), extra || null));
+  const code = h('pre', { class: 'bh-input', style: 'user-select:text;white-space:pre-wrap;font:12px monospace;margin:6px 0 0' }, RUN);
+  openModal({ title: 'Host your own server', subtitle: 'Free on Cloudflare. No card, no hosting bill.', wide: true, body: h('div', { class: 'bh-stack' },
+    step('1', 'Make a free Cloudflare account', 'cloudflare.com, then sign up. Nothing to pay.', button('Open Cloudflare', { kind: 'blue', small: true, onClick: () => window.open('https://dash.cloudflare.com/sign-up', '_blank', 'noopener') })),
+    step('2', 'Get the server code', 'It is the "server" folder of the Blockhaven repo on GitHub. Install Node.js (nodejs.org) if you do not have it.', button('Open the repo', { kind: 'blue', small: true, onClick: () => window.open('https://github.com/Mahi902/Blockhaven/tree/main/server', '_blank', 'noopener') })),
+    step('3', 'Deploy it', 'In a terminal inside the downloaded repo, run these. A browser window asks you to log in to Cloudflare once.', h('div', {}, code, button('Copy commands', { kind: 'dark', small: true, onClick: () => copy(RUN, 'Commands copied') }))),
+    step('4', 'Copy your address', 'The last command prints a link ending in workers.dev. Open it: the page shows your server address. Paste it into Create an online world.'),
+    step('5', 'Play', 'Create a world here, share its link or QR code, and friends join from the browser or LAN-free anywhere.')),
+    buttons: [{ label: 'Create a world', kind: 'green', onClick: () => openCreate(worlds) }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+}
+
+// ---- in-game: players list for everyone, admin tabs for staff ------------------------------------------------------------------------------
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+export function openServerPanel() {
+  if (!C.active() || !C.C.entered) return;
+  let tab = 'players', staff = C.myRank() >= 2, pw = null;
+  const body = h('div', { class: 'bh-stack' }), tabs = h('div', { class: 'bh-tabs' });
+  const tabList = () => [['players', 'Players'], ...(staff ? [['members', 'Members'], ['bans', 'Banned']] : []), ...(C.myRank() >= 3 ? [['settings', 'Settings'], ['world', 'World']] : []), ...(staff ? [['log', 'Log']] : []), ['invite', 'Invite']];
+  const act = async (a, p, after) => { const r = await C.adm(a, p); toast(r.msg || (r.ok ? 'Done' : 'Not allowed'), 2600); if (after) after(r); draw(); return r; };
+  const confirmBtn = (txt, kind, fn) => { let armed = false, t = 0; const b = button(txt, { kind, small: true, onClick: () => { if (!armed) { armed = true; b.querySelector('span').textContent = 'Sure?'; t = setTimeout(() => { armed = false; b.querySelector('span').textContent = txt; }, 3500); return; } clearTimeout(t); fn(); } }); return b; };
+  const prow = (name, role, extra, ...btns) => h('div', { class: 'mp-row' }, h('b', {}, name + (role ? ' \u00b7 ' + (C.ROLE_NAMES[role] || role) : '') + (extra || '')), ...btns);
+  const me = C.C.role, rank = C.myRank();
+  const draw = () => {
+    staff = C.myRank() >= 2; tabs.replaceChildren(...tabList().map(([id, n]) => { const b = h('button', { class: 'bh-tab' + (tab === id ? ' on' : ''), type: 'button' }, n); b.addEventListener('click', () => { sound('click'); tab = id; if (id !== 'players' && id !== 'invite') C.adm('staff'); draw(); }); return b; }));
+    body.replaceChildren(); const st = C.C.staff, info = C.C.info || {};
+    if (tab === 'players') for (const p of C.players()) {
+      const btns = []; const r = C.rankOf(p.role);
+      if (!p.me && rank >= 2 && r < rank) btns.push(button(p.muted ? 'Unmute' : 'Mute', { kind: 'dark', small: true, onClick: () => act('mute', { id: p.id, on: !p.muted }) }), button('Kick', { kind: 'red', small: true, onClick: () => act('kick', { id: p.id }) }), confirmBtn('Ban', 'red', () => act('ban', { id: p.id, why: '' })));
+      body.append(prow(p.name + (p.me ? ' (you)' : ''), p.role, p.muted ? ' \u00b7 muted' : '', ...btns));
+    }
+    if (tab === 'members' && st) for (const m of st.members) {
+      const r = C.rankOf(m.role), btns = [];
+      if (m.role !== 'owner' && r < rank && m.id !== C.C.id) {
+        const opts = ['visitor', 'builder', 'mod', 'admin'].filter(x => C.rankOf(x) < rank);
+        const sel = h('select', { class: 'bh-input', style: 'width:auto' }, ...opts.map(x => h('option', { value: x, selected: x === m.role ? '' : null }, C.ROLE_NAMES[x])));
+        sel.addEventListener('change', () => act('role', { k: m.k, role: sel.value })); btns.push(sel);
+        if (rank >= 3) btns.push(button(m.wl ? 'Unlist' : 'Allow', { kind: 'dark', small: true, onClick: () => act(m.wl ? 'wlrem' : 'wladd', { k: m.k }) }));
+        if (rank >= 4) btns.push(confirmBtn('Make owner', 'gold', () => act('transfer', { k: m.k })));
+      }
+      body.append(prow(m.name, m.role, (m.id ? ' \u00b7 online' : ' \u00b7 ' + ago(m.seen)) + (m.pend ? ' \u00b7 asked to join' : '') + (m.wl ? ' \u00b7 on list' : ''), ...btns));
+    }
+    if (tab === 'bans') { if (!st || !st.bans.length) body.append(h('p', { class: 'bh-text' }, 'Nobody is banned.')); else for (const b of st.bans) body.append(prow(b.name, '', (b.why ? ' \u00b7 ' + b.why : '') + ' \u00b7 by ' + b.by, rank >= 3 ? button('Unban', { kind: 'green', small: true, onClick: () => act('unban', { k: b.k }) }) : null)); }
+    if (tab === 'log') { if (!st || !st.log.length) body.append(h('p', { class: 'bh-text' }, 'Nothing yet.')); else for (const l of st.log) body.append(h('p', { class: 'bh-text' }, `${ago(l.t)} \u00b7 ${l.by}: ${l.a}${l.to ? ' ' + l.to : ''}${l.why ? ' (' + l.why + ')' : ''}`)); }
+    if (tab === 'invite') body.append(shareBody(C.C.host, C.C.room, info.invite || '', !!info.public));
+    if (tab === 'settings' && rank >= 3) {
+      const nm = input('Name', info.name, 40), ds = input('Description', info.desc, 140), mx = stopKeys(h('input', { class: 'bh-input', type: 'number', min: 2, max: 50, value: info.max }));
+      let pub = !!info.public, dr = info.defaultRole;
+      body.append(label('Name'), nm, label('Description'), ds, label('Max players'), mx,
+        h('div', { class: 'bh-setrow' }, h('div', { class: 'bh-set-t' }, 'Public (listed)'), toggle(pub, v => { pub = v; })),
+        label('New players can'), roleChips(dr, [['builder', 'Build'], ['visitor', 'Only look']], v => { dr = v; }),
+        button('Save settings', { kind: 'green', onClick: () => act('settings', { name: nm.value, desc: ds.value, max: +mx.value, public: pub, defaultRole: dr }) }),
+        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Lock server'), h('div', { class: 'bh-set-s' }, 'Nobody new can join.')), toggle(!!info.locked, v => act('lock', { on: v }))),
+        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Freeze building'), h('div', { class: 'bh-set-s' }, 'Only admins can build.')), toggle(!!info.frozen, v => act('freeze', { on: v }))),
+        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Allow list only'), h('div', { class: 'bh-set-s' }, 'Only players you allow can join.')), toggle(!!info.wl, v => act('wl', { on: v }))),
+        button('New invite link', { kind: 'dark', small: true, onClick: () => act('invite') }));
+    }
+    if (tab === 'world' && rank >= 3) {
+      body.append(button('Save now', { kind: 'blue', small: true, onClick: () => act('save') }),
+        button('Download a backup', { kind: 'dark', small: true, onClick: async () => { const r = await C.adm('export'); if (!r.ok) return toast(r.msg || 'Not allowed'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.world], { type: 'application/json' })); a.download = (r.name || 'world') + '.blockhaven.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }),
+        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Reset the world'), h('div', { class: 'bh-set-s' }, 'Empties it for everyone. Download a backup first.')), confirmBtn('Reset', 'red', () => act('reset', { confirm: true }))));
+      if (rank >= 4) body.append(h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Delete the world'), h('div', { class: 'bh-set-s' }, 'Gone for good.')), confirmBtn('Delete', 'red', async () => { const r = await C.adm('delete', { confirm: true }); if (r.ok) { C.forgetServer(C.C.host, C.C.room); toast('World deleted', 3000); } })));
+    }
+  };
+  const redraw = () => { if (document.getElementById('modalRoot') && pw && document.getElementById('modalRoot').contains(pw)) draw(); else document.removeEventListener('bh-cloud', redraw); };
+  pw = openModal({ title: (C.C.info && C.C.info.name) || 'Online world', subtitle: 'You are ' + (C.ROLE_NAMES[me] || me), body: h('div', { class: 'bh-stack' }, tabs, body), wide: true, onClose: () => document.removeEventListener('bh-cloud', redraw) });
+  document.addEventListener('bh-cloud', redraw);
+  if (staff) C.adm('staff'); draw();
+}
