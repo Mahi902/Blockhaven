@@ -210,10 +210,10 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       (pend.length ? '<div style="margin-top:8px"><b>Waiting to be allowed:</b> ' + pend.map(function (x) { return '<span class="chip2">' + esc(x.name) + ' <button class="btn sm" data-a="wladd" data-k="' + esc(x.k) + '" type="button">Allow</button></span>'; }).join('') + '</div>' : '') + '</div>' +
       '<h3>Time and weather</h3><div class="panel"><div class="row"><button class="btn blue" data-a="night" data-on="' + (i.night ? 0 : 1) + '" type="button">' + (i.night ? 'Make it day' : 'Make it night') + '</button><select class="inp" id="wthr">' + WEATHER.map(function (w) { return '<option' + (w === i.weather ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select><button class="btn blue" data-a="weather" type="button">Set weather</button></div></div>' +
       '<h3>Save and copy</h3><div class="panel"><div class="row"><button class="btn" data-a="save" type="button">Save now</button><button class="btn blue" data-a="export" type="button">Download world file</button><button class="btn red" data-a="clearchat" type="button">Clear chat history</button></div></div>' +
-      '<h3>Serious actions <span class="badge warn">server owner key</span></h3><div class="panel"><div class="mut" style="margin-bottom:8px">These need the server owner key as well as the admin key.</div><div class="row" style="margin-bottom:10px">' + okBox() + '</div>' +
-      '<div class="row" style="margin-bottom:10px"><input type="file" id="impfile" accept=".json,.txt,application/json" class="inp"><button class="btn red" data-a="import" type="button">Replace world with this file</button></div>' +
-      '<div class="row" style="margin-bottom:10px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div>' +
-      '<div class="row"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div></div>';
+      '<h3>World size</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Currently <b>' + i.w + ' x ' + i.h + '</b> tiles. Pick anything from 10 to 4000 in each direction. The world grows and shrinks around the centre, so shrinking back to ' + 40 + ' x ' + 30 + ' gives the original plot again. Growing is free. Shrinking removes anything outside the new size and needs the server owner key.</div><div class="row"><label class="mut">Width <input class="inp" id="rw" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label>' + okBox() + '<button class="btn blue" data-a="resize" type="button">Resize world</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
+      '<h3>Background music</h3><div class="panel"><div class="mut" style="margin-bottom:8px">' + (i.music ? 'Playing for everyone in this world: <b>' + esc(i.music.name) + '</b> (' + (i.musicSize / 1048576).toFixed(1) + ' MB). It loops.' : 'No music yet. Players hear the music while they are in this world.') + ' Upload an mp3, 8 MB at most.</div>' +
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
+      '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>';
   }
   function tFurniture(d) {
     var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
@@ -229,11 +229,14 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
   }
   function tSettings(d) {
-    var i = d.info;
+    var i = d.info, cands = d.members.filter(function (x) { return x.role !== 'owner'; });
     return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
-      '<h3>Server owner key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Needed for recovery keys, deleting a world, resetting, importing, wiping furniture and handing over ownership. Only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
-      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
-      '<h3>Danger zone</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Deleting a world removes it and everything in it for good. Needs the server owner key.</div><button class="btn red" data-a="delete" type="button">Delete this world</button></div>';
+      '<h3>Recovery key</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only. Needs the server owner key.</div><div class="row">' + okBox() + '<select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
+      '<h3>Danger zone <span class="badge warn">server owner key</span></h3><div class="panel"><div class="mut" style="margin-bottom:8px">Everything here needs the server owner key on top of the admin key. Deleting a world removes it and everything in it for good.</div><div class="row" style="margin-bottom:12px">' + okBox() + '</div>' +
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="impfile" accept=".json,.txt,application/json" class="inp"><button class="btn red" data-a="import" type="button">Replace world with this file</button></div>' +
+      '<div class="row" style="margin-bottom:10px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div>' +
+      '<div class="row" style="margin-bottom:10px"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div>' +
+      '<div class="row"><button class="btn red" data-a="delete" type="button">Delete this world</button></div></div>';
   }
 
   // ---------- live map ----------
@@ -302,7 +305,8 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
   $('main').addEventListener('input', function (e) {
     if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); }
-    if (e.target.id === 'okey') S.ok = e.target.value;
+    if (e.target.id === 'okey') { S.ok = e.target.value; document.querySelectorAll('input[id=okey]').forEach(function (n) { if (n !== e.target) n.value = S.ok; }); }
+    if (e.target.id === 'mvol') { var ml = $('mvlab'); if (ml) ml.textContent = e.target.value + '%'; }
     if (e.target.id === 'mzoom') { M.zoom = +e.target.value; drawMap(); }
   });
   $('main').addEventListener('change', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); if (e.target.id === 'mnames' || e.target.id === 'mgrid') drawMap(); });
@@ -324,6 +328,14 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     if (a === 'unbanall' || a === 'kickall' || a === 'clearchat') { if (!sure(b, 'Really?')) return; return act({ a: a }); }
     if (a === 'settings') return act({ a: 'settings', name: $('sname').value, desc: $('sdesc').value, max: parseInt($('smax').value, 10), public: $('spub').value === '1', defaultRole: $('sdef').value });
     if (a === 'weather') return act({ a: 'weather', v: $('wthr').value });
+    if (a === 'origsize') { $('rw').value = 40; $('rh').value = 30; return; }
+    if (a === 'resize') { var rw = parseInt($('rw').value, 10), rh = parseInt($('rh').value, 10); if (!(rw >= 10 && rw <= 4000 && rh >= 10 && rh <= 4000)) { toast('Size must be 10 to 4000 in each direction', false); return; } return act({ a: 'resize', w: rw, h: rh }); }
+    if (a === 'musicvol') return act({ a: 'musicvol', v: (+$('mvol').value) / 100 });
+    if (a === 'musicdel') { if (!sure(b, 'Really remove?')) return; return act({ a: 'musicdel' }); }
+    if (a === 'music') {
+      var mf = $('mp3file') && $('mp3file').files[0]; if (!mf) { toast('Choose an mp3 file first', false); return; } if (mf.size > 8 * 1024 * 1024) { toast('That mp3 is too big (8 MB at most)', false); return; }
+      b.disabled = true; var mr = new FileReader(); mr.onload = function () { var u = String(mr.result), c = u.indexOf(','); act({ a: 'music', name: mf.name, data: u.slice(c + 1) }).then(function () { b.disabled = false; }); }; mr.onerror = function () { b.disabled = false; toast('Could not read that file', false); }; mr.readAsDataURL(mf); return;
+    }
     if (a === 'bantype') return act({ a: 'bantype', type: ty, remove: b.getAttribute('data-rm') === '1' });
     if (a === 'unbantype') return act({ a: 'unbantype', type: ty });
     if (a === 'deltype') { if (!sure(b, 'Really remove?')) return; return act({ a: 'deltype', type: ty }); }

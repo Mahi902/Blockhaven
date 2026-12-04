@@ -178,6 +178,7 @@ export function leave(silent) {
   if (was && H && !silent) H.exitToMenu();
 }
 function cleanup() {
+  stopBgm();
   clearInterval(hbT); clearInterval(posT); clearTimeout(rcT); clearTimeout(connT); clearTimeout(flushT);
   const i = W.listeners.indexOf(onWorldChange); if (i >= 0) W.listeners.splice(i, 1);
   W.hooks.nid = null; ws = null;
@@ -220,7 +221,7 @@ function onMsg(m) {
       return refreshUi();
     }
     case 'mute': { if (m.id === C.id) return; const r = rmap.get(m.id); if (r) r.muted = !!m.on; return refreshUi(); }
-    case 'settings': C.info = m.room; return refreshUi();
+    case 'settings': C.info = m.room; syncMusic(); return refreshUi();
     case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); return; }
     case 'sys': toast(m.text, m.big ? 5200 : 3200); return;
     case 'ops': return applyRemote(m.d);
@@ -240,9 +241,22 @@ function onMsg(m) {
 }
 const refreshUi = () => document.dispatchEvent(new CustomEvent('bh-cloud'));
 
+// ---- server background music (set by the server admin) ----
+let bgm = null, bgmKey = '';
+function stopBgm() { if (bgm) { try { bgm.pause(); bgm.removeAttribute('src'); bgm.load(); } catch (e) { /* ignore */ } } bgm = null; bgmKey = ''; }
+function syncMusic() {
+  const i = C.info; if (!i || !i.music || C.status === 'idle') { stopBgm(); return; }
+  const key = C.host + '|' + C.room + '|' + i.music.v, vol = Math.min(0.4, Math.max(0.1, +i.mvol || 0.25));
+  if (bgm && bgmKey === key) { bgm.volume = vol; return; }
+  stopBgm(); bgmKey = key;
+  try {
+    bgm = new Audio(httpBase(C.host) + '/api/music/' + C.room + '?v=' + i.music.v); bgm.loop = true; bgm.volume = vol;
+    bgm.play().catch(() => { const go = () => { document.removeEventListener('pointerdown', go); if (bgm) bgm.play().catch(() => {}); }; document.addEventListener('pointerdown', go); });
+  } catch (e) { bgm = null; }
+}
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
-  C.id = m.id; C.role = m.role; C.info = m.room; C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id;
+  C.id = m.id; C.role = m.role; C.info = m.room; C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
   if (m.ids) addBlock(m.ids);
   rmap.clear(); S.remote = []; for (const p of m.players) addRemote(p);
   S.night = !!m.night; if (m.weather) Weather.set(m.weather); if (m.wind) Weather.restoreWind(m.wind); if (m.npc && !C.leader) npcApply(m.npc);
@@ -401,6 +415,7 @@ function applyRemote(d) {
 function onReset(m) {
   applying = true; try { W.applySnapshot(m.world); } finally { applying = false; }
   W.clearHistory(); mirrorReset(); inflight = []; blocks = []; if (m.ids) addBlock(m.ids); S.selected = null;
+  if (m.shift) { const T = 48, w = W.world, P = S.player; P.x = Math.min(w.w * T, Math.max(0, P.x + m.shift.dx * T)); P.y = Math.min(w.h * T, Math.max(0, P.y + m.shift.dy * T)); S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
   toast('The world was reset' + (m.by ? ' by ' + m.by : ''), 4000); refreshUi();
 }
 

@@ -7,7 +7,10 @@ import { World, TILE, COLORS, FLOORS, LIMITS, cleanState } from './world.js';
 import { PROTO, RANKS, rankOf, WEATHER, sha256hex, kidOf, KEY_RE, cleanText, cleanLook, num, Bucket, randomInvite } from './util.js';
 
 const BLOCK = 2000;                       // ids handed to a player at a time
-const MAX_CAP = 50;                       // no world may allow more players than this
+const MAX_CAP = 50;
+const BASE_W = 40, BASE_H = 30, SIZE_MAX = 4000, SIZE_MIN = 10;   // the original plot, and how big or small a world may be
+const MUSIC_MAX = 8 * 1024 * 1024, MUSIC_CHUNK = 1024 * 1024;
+const shiftFor = (n, base) => Math.trunc((n - base) / 2);   // distance from the original plot: growing then shrinking back always lands on the original                       // no world may allow more players than this
 const DIRS = ['up', 'down', 'left', 'right'];
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -32,6 +35,7 @@ export class Room extends DurableObject {
     q('CREATE TABLE IF NOT EXISTS ent (k TEXT NOT NULL, id INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, id))');
     q('CREATE TABLE IF NOT EXISTS flr (c TEXT PRIMARY KEY, v TEXT NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS members (kh TEXT PRIMARY KEY, name TEXT, role TEXT, seen INTEGER, first INTEGER, muted INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, pend INTEGER DEFAULT 0)');
+    q('CREATE TABLE IF NOT EXISTS music (n INTEGER PRIMARY KEY, b BLOB NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
     this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || [];
@@ -117,7 +121,7 @@ export class Room extends DurableObject {
     const types = {}; for (const it of W.items.values()) types[it.type] = (types[it.type] || 0) + 1;
     const edgeTypes = {}; for (const e of W.edges.values()) edgeTypes[e.type] = (edgeTypes[e.type] || 0) + 1;
     return {
-      info: { ...this.infoOf(true), frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], defaultRole: m.defaultRole },
+      info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], defaultRole: m.defaultRole },
       members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
       build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: LIMITS, types, edgeTypes,
         roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
@@ -151,6 +155,33 @@ export class Room extends DurableObject {
     }
     if (a === 'wl') { meta.wl = !!m.on; this.saveMeta(); this.addLog(by, meta.wl ? 'list on' : 'list off'); this.pushSettings(); this.touchRegistry(true); return r(true, meta.wl ? 'Only listed players can join now' : 'Anyone with access can join'); }
     if (a === 'invite') { meta.invite = randomInvite(); this.saveMeta(); this.addLog(by, 'new invite'); this.pushSettings(); return r(true, 'New invite made. Old links no longer work for new players.'); }
+    if (a === 'resize') {
+      const nw = Math.floor(Number(m.w)), nh = Math.floor(Number(m.h)), W0 = this.world;
+      if (!Number.isFinite(nw) || !Number.isFinite(nh) || nw < SIZE_MIN || nh < SIZE_MIN || nw > SIZE_MAX || nh > SIZE_MAX) return r(false, 'Size must be between ' + SIZE_MIN + ' and ' + SIZE_MAX + ' in each direction');
+      if (nw === W0.w && nh === W0.h) return r(false, 'The world is already ' + nw + 'x' + nh);
+      if ((nw < W0.w || nh < W0.h) && !m.ownerOk) return r(false, 'Making a world smaller removes everything outside the new size. Type the server owner key first.');
+      const dx = shiftFor(nw, BASE_W) - shiftFor(W0.w, BASE_W), dy = shiftFor(nh, BASE_H) - shiftFor(W0.h, BASE_H), w = new World(catalog, nw, nh); let dropped = 0;
+      for (const e of W0.edges.values()) { const c = { ...e, x: e.x + dx, y: e.y + dy }; if (w.edgeInBounds(c.o, c.x, c.y) && !w.emap.has(c.o + c.x + ',' + c.y)) w.putEdge(c); else dropped++; }
+      for (const rm of W0.rooms.values()) { const x0 = Math.max(0, rm.x + dx), y0 = Math.max(0, rm.y + dy), x1 = Math.min(nw, rm.x + dx + rm.w), y1 = Math.min(nh, rm.y + dy + rm.h); if (x1 > x0 && y1 > y0) w.rooms.set(rm.id, { ...rm, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); else dropped++; }
+      for (const [k, v] of W0.floors) { const p = k.split(','), x = +p[0] + dx, y = +p[1] + dy; if (w.inBounds(x, y)) w.floors.set(x + ',' + y, v); else dropped++; }
+      for (const it of W0.items.values()) { const c = { ...it, x: it.x + dx, y: it.y + dy }, f = w.foot(c); if (f.x >= 0 && f.y >= 0 && f.x + f.w <= nw && f.y + f.h <= nh) w.putItem(c); else dropped++; }
+      this.world = w; meta.w = nw; meta.h = nh; this.writeAll(); this.saveMeta();
+      for (const o of this.online()) { o.x = Math.min(nw * TILE, Math.max(0, o.x + dx * TILE)); o.y = Math.min(nh * TILE, Math.max(0, o.y + dy * TILE)); }
+      const snap = w.snapshot(meta.nextId); for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: 'Server admin', ids: this.grant(), shift: { dx, dy } });
+      this.addLog(by, 'resize ' + nw + 'x' + nh); this.pushSettings(); return r(true, 'World is now ' + nw + 'x' + nh + (dropped ? ', ' + dropped + ' pieces outside it were removed' : ''));
+    }
+    if (a === 'musicvol') { const v = Math.min(0.4, Math.max(0.1, Number(m.v))); if (!Number.isFinite(v)) return r(false, 'Pick a volume between 10% and 40%'); meta.musicVol = Math.round(v * 100) / 100; this.saveMeta(); this.addLog(by, 'music volume ' + Math.round(v * 100) + '%'); this.pushSettings(); return r(true, 'Default music volume is ' + Math.round(v * 100) + '%'); }
+    if (a === 'musicdel') { this.sql.exec('DELETE FROM music'); meta.music = null; this.saveMeta(); this.addLog(by, 'remove music'); this.pushSettings(); return r(true, 'Background music removed'); }
+    if (a === 'music') {
+      if (typeof m.data !== 'string' || !m.data) return r(false, 'Choose an mp3 file first');
+      let bin; try { bin = atob(m.data); } catch (e) { return r(false, 'That file could not be read'); }
+      if (bin.length > MUSIC_MAX) return r(false, 'That mp3 is too big (8 MB at most)');
+      if (bin.length < 1000 || !(bin.startsWith('ID3') || (bin.charCodeAt(0) === 0xFF && (bin.charCodeAt(1) & 0xE0) === 0xE0))) return r(false, 'That does not look like an mp3 file');
+      const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM music'); for (let n = 0, o = 0; o < u.length; n++, o += MUSIC_CHUNK) this.sql.exec('INSERT INTO music (n, b) VALUES (?, ?)', n, u.slice(o, o + MUSIC_CHUNK).buffer); });
+      meta.music = { v: Date.now(), name: cleanText(m.name, 60, 'music.mp3'), size: u.length }; if (typeof meta.musicVol !== 'number') meta.musicVol = 0.25;
+      this.saveMeta(); this.addLog(by, 'new music', meta.music.name); this.pushSettings(); return r(true, 'Background music set: ' + meta.music.name);
+    }
     if (a === 'save') { this.persist(); return r(true, 'World saved'); }
     if (a === 'export') return { ok: true, msg: '', world: this.world.snapshot(meta.nextId), name: meta.name };
     if (a === 'night') { meta.night = !!m.on; this.saveMeta(); this.bcast({ t: 'night', v: meta.night }); this.addLog(by, meta.night ? 'night' : 'day'); return r(true, meta.night ? 'It is night' : 'It is day'); }
@@ -232,6 +263,12 @@ export class Room extends DurableObject {
     if (n) { this.bcast({ t: 'ops', d: this.trim(acc) }); this.persistLater(); }
     return n;
   }
+  async musicGet() {
+    if (!this.meta || !this.meta.music) return null;
+    const parts = [...this.sql.exec('SELECT b FROM music ORDER BY n')].map(r => new Uint8Array(r.b)), out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return { v: this.meta.music.v, data: out };
+  }
   async adminMap() {
     if (!this.meta) return null;
     const W = this.world, cat = {}; for (const [k, d] of Object.entries(catalog)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
@@ -279,6 +316,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
+    o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     if (admin) o.invite = m.invite;
     return o;
   }

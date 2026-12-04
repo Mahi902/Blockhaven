@@ -57,6 +57,14 @@ export default {
         if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
         return json({ rooms: await reg(env).mine(await sha256hex(b.key)) });
       }
+      const mm = /^\/api\/music\/([A-Za-z0-9]+)$/.exec(path);
+      if (mm && request.method === 'GET') {
+        const id = mm[1].toUpperCase(); if (!ROOM_RE.test(id) || !(await reg(env).get(id))) return fail('gone', 'That world does not exist on this server', 404);
+        const f = await env.ROOM.get(env.ROOM.idFromName(id)).musicGet(); if (!f) return fail('nomusic', 'This world has no music', 404);
+        const d = f.data, n = d.length, h = { 'content-type': 'audio/mpeg', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', etag: '"' + f.v + '"', ...cors() }, rg = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+        if (rg && (rg[1] || rg[2])) { const a = rg[1] ? +rg[1] : n - +rg[2], z = rg[1] && rg[2] ? Math.min(+rg[2], n - 1) : n - 1; if (a > z || a >= n || a < 0) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + n } }); return new Response(d.slice(a, z + 1), { status: 206, headers: { ...h, 'content-range': 'bytes ' + a + '-' + z + '/' + n, 'content-length': String(z - a + 1) } }); }
+        return new Response(d, { headers: { ...h, 'content-length': String(n) } });
+      }
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
@@ -103,6 +111,7 @@ async function adminApi(request, env, host) {
     if (b.action === 'world') { const d = await room(id).adminDetail(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     if (b.action === 'map' || b.action === 'live') { const d = b.action === 'map' ? await room(id).adminMap() : await room(id).adminLive(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     const p = b.p && typeof b.p === 'object' ? b.p : {};
+    delete p.ownerOk; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink
     if (OWNER_ACTS.includes(String(p.a))) { const e = await ownerCheck(env, b); if (e) return e; }
     return json(await room(id).adminAct(p));
   }
