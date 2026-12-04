@@ -97,8 +97,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 
   <h2>Server admin</h2>
   <div class="panel join" id="adm">
-    <div style="color:#94a3b8;font-size:13px">For whoever runs this server. See every world, including private ones, and delete any of them. Needs the <b>ADMIN_KEY</b> secret set on the Worker.</div>
-    <div class="addr"><input id="admKey" type="password" placeholder="Admin key" autocomplete="off" style="flex:1;min-width:200px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:15px"><button class="btn" id="admGo" type="button">Show all worlds</button></div>
+    <div class="addr" id="admRow"><input id="admKey" type="password" placeholder="Admin key" autocomplete="off" style="flex:1;min-width:200px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:15px"><button class="btn" id="admGo" type="button">Validate</button></div>
     <div id="admOut"></div>
   </div>
 
@@ -231,19 +230,23 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   function admList() {
     admCall({ action: 'list' }).then(function (j) {
       var host = $('addr').textContent;
-      $('admOut').innerHTML = j.rooms.length ? j.rooms.map(function (r) {
+      $('admRow').style.display = 'none';
+      var bar = '<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px"><b style="color:#4ade80">Admin unlocked</b><button class="btn" data-lock type="button" style="padding:5px 12px;font-size:14px">Lock</button></div>';
+      $('admOut').innerHTML = bar + (j.rooms.length ? j.rooms.map(function (r) {
         var btn = 'padding:5px 12px;font-size:14px';
         return '<div class=\"room\" style=\"flex-wrap:wrap\"><div class=\"n\" style=\"flex:1;min-width:200px\"><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + ' &middot; by ' + esc(r.owner || 'Owner') + ' &middot; ' + r.players + '/' + r.max + ' online &middot; ID ' + esc(r.id) + '</span>' +
           (r.invite ? '<span style=\"display:block;margin-top:2px\">Invite code: <code style=\"color:#38bdf8;user-select:all\">' + esc(r.id + '@' + host + '?' + r.invite) + '</code></span>' : '') + '</div>' +
           '<button class=\"btn\" style=\"' + btn + '\" data-grant=\"' + esc(r.id) + '\" type=\"button\">Recovery key</button>' +
           '<button class=\"btn\" style=\"background:linear-gradient(#f87171,#dc2626);box-shadow:0 5px 0 #7f1d1d;' + btn + '\" data-del=\"' + esc(r.id) + '\" type=\"button\">Delete</button>' +
           '<div data-gbox=\"' + esc(r.id) + '\" style=\"flex-basis:100%\"></div></div>'; }).join('')
-        : '<div class="empty">No worlds on this server.</div>';
-    }).catch(function (e) { $('admOut').innerHTML = '<div class="empty" style="color:#f87171">' + esc(e.message) + '</div>'; });
+        : '<div class="empty">No worlds on this server.</div>');
+    }).catch(function (e) { admKey = ''; $('admRow').style.display = ''; $('admOut').innerHTML = '<div class="empty" style="color:#f87171">' + esc(e.message) + '</div>'; });
   }
   $('admGo').addEventListener('click', function () { admKey = $('admKey').value; admList(); });
+  $('admKey').addEventListener('keydown', function (e) { if (e.key === 'Enter') { admKey = $('admKey').value; admList(); } });
   var ist = 'padding:8px 10px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:14px';
   $('admOut').addEventListener('click', function (e) {
+    if (e.target.closest('button[data-lock]')) { admKey = ''; $('admKey').value = ''; $('admOut').innerHTML = ''; $('admRow').style.display = ''; return; }
     var g = e.target.closest('button[data-grant]');
     if (g) {
       var gid = g.getAttribute('data-grant'), box = document.querySelector('[data-gbox="' + gid + '"]');

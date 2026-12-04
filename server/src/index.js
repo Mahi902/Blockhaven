@@ -91,7 +91,7 @@ export default {
 // Server operator tools (the status page's admin box). Only works if ADMIN_KEY is set as a secret on the Worker.
 async function adminApi(request, env, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
-  if (!env.ADMIN_KEY) return fail('noadmin', 'Admin is off. Add a secret named ADMIN_KEY to this Worker to turn it on.', 403);
+  if (!env.ADMIN_KEY) return fail('denied', 'Wrong admin key', 403)   // same answer as a wrong key, so visitors learn nothing about the setup;
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
   const R = reg(env);
   if (b.action === 'delete') {
