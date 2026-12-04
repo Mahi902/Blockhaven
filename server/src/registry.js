@@ -22,6 +22,7 @@ export class Registry extends DurableObject {
     this.sql.exec('INSERT INTO rooms (id, name, descr, pub, max, players, owner, okh, created, active, defrole) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)', row.id, row.name, row.desc, row.pub ? 1 : 0, row.max, row.owner, row.okh, now, now, row.defaultRole);
     return { ok: true };
   }
+  setOwner(id, okh, owner) { this.sql.exec('UPDATE rooms SET okh=?, owner=? WHERE id=?', okh, owner, id); }
   touch(id, p) {
     if (!this.one('SELECT id FROM rooms WHERE id=?', id)) return;
     this.sql.exec('UPDATE rooms SET name=?, descr=?, pub=?, max=?, players=?, owner=?, locked=?, wl=?, defrole=?, active=? WHERE id=?', p.name, p.descr, p.pub, p.max, p.players, p.owner, p.locked, p.wl, p.defrole, Date.now(), id);

@@ -19,6 +19,13 @@ export async function sha256hex(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
+/** Same derivation the game uses on a device: HMAC-SHA256(master key, 'blockhaven|' + server address), as hex. */
+export async function deriveKey(masterHex, host) {
+  const raw = new Uint8Array(masterHex.match(/../g).map(h => parseInt(h, 16)));
+  const ck = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', ck, new TextEncoder().encode('blockhaven|' + String(host).toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+export const newMasterKey = () => [...rnd(32)].map(x => x.toString(16).padStart(2, '0')).join('');
 export const kidOf = kh => kh.slice(0, 12);
 export const KEY_RE = /^[0-9a-f]{64}$/;
 

@@ -11,7 +11,7 @@ import { Room } from './room.js';
 import { Registry } from './registry.js';
 import { CV } from './version.js';
 import STATUS_HTML from './status.html';
-import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText } from './util.js';
+import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, deriveKey, newMasterKey } from './util.js';
 
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
@@ -54,7 +54,7 @@ export default {
         if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
         return json({ rooms: await reg(env).mine(await sha256hex(b.key)) });
       }
-      if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env);
+      if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
@@ -87,7 +87,7 @@ export default {
 };
 
 // Server operator tools (the status page's admin box). Only works if ADMIN_KEY is set as a secret on the Worker.
-async function adminApi(request, env) {
+async function adminApi(request, env, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
   if (!env.ADMIN_KEY) return fail('noadmin', 'Admin is off. Add a secret named ADMIN_KEY to this Worker to turn it on.', 403);
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
@@ -96,6 +96,16 @@ async function adminApi(request, env) {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }
     await R.remove(id); return json({ ok: true });
+  }
+  if (b.action === 'grant') {
+    // Makes a brand new account key and gives it owner or admin in one world. The key is shown once and never stored here (only its hash is).
+    const id = String(b.id || '').toUpperCase(), role = b.role === 'owner' ? 'owner' : 'admin';
+    if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+    const master = newMasterKey(), kh = await sha256hex(await deriveKey(master, host)), name = cleanText(b.name, 16, role === 'owner' ? 'Owner' : 'Admin');
+    let res; try { res = await env.ROOM.get(env.ROOM.idFromName(id)).adminGrant({ kh, name, role }); } catch (e) { res = null; }
+    if (!res || !res.ok) return fail('server', 'Could not give access to that world', 500);
+    if (role === 'owner') await R.setOwner(id, kh, name);
+    return json({ ok: true, accountKey: master, role, name, host, world: id });
   }
   const rooms = await R.all(), out = [];
   for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }

@@ -1,7 +1,7 @@
 // End-to-end test of the cloud server: starts `wrangler dev` (or uses SERVER_URL), then plays through joining, building, validation, moderation and persistence.
 // Run:  cd server && npm install && npm test
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { mkdtempSync, existsSync } from 'node:fs';
@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function start() {
   if (process.env.SERVER_URL) return;
   const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
-  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--var', 'ADMIN_KEY:test-admin-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
   throw new Error('wrangler dev did not start:\n' + log.slice(-2000));
@@ -149,6 +149,23 @@ try {
   const again = await new Client('Owner', ownerKey).connect(ROOM); const wa = await again.type('welcome'); const sa = JSON.parse(wa.world);
   assert.ok(sa.items.length >= 40); assert.equal(sa.floors['3,3'], 'brown'); assert.equal(wa.role, 'owner'); ok('the world and roles survive a restart');
   const ban2 = await new Client('Carl', carl.key).connect(ROOM); await ban2.type('welcome'); ok('unbanned stays unbanned after restart');
+
+  // ---- server admin: make an account key with world permissions
+  {
+    const adm = b => rawPost('/api/admin', { adminKey: 'test-admin-key', ...b });
+    const wOwner = keyFor(master(), HOST);
+    const gw = (await post('/api/rooms', { key: wOwner, name: 'Grant Test', public: true, max: 4, ownerName: 'First' })).j.id;
+    assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', action: 'grant', id: gw })).s, 403);
+    const hkey = m => createHmac('sha256', Buffer.from(m, 'hex')).update('blockhaven|' + HOST).digest('hex');
+    let g = await adm({ action: 'grant', id: gw, role: 'admin', name: 'Helper' }); assert.equal(g.s, 200); assert.match(g.j.accountKey, /^[0-9a-f]{64}$/);
+    const hc = await new Client('Helper', hkey(g.j.accountKey)).connect(gw); assert.equal((await hc.type('welcome')).role, 'admin'); ok('admin grant: new account key becomes admin');
+    g = await adm({ action: 'grant', id: gw, role: 'owner', name: 'Boss' }); assert.equal(g.s, 200);
+    const bc = await new Client('Boss', hkey(g.j.accountKey)).connect(gw); assert.equal((await bc.type('welcome')).role, 'owner');
+    const old = await new Client('First', wOwner).connect(gw); assert.equal((await old.type('welcome')).role, 'admin');
+    const mine = await post('/api/mine', { key: hkey(g.j.accountKey) }); assert.ok(mine.j.rooms.some(r => r.id === gw)); ok('admin grant: new owner, old owner demoted to admin, world listed for new owner');
+    assert.equal((await adm({ action: 'grant', id: 'ZZZZZZZZ', role: 'admin' })).s, 404);
+    hc.close(); bc.close(); old.close(); assert.equal((await adm({ action: 'delete', id: gw })).s, 200);
+  }
 
   // ---- delete
   const bye = await again.adm('delete', { confirm: true }); assert.equal(bye.ok, true); await sleep(400); assert.equal((await get('/api/room/' + ROOM)).s, 404); ok('delete world');

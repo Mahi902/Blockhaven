@@ -82,6 +82,24 @@ export class Room extends DurableObject {
   }
   async info() { return this.meta ? this.infoOf(false) : null; }
   async adminInvite() { return this.meta ? this.meta.invite : null; }   // for the server operator's admin list
+  /** Server operator tool: give the player behind kh the owner or admin role in this world. */
+  async adminGrant({ kh, name, role }) {
+    const meta = this.meta; if (!meta) return { ok: false };
+    const now = Date.now(), old = meta.owner;
+    if (role === 'owner') {
+      if (old && old !== kh) this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'admin', old);
+      meta.owner = kh; meta.ownerName = name; this.saveMeta();
+    }
+    const r = role === 'owner' ? 'owner' : 'admin';
+    if (this.member(kh)) this.sql.exec('UPDATE members SET name=?, role=?, pend=0, seen=? WHERE kh=?', name, r, now, kh);
+    else this.sql.exec('INSERT INTO members (kh, name, role, seen, first) VALUES (?, ?, ?, ?, ?)', kh, name, r, now, now);
+    for (const o of this.online()) {
+      const nr = o.kh === kh ? r : (role === 'owner' && o.kh === old ? 'admin' : null);
+      if (nr) { o.role = nr; this.keep(o); this.bcast({ t: 'role', id: o.id, role: nr }); }
+    }
+    this.addLog('Server admin', 'grant ' + r, name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true);
+    return { ok: true };
+  }
   async destroy() {
     if (!this.meta) return;
     for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'This world was deleted by its owner' }); try { ws.close(4010, 'deleted'); } catch (e) { /* gone */ } }
