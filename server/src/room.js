@@ -10,6 +10,7 @@ const BLOCK = 2000;                       // ids handed to a player at a time
 const MAX_CAP = 50;
 const BASE_W = 40, BASE_H = 30, SIZE_MAX = 4000, SIZE_MIN = 10;   // the original plot, and how big or small a world may be
 const MUSIC_MAX = 8 * 1024 * 1024, MUSIC_CHUNK = 1024 * 1024;
+const CAP = { items: 3000000, edges: 5000000, rooms: 120000 };   // the most the server admin can raise each limit to
 const shiftFor = (n, base) => Math.trunc((n - base) / 2);   // distance from the original plot: growing then shrinking back always lands on the original                       // no world may allow more players than this
 const DIRS = ['up', 'down', 'left', 'right'];
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -19,7 +20,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sess = new Map();                // WebSocket -> session
-    this.world = new World(catalog);
+    this.world = new World(catalog); 
     this.meta = null; this.log = []; this.chat = []; this.chatDirty = false; this.act = []; this.emo = [];
     this.dirty = { i: new Set(), e: new Set(), r: new Set(), f: new Set() }; this.metaDirty = false; this.logDirty = false;
     this.posDirty = new Set(); this.seq = 1; this.leaderId = null; this.wind = null; this.npc = null;
@@ -40,10 +41,10 @@ export class Room extends DurableObject {
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
     this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || [];
     if (!this.meta) return;
-    this.world = new World(catalog, this.meta.w || 40, this.meta.h || 30);
+    this.world = this.mk(this.meta.w || 40, this.meta.h || 30);
     for (const r of this.sql.exec('SELECT k, id, v FROM ent')) { const o = JSON.parse(r.v); if (r.k === 'i') this.world.putItem(o); else if (r.k === 'e') this.world.putEdge(o); else this.world.rooms.set(r.id, o); }
     for (const r of this.sql.exec('SELECT c, v FROM flr')) this.world.floors.set(r.c, r.v);
-    this.wind = kv('wind');
+    this.world.limits = this.limits(); this.wind = kv('wind');
   }
   persist() {
     if (!this.meta) return;
@@ -69,6 +70,8 @@ export class Room extends DurableObject {
       this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'meta', JSON.stringify(this.meta)); this.metaDirty = false;
     });
   }
+  limits() { const l = this.meta && this.meta.limits || {}, o = {}; for (const k of ['items', 'edges', 'rooms']) o[k] = Number.isInteger(l[k]) ? l[k] : LIMITS[k]; return o; }
+  mk(w, h) { const x = new World(catalog, w, h); x.limits = this.limits(); return x; }
   member(kh) { return [...this.sql.exec('SELECT * FROM members WHERE kh=?', kh)][0] || null; }
   memberByKid(k) { return typeof k === 'string' && /^[0-9a-f]{12}$/.test(k) ? [...this.sql.exec('SELECT * FROM members WHERE substr(kh,1,12)=?', k)][0] || null : null; }
 
@@ -76,7 +79,7 @@ export class Room extends DurableObject {
   async create(o) {
     if (this.meta) return { ok: false, error: 'exists' };
     this.meta = { id: o.id, name: o.name, desc: o.desc, public: !!o.public, max: o.max, defaultRole: o.defaultRole, locked: false, frozen: false, wl: false, owner: o.ownerKh, ownerName: o.ownerName, invite: randomInvite(), created: Date.now(), nextId: 1000, night: false, weather: 'sunny', w: 40, h: 30 };
-    this.world = new World(catalog, 40, 30);
+    this.world = this.mk(40, 30);
     let stats = { kept: 0, dropped: 0 };
     if (o.world) stats = this.world.load(o.world);
     this.meta.nextId = Math.max(1000, this.world.maxId() + 1);
@@ -123,9 +126,9 @@ export class Room extends DurableObject {
     return {
       info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], defaultRole: m.defaultRole },
       members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
-      build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: LIMITS, types, edgeTypes,
+      build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: this.limits(), types, edgeTypes,
         roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
-        itemList: [...W.items.values()].slice(0, LIMITS.items).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
+        itemList: [...W.items.values()].slice(0, 3000).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
     };
   }
   /** One action from the server admin: say, lock, freeze, kick, ban, unban, mute, role. */
@@ -160,7 +163,7 @@ export class Room extends DurableObject {
       if (!Number.isFinite(nw) || !Number.isFinite(nh) || nw < SIZE_MIN || nh < SIZE_MIN || nw > SIZE_MAX || nh > SIZE_MAX) return r(false, 'Size must be between ' + SIZE_MIN + ' and ' + SIZE_MAX + ' in each direction');
       if (nw === W0.w && nh === W0.h) return r(false, 'The world is already ' + nw + 'x' + nh);
       if ((nw < W0.w || nh < W0.h) && !m.ownerOk) return r(false, 'Making a world smaller removes everything outside the new size. Type the server owner key first.');
-      const dx = shiftFor(nw, BASE_W) - shiftFor(W0.w, BASE_W), dy = shiftFor(nh, BASE_H) - shiftFor(W0.h, BASE_H), w = new World(catalog, nw, nh); let dropped = 0;
+      const dx = shiftFor(nw, BASE_W) - shiftFor(W0.w, BASE_W), dy = shiftFor(nh, BASE_H) - shiftFor(W0.h, BASE_H), w = this.mk(nw, nh); let dropped = 0;
       for (const e of W0.edges.values()) { const c = { ...e, x: e.x + dx, y: e.y + dy }; if (w.edgeInBounds(c.o, c.x, c.y) && !w.emap.has(c.o + c.x + ',' + c.y)) w.putEdge(c); else dropped++; }
       for (const rm of W0.rooms.values()) { const x0 = Math.max(0, rm.x + dx), y0 = Math.max(0, rm.y + dy), x1 = Math.min(nw, rm.x + dx + rm.w), y1 = Math.min(nh, rm.y + dy + rm.h); if (x1 > x0 && y1 > y0) w.rooms.set(rm.id, { ...rm, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); else dropped++; }
       for (const [k, v] of W0.floors) { const p = k.split(','), x = +p[0] + dx, y = +p[1] + dy; if (w.inBounds(x, y)) w.floors.set(x + ',' + y, v); else dropped++; }
@@ -169,6 +172,11 @@ export class Room extends DurableObject {
       for (const o of this.online()) { o.x = Math.min(nw * TILE, Math.max(0, o.x + dx * TILE)); o.y = Math.min(nh * TILE, Math.max(0, o.y + dy * TILE)); }
       const snap = w.snapshot(meta.nextId); for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: 'Server admin', ids: this.grant(), shift: { dx, dy } });
       this.addLog(by, 'resize ' + nw + 'x' + nh); this.pushSettings(); return r(true, 'World is now ' + nw + 'x' + nh + (dropped ? ', ' + dropped + ' pieces outside it were removed' : ''));
+    }
+    if (a === 'limits') {
+      const cur = this.limits(), nl = {};
+      for (const k of ['items', 'edges', 'rooms']) { const v = m[k] === undefined ? cur[k] : Math.floor(Number(m[k])); if (!Number.isFinite(v) || v < 1 || v > CAP[k]) return r(false, 'Max ' + (k === 'items' ? 'furniture' : k === 'edges' ? 'walls' : 'rooms') + ' must be between 1 and ' + CAP[k].toLocaleString('en-US')); nl[k] = v; }
+      meta.limits = nl; this.world.limits = nl; this.saveMeta(); this.addLog(by, 'limits ' + nl.items + '/' + nl.edges + '/' + nl.rooms); return r(true, 'Limits saved. Pieces already built stay if you lowered a limit below what is built.');
     }
     if (a === 'musicvol') { const v = Math.min(0.4, Math.max(0.1, Number(m.v))); if (!Number.isFinite(v)) return r(false, 'Pick a volume between 10% and 40%'); meta.musicVol = Math.round(v * 100) / 100; this.saveMeta(); this.addLog(by, 'music volume ' + Math.round(v * 100) + '%'); this.pushSettings(); return r(true, 'Default music volume is ' + Math.round(v * 100) + '%'); }
     if (a === 'musicdel') { this.sql.exec('DELETE FROM music'); meta.music = null; this.saveMeta(); this.addLog(by, 'remove music'); this.pushSettings(); return r(true, 'Background music removed'); }
@@ -210,7 +218,7 @@ export class Room extends DurableObject {
     }
     if (a === 'reset' || a === 'import') {
       if (m.confirm !== true) return r(false, 'Not confirmed');
-      const w = new World(catalog, meta.w, meta.h); let st = { kept: 0, dropped: 0 };
+      const w = this.mk(meta.w, meta.h); let st = { kept: 0, dropped: 0 };
       if (a === 'import') { if (typeof m.world !== 'string' || !m.world) return r(false, 'Choose a world file first'); if (m.world.length > 3000000) return r(false, 'That world is too big'); st = w.load(m.world); }
       for (const [id, it] of [...w.items]) if (this.isBanned(it.type)) { w.dropItem(id); st.dropped++; st.kept--; }
       for (const [id, e] of [...w.edges]) if (this.isBanned(e.type)) { w.dropEdge(id); st.dropped++; st.kept--; }
@@ -274,7 +282,7 @@ export class Room extends DurableObject {
     const W = this.world, cat = {}; for (const [k, d] of Object.entries(catalog)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
     const floors = {}; for (const [k, v] of W.floors) floors[k] = v;
     return { w: W.w, h: W.h, cat, floors, rooms: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor })),
-      items: [...W.items.values()].map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), night: !!this.meta.night, weather: this.meta.weather };
+      items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather };
   }
   async adminLive() {
     if (!this.meta) return null;
@@ -524,14 +532,14 @@ export class Room extends DurableObject {
   allowed(k, c, cur, fix, acc) {
     const W = this.world;
     if ((k === 'i' || k === 'e') && this.isBanned(c.type) && (!cur || cur.type !== c.type)) return false;
-    if (k === 'i') { if (!cur && W.items.size >= LIMITS.items) return false; return W.canPlace(c, c.id); }
+    if (k === 'i') { if (!cur && W.items.size >= this.limits().items) return false; return W.canPlace(c, c.id); }
     if (k === 'e') {
-      if (!cur && W.edges.size >= LIMITS.edges) return false;
+      if (!cur && W.edges.size >= this.limits().edges) return false;
       const at = W.emap.get(c.o + c.x + ',' + c.y);
       if (at !== undefined && at !== c.id) { this.removeEntity('e', at); acc.e[at] = null; fix.e[at] = null; }   // an edge already there is replaced, as in the game
       return true;
     }
-    if (!cur && W.rooms.size >= LIMITS.rooms) return false;
+    if (!cur && W.rooms.size >= this.limits().rooms) return false;
     return true;
   }
   putEntity(k, c) { if (k === 'i') this.world.putItem(c); else if (k === 'e') this.world.putEdge(c); else this.world.rooms.set(c.id, c); this.dirty[k].add(c.id); }
@@ -622,7 +630,7 @@ export class Room extends DurableObject {
       case 'reset': {
         if (rank < 3) return reply(false, 'Only world admins can reset the world');
         if (m.confirm !== true) return reply(false, 'Not confirmed');
-        const w = new World(catalog, meta.w, meta.h); let st = { kept: 0, dropped: 0 };
+        const w = this.mk(meta.w, meta.h); let st = { kept: 0, dropped: 0 };
         if (typeof m.world === 'string' && m.world) { if (m.world.length > 3000000) return reply(false, 'That world is too big'); st = w.load(m.world); }
         this.world = w; meta.nextId = Math.max(meta.nextId, w.maxId() + 1); this.writeAll();
         const snap = this.world.snapshot(meta.nextId);

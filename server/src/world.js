@@ -29,7 +29,7 @@ export function cleanState(s, depth = 0) {
 
 export class World {
   constructor(catalog, w = 40, h = 30) {
-    this.cat = catalog; this.w = w; this.h = h;
+    this.cat = catalog; this.w = w; this.h = h; this.limits = { ...LIMITS };
     this.items = new Map(); this.edges = new Map(); this.rooms = new Map(); this.floors = new Map();
     this.occ = new Map(); this.emap = new Map();
   }
@@ -119,9 +119,9 @@ export class World {
     const ok = (kind, raw) => {
       const id = raw && raw.id; if (!isInt(id) || id < 1 || seen.has(kind + id)) { dropped++; return; }
       const c = this.cleanEntity(kind, id, raw, null); if (!c) { dropped++; return; }
-      if (kind === 'i') { if (this.items.size >= LIMITS.items || !this.canPlace(c, null)) { dropped++; return; } this.putItem(c); }
-      else if (kind === 'e') { if (this.edges.size >= LIMITS.edges) { dropped++; return; } const k = c.o + c.x + ',' + c.y; if (this.emap.has(k)) { dropped++; return; } this.putEdge(c); }
-      else { if (this.rooms.size >= LIMITS.rooms) { dropped++; return; } this.rooms.set(id, c); }
+      if (kind === 'i') { if (this.items.size >= this.limits.items || !this.canPlace(c, null)) { dropped++; return; } this.putItem(c); }
+      else if (kind === 'e') { if (this.edges.size >= this.limits.edges) { dropped++; return; } const k = c.o + c.x + ',' + c.y; if (this.emap.has(k)) { dropped++; return; } this.putEdge(c); }
+      else { if (this.rooms.size >= this.limits.rooms) { dropped++; return; } this.rooms.set(id, c); }
       seen.add(kind + id); kept++;
     };
     for (const e of Array.isArray(o.edges) ? o.edges : []) ok('e', e);
