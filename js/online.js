@@ -27,12 +27,9 @@ function row(title, sub, onClick, tag) {
 // ---- hub ---------------------------------------------------------------------------------------------------------------------
 export function openOnline(worlds) {
   worlds = worlds || Wm.list();
-  openModal({ title: 'Online worlds', subtitle: 'Persistent worlds on a Cloudflare server', body: h('div', { class: 'bh-stack' },
-    choice('Browse servers', 'Public worlds anyone can join', () => openBrowse(worlds)),
-    choice('Join with a link, ID or QR', 'Paste an invite link or scan a QR code', () => openJoinBox(worlds)),
-    choice('My servers', 'Worlds you joined or made before', () => openSaved(worlds)),
-    choice('Create an online world', 'Put one of your worlds (or a new one) online', () => openCreate(worlds)),
-    choice('Host your own server', 'Free, takes about 5 minutes', () => openGuide(worlds))) });
+  openModal({ title: 'Online Servers', subtitle: 'Worlds that stay online, even when you are away', body: h('div', { class: 'bh-stack' },
+    choice('Join', 'Play in someone else\'s world', () => openJoin(worlds)),
+    choice('Create', 'Put your own world online for friends', () => openCreate(worlds))) });
 }
 export async function joinTo(t, worlds) {
   const room = t.room;
@@ -67,21 +64,6 @@ function roomRow(r, worlds) {
   const tags = [r.locked ? 'LOCKED' : null, r.wl ? 'LIST' : null].filter(Boolean).join(' ');
   return row(r.name, `${r.players}/${r.max} online \u00b7 by ${r.owner}${r.desc ? ' \u00b7 ' + r.desc : ''}`, () => joinTo({ host: r.host, room: r.id }, worlds), tags || (r.public === false ? 'PRIVATE' : ''));
 }
-async function openBrowse(worlds) {
-  const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Looking for servers...'));
-  const add = input('Add a server address (name.workers.dev)'); 
-  openModal({ title: 'Public worlds', subtitle: 'Live from every announced server', wide: true, body: h('div', { class: 'bh-stack' }, list, label('Know a server?'), add,
-    button('Open that server', { kind: 'blue', small: true, onClick: () => { const hst = C.cleanHost(add.value); if (!hst) return toast('That is not a server address'); openServer(hst, worlds); } })),
-    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
-  const rooms = await C.discover();
-  list.replaceChildren(...(rooms.length ? rooms.map(r => roomRow(r, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds found right now. Make one, or open a friend\'s server address below.')]));
-}
-function openSaved(worlds) {
-  const sv = C.saved();
-  const body = h('div', { class: 'bh-stack' }, ...(sv.length ? sv.map(s => { const el = row(s.name || s.room, `${s.room}@${s.host}${s.owner ? ' \u00b7 yours' : ''}`, () => joinTo({ host: s.host, room: s.room }, worlds), s.owner ? 'OWNER' : '');
-    const x = button('', { kind: 'red', small: true, icon: 'close', title: 'Forget', onClick: e => { e.stopPropagation(); C.forgetServer(s.host, s.room); openSaved(worlds); } }); el.append(x); return el; }) : [h('p', { class: 'bh-text' }, 'Nothing here yet. Worlds you join show up here.')]));
-  openModal({ title: 'My servers', body, wide: true, buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
-}
 async function openServer(host, worlds) {
   const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Contacting ' + host + '...'));
   openModal({ title: host, subtitle: 'Worlds on this server', wide: true, body: list, buttons: [{ label: 'Create a world here', kind: 'green', onClick: () => openCreate(worlds, host) }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
@@ -92,50 +74,61 @@ async function openServer(host, worlds) {
   } catch (e) { list.replaceChildren(h('p', { class: 'bh-text' }, e.message)); }
 }
 
-// ---- join with text / QR -----------------------------------------------------------------------------------------------------------
-function openJoinBox(worlds) {
-  const inp = input('Invite link, ROOMID@server, or server address');
+// ---- join: one screen with everything ---------------------------------------------------------------------------------------------
+function openJoin(worlds) {
+  const inp = input('Paste an invite link or ID here');
   const area = h('div', {}); let stop = null;
-  const go = txt => { const t = C.parseJoin(txt); if (!t) return toast('That is not a Blockhaven link or address', 3000); if (stop) stop(); joinTo(t, worlds); };
+  const go = txt => { const t = C.parseJoin(txt); if (!t) return toast('That is not a Blockhaven link or ID', 3000); if (stop) stop(); joinTo(t, worlds); };
   const scan = () => {
     if (!navigator.mediaDevices || !window.jsQR) return toast('Camera not available - paste the link instead', 3000);
     const video = h('video', { class: 'mp-video', playsinline: true, muted: true }), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let alive = true, st = null, done = false;
     stop = () => { alive = false; if (st) st.getTracks().forEach(t => t.stop()); };
     area.replaceChildren(video);
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => { st = s; video.srcObject = s; video.play();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s2 => { st = s2; video.srcObject = s2; video.play();
       const tick = () => { if (!alive) return; if (video.videoWidth) { cv.width = video.videoWidth; cv.height = video.videoHeight; cx.drawImage(video, 0, 0); const r = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); if (r && r.data && !done) { done = true; go(r.data); return; } } requestAnimationFrame(tick); }; tick();
     }).catch(() => { area.replaceChildren(); toast('Camera not available - paste the link instead', 3000); });
   };
-  openModal({ title: 'Join a world', subtitle: 'Paste an invite link or scan its QR code', body: h('div', { class: 'bh-stack' }, inp, button('Join', { kind: 'green', onClick: () => go(inp.value) }), button('Scan a QR code', { kind: 'blue', small: true, onClick: scan }), area),
-    onClose: () => { if (stop) stop(); }, buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+  const mine = h('div', { class: 'bh-stack' }), pub = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Looking for public worlds...'));
+  const sv = C.saved();
+  if (sv.length) mine.append(label('Your worlds'), ...sv.map(x => { const el = row(x.name || x.room, x.owner ? 'You made this one' : 'You played here before', () => joinTo({ host: x.host, room: x.room }, worlds), x.owner ? 'YOURS' : '');
+    el.append(button('', { kind: 'red', small: true, icon: 'close', title: 'Remove from list', onClick: e => { e.stopPropagation(); C.forgetServer(x.host, x.room); openJoin(worlds); } })); return el; }));
+  openModal({ title: 'Join a world', subtitle: 'Pick a public world, or use an invite from a friend', wide: true, onClose: () => { if (stop) stop(); }, body: h('div', { class: 'bh-stack' },
+    label('Have an invite?'), inp, h('div', { class: 'bh-chips' }, button('Join', { kind: 'green', small: true, onClick: () => go(inp.value) }), button('Scan QR code', { kind: 'blue', small: true, onClick: scan })), area,
+    mine, label('Public worlds'), pub), buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(inp.value); });
+  C.discover().then(rooms => { pub.replaceChildren(...(rooms.length ? rooms.map(r => roomRow(r, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds right now. Ask a friend for an invite link, or create your own.')])); });
 }
 
 // ---- create ------------------------------------------------------------------------------------------------------------------------
 function openCreate(worlds, host0) {
-  const o = { public: true, max: 10, defaultRole: 'builder', src: '' };
-  const hostIn = input('Your server address (name.workers.dev)', host0 || hostOf()), name = input('World name', '', 40), desc = input('Short description (optional)', '', 140), key = input('Creation key (only if the server asks)', '', 60);
-  const srcs = [['', 'Empty world'], ...worlds.map(w => [w.id, w.name])];
-  const sel = h('select', { class: 'bh-input' }, ...srcs.map(([id, n]) => h('option', { value: id }, n)));
+  const o = { public: false, defaultRole: 'builder' };
+  const hostIn = input('Example: my-server.workers.dev', host0 || hostOf()), name = input('Example: Our Hangout', '', 40), desc = input('Optional', '', 140), key = input('Only if your server asks for one', '', 60);
+  const sel = h('select', { class: 'bh-input' }, ...[['', 'A new empty world'], ...worlds.map(w => [w.id, 'My world: ' + w.name])].map(([id, n]) => h('option', { value: id }, n)));
   const max = h('select', { class: 'bh-input' }, ...[2, 4, 6, 10, 20, 30, 50].map(n => h('option', { value: n, selected: n === 10 ? '' : null }, n + ' players')));
   const err = h('p', { class: 'bh-text', style: 'color:#fda4af' });
+  const num = (n, t) => h('div', { style: 'display:flex;gap:8px;align-items:center;margin-top:6px' }, h('div', { style: 'font:800 20px Fredoka,sans-serif;color:#fde047' }, n), h('div', { class: 'bh-set-t' }, t));
   const make = async () => {
-    const host = C.cleanHost(hostIn.value); if (!host) return toast('Enter your server address first (see "Host your own server")', 3500);
-    if (name.value.trim().length < 2) return toast('Give the world a name', 2500);
+    const host = C.cleanHost(hostIn.value); if (!host) return toast('Step 1: type your server address', 3500);
+    if (name.value.trim().length < 2) return toast('Step 2: give your world a name', 2500);
     let world = null; if (sel.value) { try { world = localStorage.getItem(Wm.keyOf(sel.value)); } catch (e) { /* none */ } }
-    err.textContent = ''; toast('Creating...', 1500);
+    err.textContent = ''; toast('Creating your world...', 1500);
     try {
       const r = await C.createWorld(host, { name: name.value.trim(), desc: desc.value.trim(), public: o.public, max: +max.value, defaultRole: o.defaultRole, world, createKey: key.value.trim() });
       C.rememberHost(host); C.saveServer({ host, room: r.id, name: r.name, owner: true });
       openCreated(host, r, worlds);
     } catch (e) { err.textContent = e.message; }
   };
-  openModal({ title: 'Create an online world', subtitle: 'The world lives on the server and saves itself', wide: true, body: h('div', { class: 'bh-stack' },
-    label('Server'), hostIn, label('Name'), name, desc, label('Start from'), sel,
-    h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Public'), h('div', { class: 'bh-set-s' }, 'Listed in the server browser. Off = invite link only.')), toggle(true, v => { o.public = v; })),
-    label('Players allowed'), max, label('New players can'), roleChips('builder', [['builder', 'Build'], ['visitor', 'Only look']], v => { o.defaultRole = v; }), key, err),
-    buttons: [{ label: 'Create', kind: 'green', onClick: make }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
+  const more = h('details', { style: 'margin-top:6px' }, h('summary', { class: 'bh-set-s', style: 'cursor:pointer' }, 'More options'),
+    h('div', { class: 'bh-stack' }, label('Description'), desc, label('Most players at once'), max, label('New players are allowed to'), roleChips('builder', [['builder', 'Build and move things'], ['visitor', 'Only look around']], v => { o.defaultRole = v; }), label('Creation key'), key));
+  openModal({ title: 'Create an online world', subtitle: 'Your world is saved on a server, so it is always there', wide: true, body: h('div', { class: 'bh-stack' },
+    h('div', { class: 'bh-setrow', style: 'flex-wrap:wrap' }, h('div', { style: 'flex:1;min-width:180px' }, h('div', { class: 'bh-set-t' }, 'No server yet?'), h('div', { class: 'bh-set-s' }, 'You need a free server first. It takes about 5 minutes.')), button('Set up a free server', { kind: 'blue', small: true, onClick: () => openGuide(worlds) })),
+    num('1', 'Your server address'), hostIn,
+    num('2', 'Name your world'), name,
+    num('3', 'What should be in it?'), sel,
+    num('4', 'Who can join?'), roleChips('private', [['private', 'Only people I invite'], ['public', 'Anyone (listed publicly)']], v => { o.public = v === 'public'; }),
+    more, err),
+    buttons: [{ label: 'Create world', kind: 'green', onClick: make }, { label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
 }
 function openCreated(host, r, worlds) {
   openModal({ title: 'World created', subtitle: r.name, body: shareBody(host, r.id, r.invite, r.public), buttons: [{ label: 'Enter now', kind: 'green', onClick: () => joinTo({ host, room: r.id }, worlds) }, { label: 'Later', kind: 'dark', onClick: () => openOnline(worlds) }] });
