@@ -16,8 +16,6 @@ import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanTex
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
-// Creation is open only if a CREATE_KEY is required (then it is gated) or the operator set ALLOW_OPEN_CREATION=true on purpose.
-const creationOpen = env => !!env.CREATE_KEY || String(env.ALLOW_OPEN_CREATION) === 'true';
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
 async function announce(env, host, force) {
@@ -69,7 +67,7 @@ export default {
       if (path === '/api/info') {
         ctx.waitUntil(reg(env).seenHost(host));
         const st = await reg(env).stats();
-        return json({ blockhaven: 1, proto: PROTO, cv: CV, name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), worlds: st.worlds, players: st.players, maxWorlds: num(env.MAX_WORLDS, 25), needsKey: !!env.CREATE_KEY, open: creationOpen(env) });
+        return json({ blockhaven: 1, proto: PROTO, cv: CV, name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), worlds: st.worlds, players: st.players, maxWorlds: num(env.MAX_WORLDS, 25), needsKey: !!env.CREATE_KEY });
       }
       if (path === '/api/rooms' && request.method === 'GET') { ctx.waitUntil(reg(env).seenHost(host)); return json({ rooms: await reg(env).list() }); }
       if (path === '/api/rooms' && request.method === 'POST') return await createRoom(request, env, ctx, host);
@@ -107,10 +105,9 @@ async function adminApi(request, env) {
 async function createRoom(request, env, ctx, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
   if (!b || typeof b !== 'object') return fail('bad', 'That request was not understood');
-  // Closed by default: a world can only be made with the creation key, unless the operator explicitly opted in to open creation.
-  if (env.CREATE_KEY) {
-    if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'This server needs a creation key to make a world. Ask the person who runs it.', 403);
-  } else if (!creationOpen(env)) return fail('closed', 'World creation is turned off on this server. The person who runs it needs to set a creation key (secret named CREATE_KEY).', 403);
+  // Always gated: a world can only be made with the creation key. No CREATE_KEY set on the server means nobody can make one.
+  if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The person who runs it needs to set a creation key (secret named CREATE_KEY).', 403);
+  if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'This server needs a creation key to make a world. Ask the person who runs it.', 403);
   if (typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
   const name = cleanText(b.name, 40), desc = cleanText(b.desc, 140);
   if (name.length < 2) return fail('name', 'Give the world a name (at least 2 letters)');

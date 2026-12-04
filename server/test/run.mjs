@@ -17,14 +17,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function start() {
   if (process.env.SERVER_URL) return;
   const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
-  proc = spawn(bin, ['dev', '--var', 'ALLOW_OPEN_CREATION:true', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
   throw new Error('wrangler dev did not start:\n' + log.slice(-2000));
 }
 async function stop() { if (proc) { proc.kill('SIGINT'); await sleep(800); proc.kill('SIGKILL'); proc = null; } }
 
-const post = async (p, b) => { const r = await fetch(BASE + p, { method: 'POST', body: JSON.stringify(b) }); return { s: r.status, j: await r.json() }; };
+const rawPost = async (p, b) => { const r = await fetch(BASE + p, { method: 'POST', body: JSON.stringify(b) }); return { s: r.status, j: await r.json() }; };
+const post = (p, b) => rawPost(p, p === '/api/rooms' && b && !('createKey' in b) ? { ...b, createKey: 'test-create-key' } : b);
 const get = async p => { const r = await fetch(BASE + p); return { s: r.status, j: await r.json() }; };
 const master = () => randomBytes(32).toString('hex');
 const keyFor = (m, host) => createHash('sha256').update(m + '|' + host).digest('hex');   // any 64 hex chars are fine for the server
@@ -53,6 +54,7 @@ try {
   const info = (await get('/api/info')).j; assert.equal(info.blockhaven, 1); ok('info');
 
   // ---- create + browse
+  { const k = keyFor(master(), HOST); let x = await rawPost('/api/rooms', { key: k, name: 'Sneaky' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'needkey'); x = await rawPost('/api/rooms', { key: k, name: 'Sneaky', createKey: 'nope' }); assert.equal(x.s, 403); ok('create refused without or with a wrong creation key'); }
   const ownerM = master(), ownerKey = keyFor(ownerM, HOST);
   let r = await post('/api/rooms', { key: ownerKey, name: 'Test World', desc: 'hi', public: true, max: 3, defaultRole: 'builder', ownerName: 'Owner' });
   assert.equal(r.s, 200, JSON.stringify(r.j)); const ROOM = r.j.id, INVITE = r.j.invite; assert.match(ROOM, /^[A-HJ-NP-Z2-9]{8}$/); ok('create world');
