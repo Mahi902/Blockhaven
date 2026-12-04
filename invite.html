@@ -80,7 +80,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
     dp.userChoice.then(function (c) { if (c.outcome === 'accepted') done(); dp = null; });
   });
   window.addEventListener('appinstalled', done);
-  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then tap your invite link again.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
+  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').classList.remove('hide'); $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then tap your invite link again.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
   if (ios) { btn.classList.add('hide'); $('ios').classList.remove('hide'); }
   else setTimeout(function () { if (!dp && !btn.disabled) $('other').classList.remove('hide'); }, 2500);
 })();
