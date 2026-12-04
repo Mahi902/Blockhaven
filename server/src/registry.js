@@ -1,12 +1,16 @@
 // The registry is a small index of every world on this server (id, name, players...). The worlds themselves live in their own Room objects;
 // this only answers "which worlds exist and which are public", so the server browser is one cheap lookup.
 import { DurableObject } from 'cloudflare:workers';
+const BUCKET = 5 * 60 * 1000;
 
 export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, name TEXT, descr TEXT, pub INTEGER, max INTEGER, players INTEGER DEFAULT 0, owner TEXT, okh TEXT, created INTEGER, active INTEGER, locked INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, defrole TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+    // status page history: one row per 5 minutes - the most players at once, the players at the end, and how many joins/leaves happened
+    this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
+    this.sql.exec('INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)', 'since', String(Date.now()));
   }
   one(q, ...a) { return [...this.sql.exec(q, ...a)][0] || null; }
   shape(r) { return r && { id: r.id, name: r.name, desc: r.descr, public: !!r.pub, max: r.max, players: r.players, owner: r.owner, created: r.created, active: r.active, locked: !!r.locked, wl: !!r.wl, defaultRole: r.defrole }; }
@@ -21,6 +25,38 @@ export class Registry extends DurableObject {
   touch(id, p) {
     if (!this.one('SELECT id FROM rooms WHERE id=?', id)) return;
     this.sql.exec('UPDATE rooms SET name=?, descr=?, pub=?, max=?, players=?, owner=?, locked=?, wl=?, defrole=?, active=? WHERE id=?', p.name, p.descr, p.pub, p.max, p.players, p.owner, p.locked, p.wl, p.defrole, Date.now(), id);
+    this.record();
+  }
+  /** Adds the current player count to the history (called whenever a world reports in). */
+  record() {
+    const now = Date.now(), b = now - now % BUCKET, pl = this.stats().players;
+    const l = this.one('SELECT v FROM kv WHERE k=?', 'last'), prev = l ? +l.v : 0, changed = pl !== prev ? 1 : 0, row = this.one('SELECT peak, ev FROM hist WHERE t=?', b);
+    if (row) this.sql.exec('UPDATE hist SET peak=?, fin=?, ev=? WHERE t=?', Math.max(row.peak, pl), pl, row.ev + changed, b);
+    else this.sql.exec('INSERT INTO hist (t, peak, fin, ev) VALUES (?, ?, ?, ?)', b, Math.max(prev, pl), pl, changed);
+    if (changed) this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'last', String(pl));
+    this.sql.exec('DELETE FROM hist WHERE t < ?', now - 8 * 86400000);
+  }
+  /** Everything the status page shows, in one call. hours = 24 (5-minute points) or 168 (hourly points). */
+  overview(hours) {
+    const now = Date.now(), step = hours <= 24 ? BUCKET : 3600000, n = Math.round(hours * 3600000 / step);
+    const endB = now - now % step, startB = endB - (n - 1) * step, st = this.stats();
+    const first = this.one('SELECT MIN(created) AS c FROM rooms').c, k = this.one('SELECT v FROM kv WHERE k=?', 'since');
+    const since = Math.min(k ? +k.v : now, first || now);
+    const agg = new Map();
+    for (const r of this.sql.exec('SELECT t, peak, fin, ev FROM hist WHERE t >= ? ORDER BY t', startB)) {
+      const b = r.t - r.t % step, a = agg.get(b);
+      if (a) { a.peak = Math.max(a.peak, r.peak); a.fin = r.fin; a.ev += r.ev; } else agg.set(b, { peak: r.peak, fin: r.fin, ev: r.ev });
+    }
+    const before = this.one('SELECT fin FROM hist WHERE t < ? ORDER BY t DESC LIMIT 1', startB);
+    let carry = before ? before.fin : 0; const peak = [], ev = [];
+    for (let i = 0; i < n; i++) {
+      const b = startB + i * step, a = agg.get(b);
+      if (b + step <= since) { peak.push(null); ev.push(null); continue; }   // before this server existed
+      if (a) { peak.push(a.peak); ev.push(a.ev); carry = a.fin; } else { peak.push(carry); ev.push(0); }
+    }
+    peak[n - 1] = Math.max(peak[n - 1] == null ? 0 : peak[n - 1], st.players);
+    const owner = this.one('SELECT owner FROM rooms ORDER BY created ASC LIMIT 1');
+    return { now, since, step, start: startB, worlds: st.worlds, public: st.public, players: st.players, peak, ev, creator: owner ? owner.owner : '', rooms: this.list() };
   }
   remove(id) { this.sql.exec('DELETE FROM rooms WHERE id=?', id); }
   get(id) { return this.shape(this.one('SELECT * FROM rooms WHERE id=?', id)); }

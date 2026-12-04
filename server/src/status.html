@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} - Blockhaven server</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0b0f19;--p1:#1e293b;--p2:#0f172a;--line:#020617;--mut:#94a3b8;--txt:#f1f5f9;--green:#4ade80;--yellow:#fde047;--blue:#38bdf8;--purple:#c084fc;--red:#f87171}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+.hero{background:linear-gradient(#0ea5e9,#38bdf8 55%,#7dd3fc);border-bottom:5px solid var(--line);padding:30px 16px 34px;text-align:center}
+.hero .in{max-width:980px;margin:0 auto}
+.kicker{font:700 12px Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#0f172a;opacity:.7;margin:0 0 6px}
+h1{margin:0;font:700 clamp(30px,7vw,54px)/1.1 Fredoka,system-ui,sans-serif;color:#fff;-webkit-text-stroke:6px #0f172a;paint-order:stroke fill;text-shadow:0 5px 0 #0f172a;word-break:break-word}
+.desc{margin:14px auto 0;max-width:560px;color:#0f172a;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:5px 14px;border-radius:99px;background:#0f172a;border:3px solid #020617;font:600 14px Fredoka,sans-serif;color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}
+.pill.ok .dot{background:var(--green);box-shadow:0 0 0 4px rgba(74,222,128,.25)}
+.pill.slow .dot{background:var(--yellow);box-shadow:0 0 0 4px rgba(253,224,71,.25)}
+.pill.down .dot{background:var(--red);box-shadow:0 0 0 4px rgba(248,113,113,.25)}
+.panel{background:linear-gradient(var(--p1),var(--p2));border:3px solid var(--line);border-radius:14px;box-shadow:0 5px 0 var(--line),0 10px 18px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.1)}
+.grid{display:grid;gap:14px;margin-top:22px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{padding:14px 16px}
+.stat small{display:block;font:600 11px Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.stat b{display:block;margin-top:2px;font:700 22px Fredoka,sans-serif;color:#fff;word-break:break-word}
+.stat span{font-size:12px;color:var(--mut)}
+h2{margin:30px 0 0;font:700 22px Fredoka,sans-serif;color:var(--yellow);text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.chart{padding:14px 14px 10px}
+.chart header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chart h3{margin:0;font:600 16px Fredoka,sans-serif;color:#fff}
+.chart .now{font:700 15px Fredoka,sans-serif}
+.chart p{margin:2px 0 6px;font-size:12px;color:var(--mut)}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg text{font:11px 'Plus Jakarta Sans',system-ui,sans-serif;fill:var(--mut)}
+svg .tip{fill:#fff;font-weight:700;font-size:12px}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#334155;color:#cbd5e1;font:600 13px Fredoka,sans-serif;padding:3px 12px;cursor:pointer}
+.seg button.on{background:var(--blue);color:#06293d}
+.mini{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mut)}.mini b{color:#e2e8f0}
+.rooms{margin-top:14px;overflow:hidden}
+.room{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #334155}
+.room:first-child{border-top:0}
+.room .n{flex:1;min-width:0}.room .n b{display:block;font:600 16px Fredoka,sans-serif;word-break:break-word}.room .n span{font-size:12px;color:var(--mut)}
+.room .c{font:700 14px Fredoka,sans-serif;color:var(--green);white-space:nowrap}
+.empty{padding:16px;color:var(--mut)}
+.join{margin-top:14px;padding:16px}
+.addr{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+.addr code{flex:1;min-width:200px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:var(--blue);font-size:16px;word-break:break-all}
+.btn{border:4px solid #0f172a;border-radius:12px;background:linear-gradient(#4ade80,#16a34a);box-shadow:0 5px 0 #0f5a2a,inset 0 3px 0 rgba(255,255,255,.4);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45);font:700 16px Fredoka,sans-serif;padding:7px 18px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0f5a2a}
+.btn.gold{color:#3b2300;text-shadow:none;background:linear-gradient(#fde047,#f59e0b);box-shadow:0 5px 0 #8a5400,inset 0 3px 0 rgba(255,255,255,.55)}
+ol{margin:6px 0 0;padding-left:22px;color:#cbd5e1}
+li{margin:2px 0}
+footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
+@media (max-width:520px){h1{-webkit-text-stroke:4px #0f172a}.stat b{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="in">
+  <p class="kicker">Blockhaven server</p>
+  <h1 id="name">{{NAME}}</h1>
+  <p class="desc" id="desc">{{DESC}}</p>
+  <div class="pill" id="pill"><i class="dot"></i><span id="pillTxt">Checking...</span></div>
+</div></div>
+
+<div class="wrap">
+  <div class="grid stats">
+    <div class="panel stat"><small>Created by</small><b id="creator">-</b><span>The person who runs this server</span></div>
+    <div class="panel stat"><small>Admin</small><b id="admins">-</b><span>Can manage this server</span></div>
+    <div class="panel stat"><small>Running for</small><b id="uptime">-</b><span id="since">&nbsp;</span></div>
+    <div class="panel stat"><small>Players online</small><b id="players">-</b><span id="peakNow">&nbsp;</span></div>
+    <div class="panel stat"><small>Worlds</small><b id="worlds">-</b><span id="worldsSub">&nbsp;</span></div>
+    <div class="panel stat"><small>Game version</small><b>{{CV}}</b><span>Server and game must match</span></div>
+  </div>
+
+  <h2>Live connection</h2>
+  <div class="grid charts">
+    <div class="panel chart"><header><h3>Latency</h3><span class="now" id="latNow">-</span></header><p>Round trip from your browser to this server, every 5 seconds</p><div id="cLat"></div><div class="mini" id="latMini"></div></div>
+    <div class="panel chart"><header><h3>Lag spikes</h3><span class="now" id="jitNow">-</span></header><p>How much the latency jumps between checks. Flat and low is smooth.</p><div id="cJit"></div><div class="mini" id="jitMini"></div></div>
+  </div>
+
+  <h2>History</h2>
+  <div style="margin-top:10px"><div class="seg" id="seg"><button data-r="24h" class="on">24 hours</button><button data-r="7d">7 days</button></div></div>
+  <div class="grid charts">
+    <div class="panel chart"><header><h3>Players</h3><span class="now" id="plNow">-</span></header><p>Most players online at once</p><div id="cPl"></div><div class="mini" id="plMini"></div></div>
+    <div class="panel chart"><header><h3>Activity</h3><span class="now" id="actNow">-</span></header><p>Players joining or leaving</p><div id="cAct"></div><div class="mini" id="actMini"></div></div>
+  </div>
+
+  <h2>Public worlds</h2>
+  <div class="panel rooms" id="rooms"><div class="empty">Loading...</div></div>
+
+  <h2>Join this server</h2>
+  <div class="panel join">
+    <div>Your server address</div>
+    <div class="addr"><code id="addr">{{HOST}}</code><button class="btn" id="copy" type="button">Copy address</button></div>
+    <ol>
+      <li>Open Blockhaven.</li>
+      <li>Tap <b>Multiplayer</b>, then <b>Online Servers</b>, then <b>Join</b>.</li>
+      <li>Paste the address under <b>Have an invite?</b> and tap <b>Join</b>.</li>
+    </ol>
+    <p style="margin:14px 0 0"><a class="btn gold" href="https://mahi902.github.io/Blockhaven/">Get Blockhaven</a></p>
+  </div>
+  <footer>Blockhaven server &middot; game version {{CV}} &middot; this page updates by itself</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var range = '24h', lat = [], fails = 0, lastOk = true, data = null;
+  var C = { green: '#4ade80', blue: '#38bdf8', purple: '#c084fc', yellow: '#fde047' };
+
+  // ---------- helpers ----------
+  function nice(x) { if (x <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log(x) / Math.LN10)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+  function dur(ms) { var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function when(t, r) { var d = new Date(t); return r === '7d' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + two(d.getHours()) + ':00' : two(d.getHours()) + ':' + two(d.getMinutes()); }
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ---------- charts (plain SVG) ----------
+  // o: { vals, color, bars, min, unit, label(i) -> text for the hover, x0, x1 (axis captions), int }
+  function chart(el, o) {
+    var W = 600, H = 190, L = 36, R = 10, T = 14, B = 24, vals = o.vals, n = vals.length;
+    var nums = vals.filter(function (v) { return v != null; }), mx = nice(Math.max(o.min || 1, nums.length ? Math.max.apply(null, nums) * 1.1 : 0));
+    if (o.int) mx = Math.ceil(Math.max(o.min || 4, mx) / 4) * 4;
+    var iw = W - L - R, ih = H - T - B, bw = iw / Math.max(1, n);
+    var X = function (i) { return L + (o.bars ? bw * (i + 0.5) : n > 1 ? iw * i / (n - 1) : iw / 2); }, Y = function (v) { return T + ih - ih * v / mx; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.name) + '">';
+    for (var g = 0; g <= 4; g++) { var v = mx * g / 4, y = Y(v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#334155" stroke-width="1" opacity="' + (g ? .55 : 1) + '"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + (v % 1 ? v.toFixed(1) : v) + '</text>'; }
+    if (o.bars) {
+      vals.forEach(function (v, i) { if (v == null || v <= 0) return; var h = ih * v / mx; s += '<rect x="' + (X(i) - Math.max(1, bw * .35)) + '" y="' + (T + ih - h) + '" width="' + Math.max(2, bw * .7) + '" height="' + h + '" rx="2" fill="' + o.color + '"/>'; });
+    } else {
+      var pts = [], seg = [];
+      vals.forEach(function (v, i) { if (v == null) { if (seg.length) pts.push(seg); seg = []; } else seg.push([X(i), Y(v)]); }); if (seg.length) pts.push(seg);
+      pts.forEach(function (p) {
+        var d = p.map(function (q, i) { return (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('');
+        if (p.length > 1) s += '<path d="' + d + 'L' + p[p.length - 1][0].toFixed(1) + ' ' + (T + ih) + 'L' + p[0][0].toFixed(1) + ' ' + (T + ih) + 'Z" fill="' + o.color + '" opacity=".16"/>';
+        s += '<path d="' + d + '" fill="none" stroke="' + o.color + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+        if (p.length === 1) s += '<circle cx="' + p[0][0] + '" cy="' + p[0][1] + '" r="3" fill="' + o.color + '"/>';
+      });
+    }
+    s += '<text x="' + L + '" y="' + (H - 6) + '">' + esc(o.x0 || '') + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(o.x1 || '') + '</text>';
+    s += '<line id="hl" x1="0" x2="0" y1="' + T + '" y2="' + (T + ih) + '" stroke="#e2e8f0" stroke-width="1" opacity="0"/><text class="tip" x="' + (W - R) + '" y="' + (T - 2) + '" text-anchor="end"></text>';
+    s += '<rect x="' + L + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="transparent"/></svg>';
+    el.innerHTML = s;
+    var svg = el.firstChild, tip = svg.querySelector('.tip'), hl = svg.querySelector('#hl');
+    function hover(e) {
+      var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, i = o.bars ? Math.floor((x - L) / bw) : Math.round((x - L) / iw * (n - 1));
+      i = Math.max(0, Math.min(n - 1, i)); var v = vals[i];
+      if (v == null) { tip.textContent = ''; hl.setAttribute('opacity', 0); return; }
+      hl.setAttribute('x1', X(i)); hl.setAttribute('x2', X(i)); hl.setAttribute('opacity', .5);
+      tip.textContent = (o.label ? o.label(i) + '  ' : '') + (v % 1 ? v.toFixed(0) : v) + (o.unit || '');
+    }
+    svg.addEventListener('pointermove', hover); svg.addEventListener('pointerleave', function () { tip.textContent = ''; hl.setAttribute('opacity', 0); });
+  }
+  function mini(el, items) { el.innerHTML = items.map(function (x) { return '<span>' + x[0] + ' <b>' + x[1] + '</b></span>'; }).join(''); }
+
+  // ---------- live latency ----------
+  function drawLive() {
+    var ok = lat.filter(function (v) { return v != null; });
+    var jit = []; for (var i = 1; i < lat.length; i++) jit.push(lat[i] != null && lat[i - 1] != null ? Math.abs(lat[i] - lat[i - 1]) : null);
+    var jk = jit.filter(function (v) { return v != null; }), avg = ok.length ? ok.reduce(function (a, b) { return a + b; }, 0) / ok.length : 0, ja = jk.length ? jk.reduce(function (a, b) { return a + b; }, 0) / jk.length : 0;
+    var last = lat.length ? lat[lat.length - 1] : null, lost = lat.length ? Math.round(100 * (lat.length - ok.length) / lat.length) : 0;
+    $('latNow').textContent = last == null ? (lat.length ? 'timed out' : '-') : Math.round(last) + ' ms';
+    $('latNow').style.color = last == null ? '#f87171' : last > 400 ? C.yellow : C.green;
+    $('jitNow').textContent = jk.length ? Math.round(jit[jit.length - 1] == null ? 0 : jit[jit.length - 1]) + ' ms' : '-';
+    chart($('cLat'), { name: 'Latency', vals: lat, color: C.blue, min: 100, unit: ' ms', x0: 'older', x1: 'now', label: function (i) { return (lat.length - 1 - i) * 5 + 's ago'; } });
+    chart($('cJit'), { name: 'Lag spikes', vals: jit, color: C.purple, bars: true, min: 50, unit: ' ms', x0: 'older', x1: 'now', label: function (i) { return (jit.length - i) * 5 + 's ago'; } });
+    mini($('latMini'), [['Average', ok.length ? Math.round(avg) + ' ms' : '-'], ['Best', ok.length ? Math.round(Math.min.apply(null, ok)) + ' ms' : '-'], ['Worst', ok.length ? Math.round(Math.max.apply(null, ok)) + ' ms' : '-'], ['Lost', lost + '%'], ['Server work', data ? data.db + ' ms' : '-']]);
+    mini($('jitMini'), [['Average jump', jk.length ? Math.round(ja) + ' ms' : '-'], ['Biggest jump', jk.length ? Math.round(Math.max.apply(null, jk)) + ' ms' : '-']]);
+    var pill = $('pill'), down = fails >= 3, slow = ok.length > 2 && avg > 400;
+    pill.className = 'pill ' + (down ? 'down' : slow ? 'slow' : lat.length ? 'ok' : '');
+    $('pillTxt').textContent = down ? 'Cannot reach the server' : slow ? 'Slow connection' : lat.length ? 'Operational' : 'Checking...';
+  }
+  function ping() {
+    if (document.hidden) return;
+    var t = performance.now(), done = false, to = setTimeout(function () { if (!done) { done = true; fails++; push(null); } }, 4000);
+    fetch('/api/ping?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function () {
+      if (done) return; done = true; clearTimeout(to); fails = 0; push(performance.now() - t);
+    }).catch(function () { if (done) return; done = true; clearTimeout(to); fails++; push(null); });
+  }
+  function push(v) { lat.push(v); if (lat.length > 60) lat.shift(); drawLive(); }
+
+  // ---------- status ----------
+  function render() {
+    var d = data; if (!d) return;
+    $('name').textContent = d.name; document.title = d.name + ' - Blockhaven server';
+    if (d.desc) $('desc').textContent = d.desc; else $('desc').style.display = 'none';
+    $('creator').textContent = d.creator || 'Not set'; $('admins').textContent = d.admins.length ? d.admins.join(', ') : 'Not set';
+    $('uptime').textContent = dur(d.now - d.since); $('since').textContent = 'Since ' + new Date(d.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    $('players').textContent = d.players; var pk = Math.max.apply(null, d.peak.filter(function (v) { return v != null; }).concat([0]));
+    $('peakNow').textContent = 'Busiest in ' + (range === '7d' ? '7 days' : '24 hours') + ': ' + pk;
+    $('worlds').textContent = d.worlds + ' / ' + d.maxWorlds; $('worldsSub').textContent = d.public + ' public';
+    var label = function (i) { return when(d.start + i * d.step, range); }, last = d.peak.length - 1;
+    var pv = d.peak.filter(function (v) { return v != null; }), av = pv.length ? pv.reduce(function (a, b) { return a + b; }, 0) / pv.length : 0;
+    $('plNow').textContent = d.players + ' online'; $('plNow').style.color = C.green;
+    chart($('cPl'), { name: 'Players', vals: d.peak, color: C.green, min: 4, int: true, x0: when(d.start, range), x1: 'now', label: label });
+    mini($('plMini'), [['Peak', pk], ['Average', av.toFixed(1)], ['Now', d.players]]);
+    var evs = d.ev.filter(function (v) { return v != null; }), tot = evs.reduce(function (a, b) { return a + b; }, 0), busy = 0; d.ev.forEach(function (v, i) { if (v != null && v > (d.ev[busy] || 0)) busy = i; });
+    $('actNow').textContent = tot + ' joins/leaves'; $('actNow').style.color = C.yellow;
+    chart($('cAct'), { name: 'Activity', vals: d.ev, color: C.yellow, bars: true, min: 4, int: true, x0: when(d.start, range), x1: 'now', label: label });
+    mini($('actMini'), [['Total', tot], ['Busiest', tot ? when(d.start + busy * d.step, range) : '-']]);
+    $('rooms').innerHTML = d.rooms.length ? d.rooms.map(function (r) {
+      return '<div class="room"><div class="n"><b>' + esc(r.name) + (r.locked ? ' (locked)' : '') + '</b><span>by ' + esc(r.owner || 'Owner') + (r.desc ? ' &middot; ' + esc(r.desc) : '') + '</span></div><div class="c">' + r.players + ' / ' + r.max + '</div></div>'; }).join('')
+      : '<div class="empty">No public worlds yet. Worlds are made from inside the game.</div>';
+    drawLive();
+  }
+  function load() {
+    fetch('/api/status?range=' + range, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { data = j; render(); }).catch(function () {});
+  }
+  $('seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; range = b.getAttribute('data-r'); [].forEach.call($('seg').children, function (x) { x.classList.toggle('on', x === b); }); load(); });
+  $('copy').addEventListener('click', function () {
+    var t = $('addr').textContent, b = $('copy'), ok = function () { b.textContent = 'Copied!'; setTimeout(function () { b.textContent = 'Copy address'; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copy this address:', t); }); else window.prompt('Copy this address:', t);
+  });
+  drawLive(); load(); ping(); setInterval(ping, 5000); setInterval(function () { if (!document.hidden) load(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); ping(); } });
+})();
+</script>
+</body>
+</html>

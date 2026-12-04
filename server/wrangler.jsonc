@@ -16,6 +16,10 @@
   "triggers": { "crons": ["0 */2 * * *"] },
   "vars": {
     "SERVER_NAME": "My Blockhaven Server",
+    // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
+    "SERVER_DESC": "",
+    "SERVER_CREATOR": "",
+    "SERVER_ADMINS": "",   // comma separated, for example "Sam, Alex"
     "MAX_WORLDS": "25",
     "MAX_PER_PLAYER": "5",
     "ANNOUNCE": "true",

@@ -1,5 +1,7 @@
 // Blockhaven cloud server - the front door. Deployed to Cloudflare Workers; every world is a Durable Object (room.js).
-//   GET  /               a page with this server's address
+//   GET  /               the server's status page (name, players, graphs, how to join)
+//   GET  /api/status     the numbers behind that page
+//   GET  /api/ping       a tiny reply, so the page can time the connection
 //   GET  /api/info       what this server is
 //   GET  /api/rooms      the public worlds
 //   POST /api/rooms      make a world
@@ -8,6 +10,7 @@
 import { Room } from './room.js';
 import { Registry } from './registry.js';
 import { CV } from './version.js';
+import STATUS_HTML from './status.html';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText } from './util.js';
 
 export { Room, Registry };
@@ -27,9 +30,8 @@ async function announce(env, host, force) {
   return false;
 }
 
-const page = (host, name) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name.replace(/[<>&]/g, '')} - Blockhaven server</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:520px;padding:28px;text-align:center}h1{margin:0 0 6px;font-size:26px;color:#fde047}code{display:block;margin:18px 0 10px;padding:14px;border-radius:12px;background:#1e293b;color:#7dd3fc;font-size:18px;word-break:break-all}button{padding:11px 22px;border:0;border-radius:10px;background:#22c55e;color:#04210d;font:700 16px system-ui;cursor:pointer}p{color:#94a3b8}</style>
-<main><h1>Your Blockhaven server is running</h1><p>Copy this address into Blockhaven (Multiplayer, Online, Add server):</p><code id="a">${host}</code><button onclick="navigator.clipboard.writeText(document.getElementById('a').textContent);this.textContent='Copied'">Copy address</button><p>Game version ${CV}. Nothing else to set up - worlds are made from inside the game.</p></main></html>`;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const page = (host, name, desc) => STATUS_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(name)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{CV}}', esc(CV));
 
 export default {
   async fetch(request, env, ctx) {
@@ -46,7 +48,16 @@ export default {
         }
         return env.ROOM.get(env.ROOM.idFromName(id)).fetch(request);
       }
-      if (path === '/') return new Response(page(host, cleanText(env.SERVER_NAME, 40, 'Blockhaven')), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
+      if (path === '/') return new Response(page(host, cleanText(env.SERVER_NAME, 40, 'Blockhaven'), cleanText(env.SERVER_DESC, 140, '')), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
+      if (path === '/api/ping') return json({ t: Date.now() });
+      if (path === '/api/status') {
+        ctx.waitUntil(reg(env).seenHost(host));
+        const t0 = Date.now(), o = await reg(env).overview(url.searchParams.get('range') === '7d' ? 168 : 24), db = Date.now() - t0;
+        const creator = cleanText(env.SERVER_CREATOR, 40, o.creator || ''), admins = String(env.SERVER_ADMINS || '').split(',').map(x => cleanText(x, 40)).filter(Boolean).slice(0, 8);
+        return json({ name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(env.SERVER_DESC, 140, ''), cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
+          now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: num(env.MAX_WORLDS, 25), peak: o.peak, ev: o.ev, db,
+          rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })) });
+      }
       if (path === '/api/info') {
         ctx.waitUntil(reg(env).seenHost(host));
         const st = await reg(env).stats();
