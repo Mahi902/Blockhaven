@@ -52,23 +52,17 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
 </head>
 <body>
 <main class="hero">
-  <img class="cloud c1" src="img/cloud.svg" alt=""><img class="cloud c2" src="img/cloud.svg" alt=""><img class="cloud c3" src="img/cloud.svg" alt="">
   <img class="town" src="img/title-bg.svg" alt="">
   <div class="logo"><img src="img/logo.svg" alt=""><h1>BLOCK<span>HAVEN</span></h1></div>
   <section class="card bh-panel">
     <h2>You're <span>invited!</span></h2>
-    <p>Someone invited you to join their Blockhaven server. Get the free app to hop in and play together.</p>
-    <div id="server" class="server hide"><small>Server</small><span id="serverTxt"></span></div>
+    <p>Get the free app to join.</p>
     <div class="cta">
       <button id="install" class="bh-btn big" type="button" disabled><img class="ico" src="img/icons/download.svg" alt="">DOWNLOAD</button>
-      <p id="msg">Free. Works offline once installed.</p>
+      <p id="msg" class="hide"></p>
     </div>
     <div id="ios" class="note bh-panel hide"><b>On iPhone / iPad:</b><ol><li>Tap Share in Safari.</li><li>Choose "Add to Home Screen".</li><li>Open Blockhaven from your home screen.</li></ol></div>
     <div id="other" class="note bh-panel hide"><b>No download button?</b><ol><li>Open your browser menu.</li><li>Choose "Install app" or "Add to Home Screen".</li><li>Open Blockhaven from your apps.</li></ol></div>
-    <div id="after" class="note bh-panel">
-      <b>Already have the app?</b> Copy the invite, open Blockhaven, and paste it in <b>Multiplayer &rarr; Join</b>.
-      <div style="margin-top:10px;text-align:center"><button id="copy" class="bh-btn bh-dark sm" type="button">Copy invite link</button></div>
-    </div>
   </section>
 </main>
 <script>
@@ -78,20 +72,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
   var standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   if (standalone) { location.replace('play.html' + location.search + location.hash); return; }
 
-  // Show which server the invite points to.
-  var j = new URLSearchParams(location.search).get('join') || '';
-  var m = j.match(/^([A-Za-z2-9]{8})@([A-Za-z0-9.\-]+)/);
-  if (m) { $('serverTxt').textContent = m[1].toUpperCase() + ' @ ' + m[2]; $('server').classList.remove('hide'); }
-
-  // The invite as a normal link, to paste into the app's Join screen.
-  var link = location.href.replace(/[^/?#]*(?=[?#]|$)/, function (x) { return x === 'invite.html' ? 'play.html' : x; });
-  if (link.indexOf('web') < 0) link += (link.indexOf('?') < 0 ? '?' : '&') + 'web';
-  $('copy').addEventListener('click', function () {
-    var done = function () { $('copy').textContent = 'Copied!'; setTimeout(function () { $('copy').textContent = 'Copy invite link'; }, 2000); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy this invite link:', link); });
-    else window.prompt('Copy this invite link:', link);
-  });
-
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; btn.disabled = false; $('other').classList.add('hide'); });
@@ -100,7 +80,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
     dp.userChoice.then(function (c) { if (c.outcome === 'accepted') done(); dp = null; });
   });
   window.addEventListener('appinstalled', done);
-  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then paste the invite in Join.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
+  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then tap your invite link again.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
   if (ios) { btn.classList.add('hide'); $('ios').classList.remove('hide'); }
   else setTimeout(function () { if (!dp && !btn.disabled) $('other').classList.remove('hide'); }, 2500);
 })();
