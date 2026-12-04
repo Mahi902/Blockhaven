@@ -65,7 +65,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
     <div id="code" class="note bh-panel hide">
       <b>Your invite code</b>
       <div id="codeTxt" class="server"></div>
-      <ol><li>Open Blockhaven.</li><li>Tap <b>Multiplayer</b>, then <b>Online Servers</b>.</li><li>Tap <b>Join</b>.</li><li>Paste the code under <b>Have an invite?</b> and tap <b>Join</b>.</li></ol>
+      <ol><li>Open Blockhaven.</li><li>Tap <b>Multiplayer</b>, then <b>Join a game</b>.</li><li>Paste the code and tap <b>Join</b>.</li></ol>
       <div style="margin-top:10px;text-align:center"><button id="copy" class="bh-btn sm" type="button">Copy code</button></div>
     </div>
     <div id="ios" class="note bh-panel hide"><b>On iPhone / iPad:</b><ol><li>Tap Share in Safari.</li><li>Choose "Add to Home Screen".</li><li>Open Blockhaven from your home screen.</li></ol></div>
@@ -100,7 +100,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;color:#f1f5f9;background:#0b0f19
     dp.userChoice.then(function (c) { if (c.outcome === 'accepted') done(); dp = null; });
   });
   window.addEventListener('appinstalled', done);
-  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').classList.remove('hide'); $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then use Multiplayer &rarr; Online Servers &rarr; Join with your invite code.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
+  function done() { btn.disabled = true; btn.textContent = 'Installed'; $('msg').classList.remove('hide'); $('msg').innerHTML = '<span class="ok">Installed!</span> Open Blockhaven from your apps, then tap Multiplayer &rarr; Join a game and paste your invite code.'; $('ios').classList.add('hide'); $('other').classList.add('hide'); }
   if (ios) { btn.classList.add('hide'); $('ios').classList.remove('hide'); }
   else setTimeout(function () { if (!dp && !btn.disabled) $('other').classList.remove('hide'); }, 2500);
 })();

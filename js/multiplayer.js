@@ -174,30 +174,19 @@ function scanStep(onCode, what) {
 // ---- home screen: host or join --------------------------------------------------
 export function openMultiplayer(worlds) {
   openModal({
-    title: 'Multiplayer', subtitle: 'How do you want to play together?',
+    title: 'Multiplayer', subtitle: 'What do you want to do?',
     body: h('div', { class: 'bh-stack' },
-      choice('Instant Connect', 'Connect two devices directly with a QR code', () => openInstant(worlds)),
-      choice('Online Servers', 'Persistent worlds anyone can join (needs internet)', () => import('./online.js').then(o => o.openOnline(worlds))),
-      choice('Open to LAN', 'Let people on your Wi-Fi join your world', () => openLanHelp(worlds))),
+      choice('Join a game', 'Use an invite link, code or QR from a friend', () => import('./online.js').then(o => o.openJoin(worlds))),
+      choice('Host a game', 'Let friends play in your world', () => openHost(worlds))),
   });
 }
-function openInstant(worlds) {
-  if (!window.RTCPeerConnection) { toast('This browser does not support multiplayer'); return; }
+export function openHost(worlds) {
   openModal({
-    title: 'Instant Connect', subtitle: 'Are you hosting or joining?',
+    title: 'Host a game', subtitle: 'How should your friends connect?',
     body: h('div', { class: 'bh-stack' },
-      choice('Host', 'Pick one of your worlds and let others in', () => pickWorld(worlds)),
-      choice('Join', 'Scan a host\'s code to join their world', openJoin)),
-    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openMultiplayer(worlds) }],
-  });
-}
-function openLanHelp(worlds) {
-  const step = (n, t) => h('div', { class: 'bh-setrow', style: 'justify-content:flex-start' }, h('div', { style: 'font:800 22px Fredoka,sans-serif;color:#fde047;min-width:24px' }, n), h('div', { class: 'bh-set-t' }, t));
-  openModal({
-    title: 'Open to LAN', subtitle: 'Players on the same Wi-Fi can then join from their world list',
-    body: h('div', { class: 'bh-stack' },
-      step('1', 'Open a single player world'), step('2', 'Go to Settings'), step('3', 'Click "Open to LAN"'),
-      h('p', { class: 'bh-text' }, 'Everyone else on your Wi-Fi will see your world in their list and can tap it to join.')),
+      choice('Play now', 'Friends nearby scan a QR code. No setup. Same Wi-Fi or hotspot.', () => { if (!window.RTCPeerConnection) return toast('This browser does not support multiplayer'); pickWorld(worlds); }),
+      choice('Always online', 'Friends join any time, from anywhere. Needs a free server (one-time setup).', () => import('./online.js').then(o => o.openCreate(worlds))),
+      h('p', { class: 'bh-text' }, 'Tip: on the same Wi-Fi? Open any world, go to Settings and tap Open to LAN. Friends will see it in their world list.')),
     buttons: [{ label: 'Back', kind: 'dark', onClick: () => openMultiplayer(worlds) }],
   });
 }
@@ -205,7 +194,7 @@ function pickWorld(worlds) {
   openModal({
     title: 'Host a world', subtitle: 'Which world do you want to host?',
     body: h('div', { class: 'bh-stack' }, ...worlds.map(w => choice(w.name, 'Played ' + new Date(w.played).toLocaleDateString(), () => beginHost(w.id))),
-      button('Back', { kind: 'dark', small: true, onClick: () => openMultiplayer(worlds) })),
+      button('Back', { kind: 'dark', small: true, onClick: () => openHost(worlds) })),
   });
 }
 function beginHost(worldId) {
