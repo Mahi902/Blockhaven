@@ -246,6 +246,17 @@ export class Room extends DurableObject {
       this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).setOwner(meta.id, t.kh, t.name).catch(() => {});
       this.addLog(by, 'transfer', t.name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true); return r(true, t.name + ' now owns this world');
     }
+    if (a === 'tp') {
+      const t = this.memberByKid(m.k), s2 = t && this.byKh(t.kh); if (!t) return r(false, 'That player was not found'); if (!s2) return r(false, t.name + ' is not online');
+      const W0 = this.world; let x = Math.floor(Number(m.x)), y = Math.floor(Number(m.y));
+      if (m.to === 'spawn') { const p = this.spawnOf() || W0.nearestFree(W0.w >> 1, W0.h >> 1); if (!p) return r(false, 'No free tile found'); x = p.x; y = p.y; }
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !W0.inBounds(x, y)) return r(false, 'That spot is not on the map (0 to ' + (W0.w - 1) + ' across, 0 to ' + (W0.h - 1) + ' down)');
+      if (W0.floors.get(x + ',' + y) === 'water') return r(false, 'That tile is water. Pick dry ground.');
+      if (!W0.free(x, y)) return r(false, 'There is furniture on that tile. Pick an empty one.');
+      s2.x = (x + 0.5) * TILE; s2.y = (y + 0.5) * TILE; s2.seat = null; s2.lock = null; s2.emote = null; s2.mv = false; s2.np = false;
+      this.send(s2.ws, { t: 'snap', x: s2.x, y: s2.y }); this.posDirty.add(s2); this.flushPositions();
+      this.addLog(by, 'teleport', t.name, x + ',' + y); return r(true, t.name + ' was teleported to ' + x + ', ' + y);
+    }
     const mem = this.memberByKid(m.k); if (!mem) return r(false, 'That player was not found');
     if (mem.kh === meta.owner) return r(false, 'The world owner cannot be changed here. Use a recovery key.');
     const s = this.byKh(mem.kh), name = mem.name;

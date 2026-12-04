@@ -147,8 +147,8 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 
   // ---------- one world ----------
   var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
-  var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0 };
-  function stopMap() { clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
+  var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
+  function stopMap() { M.tp = null; clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
   function select(id) { stopMap(); S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
@@ -181,7 +181,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       var own = x.role === 'owner', st = x.online ? '<span class="dot on"></span>Online &middot; tile ' + x.x + ', ' + x.y + ' &middot; joined ' + ago(x.joined) + (x.emote ? ' &middot; <span class="badge ' + (x.emoteWith ? 'duo' : 'emo') + '">' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : '') + '</span>' : '') : '<span class="dot"></span>Seen ' + ago(x.seen);
       var k = esc(x.k), acts = own ? '<span class="mut">World owner</span>' : '<select class="inp" data-role="' + k + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select> ' +
         '<button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button> ' +
-        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> ' : '') +
+        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> <button class="btn sm blue" data-a="tp" data-k="' + k + '" type="button">TP</button> ' : '') +
         '<button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button> <button class="btn sm" data-a="rename" data-k="' + k + '" type="button">Rename</button> <button class="btn sm" data-a="' + (x.wl ? 'wlrem' : 'wladd') + '" data-k="' + k + '" type="button">' + (x.wl ? 'Unallow' : 'Allow') + '</button> <button class="btn sm red" data-a="forget" data-k="' + k + '" type="button">Forget</button>';
       return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + (x.wl ? ' <span class="badge">allowed</span>' : '') + '<br><span class="mut" style="font-size:11px">' + k + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td>' + acts + '</td></tr>';
     }).join('') + '</table></div>';
@@ -309,11 +309,12 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   }
   function mapClick(e) {
     var cv = $('mapcv'), D = M.data; if (!cv || !D) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, tx = (e.clientX - rc.left) * (cv.width / rc.width) / T, ty = (e.clientY - rc.top) * (cv.height / rc.height) / T, hit = null, best = 1.1;
+    if (M.tp) { var tk = M.tp; M.tp = null; cv.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return act({ a: 'tp', k: tk, x: Math.floor(tx), y: Math.floor(ty) }); }
     M.live.forEach(function (p) { if (p.np) return; var dd = Math.hypot(p.x - tx, p.y - ty); if (dd < best) { best = dd; hit = { kind: 'p', k: p.k, p: p }; } });
     if (!hit) D.items.forEach(function (it) { var f = foot(D, it[1], it[4]); if (tx >= it[2] && tx < it[2] + f[0] && ty >= it[3] && ty < it[3] + f[1]) hit = { kind: 'i', id: it[0], it: it }; });
     M.pick = hit; var o = $('mpick'); if (!o) return;
     if (!hit) { var fx = Math.floor(tx), fy = Math.floor(ty); o.innerHTML = '<div class="row"><span class="mut">Tile ' + fx + ', ' + fy + '</span><button class="btn sm gold" data-a="spawn" data-x="' + fx + '" data-y="' + fy + '" type="button">Set spawn here</button></div>'; drawMap(); return; }
-    if (hit.kind === 'p') { var p = hit.p, k = esc(p.k); o.innerHTML = '<div class="panel"><b>' + esc(p.name) + '</b> ' + badge(p.role) + ' &middot; tile ' + Math.floor(p.x) + ', ' + Math.floor(p.y) + (p.emote ? ' &middot; <span class="badge emo">' + esc(p.emote) + (p.emoteWith ? ' with ' + esc(p.emoteWith) : '') + '</span>' : '') + '<div class="row" style="margin-top:8px"><button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> <button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (p.muted ? 0 : 1) + '" type="button">' + (p.muted ? 'Unmute' : 'Mute') + '</button> <button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button></div></div>'; }
+    if (hit.kind === 'p') { var p = hit.p, k = esc(p.k); o.innerHTML = '<div class="panel"><b>' + esc(p.name) + '</b> ' + badge(p.role) + ' &middot; tile ' + Math.floor(p.x) + ', ' + Math.floor(p.y) + (p.emote ? ' &middot; <span class="badge emo">' + esc(p.emote) + (p.emoteWith ? ' with ' + esc(p.emoteWith) : '') + '</span>' : '') + '<div class="row" style="margin-top:8px"><button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> <button class="btn sm gold" data-a="tpmap" data-k="' + k + '" type="button">Teleport...</button> <button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (p.muted ? 0 : 1) + '" type="button">' + (p.muted ? 'Unmute' : 'Mute') + '</button> <button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button></div></div>'; }
     else { var it = hit.it; o.innerHTML = '<div class="panel"><b>' + esc(it[1]) + '</b> &middot; #' + it[0] + ' &middot; ' + esc(it[5]) + ' &middot; tile ' + it[2] + ', ' + it[3] + '<div class="row" style="margin-top:8px"><button class="btn sm red" data-a="delitem" data-id="' + it[0] + '" type="button">Remove this</button> <button class="btn sm red" data-a="bantype" data-t="' + esc(it[1]) + '" data-rm="1" type="button">Ban ' + esc(it[1]) + ' + remove all</button></div></div>'; }
     drawMap();
   }
@@ -366,6 +367,9 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     if (a === 'unbanall' || a === 'kickall' || a === 'clearchat') { if (!sure(b, 'Really?')) return; return act({ a: a }); }
     if (a === 'settings') return act({ a: 'settings', name: $('sname').value, desc: $('sdesc').value, max: parseInt($('smax').value, 10), public: $('spub').value === '1', defaultRole: $('sdef').value });
     if (a === 'weather') return act({ a: 'weather', v: $('wthr').value });
+    if (a === 'tpmap') { M.tp = k; var cvv = $('mapcv'); if (cvv) cvv.style.cursor = 'crosshair'; if ($('mpick')) $('mpick').innerHTML = '<div class="panel" style="border-color:#fde047"><b style="color:#fde047">Teleport:</b> click an empty tile on the map to send them there. <button class="btn sm" data-a="tpcancel" type="button">Cancel</button></div>'; return; }
+    if (a === 'tpcancel') { M.tp = null; var cv2 = $('mapcv'); if (cv2) cv2.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return; }
+    if (a === 'tp') { var tv = window.prompt('Teleport to which tile? Type "across, down" (for example 12, 8) or "spawn"', ''); if (!tv) return; tv = tv.trim().toLowerCase(); if (tv === 'spawn') return act({ a: 'tp', k: k, to: 'spawn' }); var tm = /^(\d+)\s*[, ]\s*(\d+)$/.exec(tv); if (!tm) { toast('Type two numbers like 12, 8 or the word spawn', false); return; } return act({ a: 'tp', k: k, x: +tm[1], y: +tm[2] }); }
     if (a === 'spawn') { var sx = b.getAttribute('data-x'), sy = b.getAttribute('data-y'); return act({ a: 'spawn', x: sx !== null ? +sx : parseInt($('spx').value, 10), y: sy !== null ? +sy : parseInt($('spy').value, 10) }); }
     if (a === 'spawnauto' || a === 'spawnclear') return act({ a: a });
     if (a === 'deflimits') { $('lmi').value = 3000; $('lme').value = 5000; $('lmr').value = 120; return; }

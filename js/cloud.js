@@ -232,7 +232,7 @@ function onMsg(m) {
     case 'wind': if (!C.leader) Weather.applyWind(m.w); return;
     case 'npc': if (!C.leader) npcApply(m.d); return;
     case 'leader': C.leaderId = m.id; C.leader = m.id === C.id; S.npcGuest = !C.leader; return;
-    case 'snap': S.player.x = m.x; S.player.y = m.y; S.path = null; return;
+    case 'snap': S.player.x = m.x; S.player.y = m.y; S.path = null; S.player.seat = null; if (S.camera) { S.camera.x = m.x; S.camera.y = m.y; } return;
     case 'duo': if (H && H.duo) H.duo(m); return;
     case 'reset': return onReset(m);
     case 'staff': C.staff = m; return refreshUi();
