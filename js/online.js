@@ -36,7 +36,7 @@ function openRecover(worlds) {
     try {
       const r = await C.recover(hs, code.value.trim());
       C.rememberHost(hs); C.saveServer({ host: hs, room: r.id, name: r.name, owner: r.role === 'owner' });
-      openModal({ title: 'World recovered', subtitle: r.name, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'You are now the ' + r.role + ' of this world. The key has been used up. To recover another world you need its own recovery key.'),
+      openModal({ title: 'World recovered', subtitle: r.name, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'You are now the ' + (C.ROLE_NAMES[r.role] || r.role) + ' of this world. The key has been used up. To recover another world you need its own recovery key.'),
         buttons: [{ label: 'Enter now', kind: 'green', onClick: () => joinTo({ host: hs, room: r.id }, worlds) }, { label: 'Later', kind: 'dark', onClick: closeModal }] });
     } catch (e) { err.textContent = e.message; }
   };
@@ -179,7 +179,7 @@ function shareBody(host, room, invite, pub) {
 export function openInvite() {
   const c = C.C, info = c.info; if (!info) return;
   const pub = !!info.public, inv = info.invite || '';
-  if (!pub && !inv) return toast('Only admins can share a private world\'s link', 3000);
+  if (!pub && !inv) return toast('Only world admins can share a private world\'s link', 3000);
   openModal({ title: 'Invite players', subtitle: info.name, body: shareBody(c.host, c.room, inv, pub) });
 }
 
@@ -238,7 +238,7 @@ export function openServerPanel() {
         label('New players can'), roleChips(dr, [['builder', 'Build'], ['visitor', 'Only look']], v => { dr = v; }),
         button('Save settings', { kind: 'green', onClick: () => act('settings', { name: nm.value, desc: ds.value, max: +mx.value, public: pub, defaultRole: dr }) }),
         h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Lock server'), h('div', { class: 'bh-set-s' }, 'Nobody new can join.')), toggle(!!info.locked, v => act('lock', { on: v }))),
-        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Freeze building'), h('div', { class: 'bh-set-s' }, 'Only admins can build.')), toggle(!!info.frozen, v => act('freeze', { on: v }))),
+        h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Freeze building'), h('div', { class: 'bh-set-s' }, 'Only world admins and above can build.')), toggle(!!info.frozen, v => act('freeze', { on: v }))),
         h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Allow list only'), h('div', { class: 'bh-set-s' }, 'Only players you allow can join.')), toggle(!!info.wl, v => act('wl', { on: v }))),
         button('New invite link', { kind: 'dark', small: true, onClick: () => act('invite') }));
     }

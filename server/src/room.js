@@ -99,7 +99,7 @@ export class Room extends DurableObject {
       const nr = o.kh === kh ? r : (role === 'owner' && o.kh === old ? 'admin' : null);
       if (nr) { o.role = nr; this.keep(o); this.bcast({ t: 'role', id: o.id, role: nr }); }
     }
-    this.addLog('Server admin', 'grant ' + r, name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true);
+    this.addLog('Recovery key', 'grant ' + r, name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true);
     return { ok: true };
   }
   async destroy() {
@@ -378,7 +378,7 @@ export class Room extends DurableObject {
         this.syncStaff(); return reply(true, tg.name + ' was banned');
       }
       case 'unban': {
-        if (rank < 3) return reply(false, 'Only admins can lift a ban');
+        if (rank < 3) return reply(false, 'Only world admins can lift a ban');
         const r = typeof m.k === 'string' && /^[0-9a-f]{12}$/.test(m.k) ? [...this.sql.exec('SELECT * FROM bans WHERE substr(kh,1,12)=?', m.k)][0] : null;
         if (!r) return reply(false, 'That ban was not found');
         this.sql.exec('DELETE FROM bans WHERE kh=?', r.kh); this.addLog(s.name, 'unban', r.name); this.syncStaff(); return reply(true, r.name + ' can join again');
@@ -399,17 +399,17 @@ export class Room extends DurableObject {
         this.addLog(s.name, 'role ' + role, tg.name); this.syncStaff(); return reply(true, tg.name + ' is now ' + role);
       }
       case 'wladd': case 'wlrem': {
-        if (rank < 3) return reply(false, 'Only admins can change the list');
+        if (rank < 3) return reply(false, 'Only world admins can change the list');
         const r = this.memberByKid(m.k) || (typeof m.id === 'string' && this.byId(m.id) ? this.member(this.byId(m.id).kh) : null);
         if (!r) return reply(false, 'That player was not found');
         const add = a === 'wladd'; this.sql.exec('UPDATE members SET wl=?, pend=? WHERE kh=?', add ? 1 : 0, add ? 0 : r.pend, r.kh);
         this.addLog(s.name, add ? 'allow' : 'unallow', r.name); this.syncStaff(); return reply(true, r.name + (add ? ' may join' : ' was taken off the list'));
       }
-      case 'wl': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.wl = !!m.on; this.saveMeta(); this.addLog(s.name, meta.wl ? 'list on' : 'list off'); this.pushSettings(); return reply(true, meta.wl ? 'Only listed players can join now' : 'Anyone with access can join'); }
-      case 'lock': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.locked = !!m.on; this.saveMeta(); this.addLog(s.name, meta.locked ? 'lock' : 'unlock'); this.pushSettings(); return reply(true, meta.locked ? 'Locked: nobody new can join' : 'Unlocked'); }
-      case 'freeze': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.frozen = !!m.on; this.saveMeta(); this.addLog(s.name, meta.frozen ? 'freeze' : 'unfreeze'); this.pushSettings(); return reply(true, meta.frozen ? 'Building is frozen for everyone below admin' : 'Building is open again'); }
+      case 'wl': { if (rank < 3) return reply(false, 'Only world admins can do that'); meta.wl = !!m.on; this.saveMeta(); this.addLog(s.name, meta.wl ? 'list on' : 'list off'); this.pushSettings(); return reply(true, meta.wl ? 'Only listed players can join now' : 'Anyone with access can join'); }
+      case 'lock': { if (rank < 3) return reply(false, 'Only world admins can do that'); meta.locked = !!m.on; this.saveMeta(); this.addLog(s.name, meta.locked ? 'lock' : 'unlock'); this.pushSettings(); return reply(true, meta.locked ? 'Locked: nobody new can join' : 'Unlocked'); }
+      case 'freeze': { if (rank < 3) return reply(false, 'Only world admins can do that'); meta.frozen = !!m.on; this.saveMeta(); this.addLog(s.name, meta.frozen ? 'freeze' : 'unfreeze'); this.pushSettings(); return reply(true, meta.frozen ? 'Building is frozen for everyone below world admin' : 'Building is open again'); }
       case 'settings': {
-        if (rank < 3) return reply(false, 'Only admins can change settings');
+        if (rank < 3) return reply(false, 'Only world admins can change settings');
         if (typeof m.name === 'string') meta.name = cleanText(m.name, 40, meta.name);
         if (typeof m.desc === 'string') meta.desc = cleanText(m.desc, 140);
         if (typeof m.public === 'boolean') meta.public = m.public;
@@ -417,19 +417,19 @@ export class Room extends DurableObject {
         if (m.defaultRole === 'visitor' || m.defaultRole === 'builder') meta.defaultRole = m.defaultRole;
         this.saveMeta(); this.addLog(s.name, 'settings'); this.pushSettings(); this.touchRegistry(true); return reply(true, 'Settings saved');
       }
-      case 'invite': { if (rank < 3) return reply(false, 'Only admins can do that'); meta.invite = randomInvite(); this.saveMeta(); this.addLog(s.name, 'new invite'); this.pushSettings(); return reply(true, 'New invite link made. Old links no longer work for new players.'); }
+      case 'invite': { if (rank < 3) return reply(false, 'Only world admins can do that'); meta.invite = randomInvite(); this.saveMeta(); this.addLog(s.name, 'new invite'); this.pushSettings(); return reply(true, 'New invite link made. Old links no longer work for new players.'); }
       case 'transfer': {
-        if (rank < 4) return reply(false, 'Only the owner can give the world away');
+        if (rank < 4) return reply(false, 'Only the world owner can give the world away');
         if (!tg) return reply(false, 'That player was not found'); if (tg.kh === s.kh) return reply(false, 'That is you');
         meta.owner = tg.kh; meta.ownerName = tg.name; this.saveMeta();
         this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'owner', tg.kh); this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'admin', s.kh);
         for (const [x, r] of [[tg.sess, 'owner'], [s, 'admin']]) if (x) { x.role = r; this.keep(x); this.bcast({ t: 'role', id: x.id, role: r }); }
         this.addLog(s.name, 'transfer', tg.name); this.pushSettings(); this.syncStaff(); this.touchRegistry(true); return reply(true, tg.name + ' now owns this world');
       }
-      case 'save': { if (rank < 3) return reply(false, 'Only admins can do that'); this.persist(); return reply(true, 'World saved'); }
-      case 'export': { if (rank < 3) return reply(false, 'Only admins can do that'); return reply(true, '', { world: this.world.snapshot(meta.nextId), name: meta.name }); }
+      case 'save': { if (rank < 3) return reply(false, 'Only world admins can do that'); this.persist(); return reply(true, 'World saved'); }
+      case 'export': { if (rank < 3) return reply(false, 'Only world admins can do that'); return reply(true, '', { world: this.world.snapshot(meta.nextId), name: meta.name }); }
       case 'reset': {
-        if (rank < 3) return reply(false, 'Only admins can reset the world');
+        if (rank < 3) return reply(false, 'Only world admins can reset the world');
         if (m.confirm !== true) return reply(false, 'Not confirmed');
         const w = new World(catalog, meta.w, meta.h); let st = { kept: 0, dropped: 0 };
         if (typeof m.world === 'string' && m.world) { if (m.world.length > 3000000) return reply(false, 'That world is too big'); st = w.load(m.world); }
@@ -439,7 +439,7 @@ export class Room extends DurableObject {
         this.addLog(s.name, 'reset'); return reply(true, 'The world was reset', st);
       }
       case 'delete': {
-        if (rank < 4) return reply(false, 'Only the owner can delete the world');
+        if (rank < 4) return reply(false, 'Only the world owner can delete the world');
         if (m.confirm !== true) return reply(false, 'Not confirmed');
         const id = meta.id; this.send(ws, { t: 'admr', a, ok: true, msg: 'World deleted' });
         this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).remove(id).catch(() => {});

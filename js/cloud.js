@@ -13,7 +13,7 @@ import { npcSnapshot, npcApply } from './npc.js';
 export const PROTO = 1;
 const RANKS = { visitor: 0, builder: 1, mod: 2, admin: 3, owner: 4 };
 export const rankOf = r => (r in RANKS ? RANKS[r] : 0);
-export const ROLE_NAMES = { visitor: 'Visitor', builder: 'Builder', mod: 'Moderator', admin: 'Admin', owner: 'Owner' };
+export const ROLE_NAMES = { visitor: 'Visitor', builder: 'Builder', mod: 'Moderator', admin: 'World Admin', owner: 'World Owner' };
 
 export const C = { host: '', room: '', invite: '', id: null, role: 'visitor', info: null, status: 'idle', entered: false, leader: false, leaderId: null, staff: null, fatal: null };
 let H = null;                                   // hooks from js/multiplayer.js: { syncBar, exitToMenu, startGuest, beforeEnter, duo }
