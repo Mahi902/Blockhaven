@@ -7,6 +7,8 @@ export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, name TEXT, descr TEXT, pub INTEGER, max INTEGER, players INTEGER DEFAULT 0, owner TEXT, okh TEXT, created INTEGER, active INTEGER, locked INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, defrole TEXT)');
+    // one-time recovery keys: only the hash is kept. A key is deleted when used or after it expires.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (h TEXT PRIMARY KEY, room TEXT, role TEXT, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
     // status page history: one row per 5 minutes - the most players at once, the players at the end, and how many joins/leaves happened
     this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
@@ -61,7 +63,16 @@ export class Registry extends DurableObject {
   }
   mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
   all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
-  remove(id) { this.sql.exec('DELETE FROM rooms WHERE id=?', id); }
+  remove(id) { this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
+  addRecovery(h, room, role, expires) { this.sql.exec('DELETE FROM recovery WHERE expires<?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO recovery (h, room, role, expires) VALUES (?, ?, ?, ?)', h, room, role, expires); }
+  /** Uses up a recovery key: returns its world, role and expiry once, then it is gone. Expired or unknown keys give null. */
+  useRecovery(h) {
+    const r = this.one('SELECT * FROM recovery WHERE h=?', h);
+    this.sql.exec('DELETE FROM recovery WHERE expires<?', Date.now());
+    if (!r) return null;
+    this.sql.exec('DELETE FROM recovery WHERE h=?', h);
+    return r.expires > Date.now() ? r : null;
+  }
   get(id) { return this.shape(this.one('SELECT * FROM rooms WHERE id=?', id)); }
   list() { return [...this.sql.exec('SELECT * FROM rooms WHERE pub=1 ORDER BY players DESC, active DESC LIMIT 100')].map(r => this.shape(r)); }
   stats() { const r = this.one('SELECT COUNT(*) AS n, SUM(pub) AS p, SUM(players) AS pl FROM rooms'); return { worlds: r.n, public: r.p || 0, players: r.pl || 0 }; }

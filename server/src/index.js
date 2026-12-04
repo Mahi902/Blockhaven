@@ -11,10 +11,11 @@ import { Room } from './room.js';
 import { Registry } from './registry.js';
 import { CV } from './version.js';
 import STATUS_HTML from './status.html';
-import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, deriveKey, newMasterKey } from './util.js';
+import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
 
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
+const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
@@ -55,6 +56,7 @@ export default {
         return json({ rooms: await reg(env).mine(await sha256hex(b.key)) });
       }
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
+      if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
@@ -97,22 +99,35 @@ async function adminApi(request, env, host) {
     try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }
     await R.remove(id); return json({ ok: true });
   }
-  if (b.action === 'grant') {
-    // Makes a brand new account key and gives it owner or admin in one world. The key is shown once and never stored here (only its hash is).
-    // Needs the OWNER_KEY secret as well as the ADMIN_KEY, so a server admin alone can never take over a world.
-    if (!env.OWNER_KEY) return fail('noowner', 'Account keys are off. Add a secret named OWNER_KEY to this Worker to turn them on.', 403);
+  if (b.action === 'recovery') {
+    // Makes a one-time recovery key for ONE world. Whoever uses it (in the game) gets the chosen role in that world. Needs the OWNER_KEY secret too,
+    // so a server admin alone can never take over a world. Only the key's hash is stored; it works once and expires after 24 hours.
+    if (!env.OWNER_KEY) return fail('noowner', 'Recovery keys are off. Add a secret named OWNER_KEY to this Worker to turn them on.', 403);
     if (typeof b.ownerKey !== 'string' || (await sha256hex(b.ownerKey)) !== (await sha256hex(String(env.OWNER_KEY)))) return fail('denied', 'Wrong owner key', 403);
     const id = String(b.id || '').toUpperCase(), role = b.role === 'owner' ? 'owner' : 'admin';
     if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
-    const master = newMasterKey(), kh = await sha256hex(await deriveKey(master, host)), name = cleanText(b.name, 16, role === 'owner' ? 'Owner' : 'Admin');
-    let res; try { res = await env.ROOM.get(env.ROOM.idFromName(id)).adminGrant({ kh, name, role }); } catch (e) { res = null; }
-    if (!res || !res.ok) return fail('server', 'Could not give access to that world', 500);
-    if (role === 'owner') await R.setOwner(id, kh, name);
-    return json({ ok: true, accountKey: master, role, name, host, world: id });
+    const key = newRecoveryKey(), expires = Date.now() + Math.min(RECOVERY_MS, num(env.RECOVERY_TTL_MS, RECOVERY_MS));   // RECOVERY_TTL_MS can only shorten the 24 hours (used by tests)
+    await R.addRecovery(await sha256hex(normRecovery(key)), id, role, expires);
+    return json({ ok: true, recoveryKey: key, role, world: id, host, expires });
   }
   const rooms = await R.all(), out = [];
   for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
   return json({ rooms: out });
+}
+
+// A player redeems a recovery key: it is used up and their device gets the chosen role in the chosen world.
+async function recover(request, env, host) {
+  let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
+  if (!b || typeof b !== 'object' || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
+  const code = normRecovery(b.recoveryKey), R = reg(env), bad = () => fail('badrecovery', 'That recovery key is wrong, already used, or older than 24 hours', 403);
+  if (code.length !== 32) return bad();
+  const row = await R.useRecovery(await sha256hex(code)); if (!row) return bad();
+  const w = await R.get(row.room); if (!w) return fail('gone', 'That world no longer exists', 404);
+  const kh = await sha256hex(b.key), name = cleanText(b.name, 16, row.role === 'owner' ? 'Owner' : 'Admin');
+  let res; try { res = await env.ROOM.get(env.ROOM.idFromName(row.room)).adminGrant({ kh, name, role: row.role }); } catch (e) { res = null; }
+  if (!res || !res.ok) { await R.addRecovery(await sha256hex(code), row.room, row.role, row.expires); return fail('server', 'Could not recover that world. Your key was not used up, try again.', 500); }
+  if (row.role === 'owner') await R.setOwner(row.room, kh, name);
+  return json({ ok: true, id: row.room, name: w.name, role: row.role, host });
 }
 
 async function createRoom(request, env, ctx, host) {

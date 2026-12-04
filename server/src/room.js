@@ -82,10 +82,12 @@ export class Room extends DurableObject {
   }
   async info() { return this.meta ? this.infoOf(false) : null; }
   async adminInvite() { return this.meta ? this.meta.invite : null; }   // for the server operator's admin list
-  /** Server operator tool: give the player behind kh the owner or admin role in this world. */
+  /** Recovery key redeemed: give the player behind kh the owner or admin role in this world. */
   async adminGrant({ kh, name, role }) {
     const meta = this.meta; if (!meta) return { ok: false };
     const now = Date.now(), old = meta.owner;
+    this.sql.exec('DELETE FROM bans WHERE kh=?', kh);   // recovering access also lifts a ban on this player
+    if (role !== 'owner' && kh === old) return { ok: true };   // already the owner: nothing to do
     if (role === 'owner') {
       if (old && old !== kh) this.sql.exec('UPDATE members SET role=? WHERE kh=?', 'admin', old);
       meta.owner = kh; meta.ownerName = name; this.saveMeta();

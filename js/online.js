@@ -27,13 +27,24 @@ function row(title, sub, onClick, tag) {
 // ---- hub ---------------------------------------------------------------------------------------------------------------------
 const hub = w => import('./multiplayer.js').then(m => m.openMultiplayer(w || Wm.list()));
 const hostScreen = w => import('./multiplayer.js').then(m => m.openHost(w || Wm.list()));
-function openKey(worlds) {
-  const cur = h('input', { class: 'bh-input', type: 'text', readonly: '', value: C.masterKey(), spellcheck: 'false' }), inp = input('Paste a saved key to restore it', '', 64);
-  openModal({ title: 'Account key', subtitle: 'This key is how servers know your worlds are yours', body: h('div', { class: 'bh-stack' },
-    h('p', { class: 'bh-text' }, 'It lives only on this device. If you clear your browser data or switch phones you lose it, and with it the right to manage your worlds. Save it somewhere safe and never share it.'),
-    label('Your key'), cur, h('div', { class: 'bh-chips' }, button('Copy key', { kind: 'green', small: true, onClick: () => copy(C.masterKey(), 'Key copied') })),
-    label('Restore a saved key'), inp, h('div', { class: 'bh-chips' }, button('Restore', { kind: 'blue', small: true, onClick: () => { try { C.setMasterKey(inp.value); toast('Key restored. Now paste your server address in Join a game to find your worlds.', 4500); openJoin(worlds); } catch (e) { toast(e.message, 3500); } } }))),
-    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openJoin(worlds) }] });
+function openRecover(worlds) {
+  const host = hostOf(), hostIn = input('Example: my-server.workers.dev', host), code = input('XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX', '', 40), err = h('p', { class: 'bh-text', style: 'color:#fda4af' });
+  const go = async () => {
+    const hs = C.cleanHost(hostIn.value); if (!hs) return toast('Add your server address first', 3000);
+    if (code.value.replace(/[^a-z0-9]/gi, '').length < 32) return toast('Paste the whole recovery key', 3000);
+    err.textContent = ''; toast('Checking the key...', 1500);
+    try {
+      const r = await C.recover(hs, code.value.trim());
+      C.rememberHost(hs); C.saveServer({ host: hs, room: r.id, name: r.name, owner: r.role === 'owner' });
+      openModal({ title: 'World recovered', subtitle: r.name, body: h('p', { class: 'bh-text', style: 'text-align:center' }, 'You are now the ' + r.role + ' of this world. The key has been used up. To recover another world you need its own recovery key.'),
+        buttons: [{ label: 'Enter now', kind: 'green', onClick: () => joinTo({ host: hs, room: r.id }, worlds) }, { label: 'Later', kind: 'dark', onClick: closeModal }] });
+    } catch (e) { err.textContent = e.message; }
+  };
+  code.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  openModal({ title: 'Recovery key', subtitle: 'Lost your device? Get your world back', body: h('div', { class: 'bh-stack' },
+    h('p', { class: 'bh-text' }, 'The person who runs the server can make a recovery key for one world. It works once and stops working after 24 hours. Each world needs its own key.'),
+    label('Server'), hostIn, label('Recovery key'), code, err),
+    buttons: [{ label: 'Use key', kind: 'green', onClick: go }, { label: 'Back', kind: 'dark', onClick: () => openJoin(worlds) }] });
 }
 export async function joinTo(t, worlds) {
   const room = t.room;
@@ -106,8 +117,8 @@ export function openJoin(worlds) {
   const help = h('details', { style: 'margin-top:4px' }, h('summary', { class: 'bh-set-s', style: 'cursor:pointer' }, 'Need help?'),
     h('div', { class: 'bh-stack' },
       h('p', { class: 'bh-text' }, 'Can\'t find a world you made? Paste just the server address in the box above and tap Join. All your worlds on that server will be listed.'),
-      h('div', { class: 'bh-chips' }, button('Account key', { kind: 'dark', small: true, onClick: () => openKey(worlds) }), button('Join a nearby player', { kind: 'dark', small: true, onClick: () => import('./multiplayer.js').then(m => m.openJoin()) })),
-      h('p', { class: 'bh-text' }, 'Account key: back up the key that proves your worlds are yours. Join a nearby player: works with no internet, over the same Wi-Fi.')));
+      h('div', { class: 'bh-chips' }, button('Recovery key', { kind: 'dark', small: true, onClick: () => openRecover(worlds) }), button('Join a nearby player', { kind: 'dark', small: true, onClick: () => import('./multiplayer.js').then(m => m.openJoin()) })),
+      h('p', { class: 'bh-text' }, 'Recovery key: get a world back after losing your device (the server owner makes it). Join a nearby player: works with no internet, over the same Wi-Fi.')));
   openModal({ title: 'Join a game', subtitle: 'Paste the invite your friend sent you', wide: true, onClose: () => { if (stop) stop(); }, body: h('div', { class: 'bh-stack' },
     inp, h('div', { class: 'bh-chips' }, button('Join', { kind: 'green', small: true, onClick: () => go(inp.value) }), button('Scan QR code', { kind: 'blue', small: true, onClick: scan })), area,
     mine, pub, help), buttons: [{ label: 'Back', kind: 'dark', onClick: () => hub(worlds) }] });

@@ -30,16 +30,11 @@ const unhex = s => Uint8Array.from(s.match(/../g) || [], x => parseInt(x, 16));
 // and only that derived key is sent. A server therefore can never pretend to be you on another server.
 const ID_KEY = 'blockhaven.id.v1';
 let memKey = null;
-export function masterKey() {
+function masterKey() {
   let k = null; try { k = localStorage.getItem(ID_KEY); } catch (e) { /* blocked */ }
   if (!k || !/^[0-9a-f]{64}$/.test(k)) k = memKey;
   if (!k || !/^[0-9a-f]{64}$/.test(k)) { k = hex(crypto.getRandomValues(new Uint8Array(32))); memKey = k; try { localStorage.setItem(ID_KEY, k); } catch (e) { /* keep in memory */ } }
   return k;
-}
-export function setMasterKey(k) {
-  k = String(k || '').trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('That is not a valid account key');
-  memKey = k; try { localStorage.setItem(ID_KEY, k); } catch (e) { /* keep in memory */ }
 }
 export async function keyFor(host) {
   const ck = await crypto.subtle.importKey('raw', unhex(masterKey()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -95,6 +90,8 @@ async function call(host, path, body) {
 }
 export async function serverInfo(host) { const j = await call(host, '/api/info'); if (j.blockhaven !== 1) throw new Error('That address is not a Blockhaven server'); return j; }
 export const listRooms = async host => (await call(host, '/api/rooms')).rooms || [];
+/** Use a one-time recovery key: this device gets the owner or admin role of the world the key was made for. */
+export async function recover(host, recoveryKey) { return call(host, '/api/recover', { key: await keyFor(host), recoveryKey, name: S.player.name }); }
 export async function myRooms(host) { return (await call(host, '/api/mine', { key: await keyFor(host) })).rooms || []; }   // worlds this device made on that server, private ones included
 export const roomInfo = (host, room) => call(host, '/api/room/' + room);
 export async function createWorld(host, o) {

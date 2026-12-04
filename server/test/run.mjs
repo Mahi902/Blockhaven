@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function start() {
   if (process.env.SERVER_URL) return;
   const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
-  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--var', 'ADMIN_KEY:test-admin-key', '--var', 'OWNER_KEY:test-owner-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--var', 'ADMIN_KEY:test-admin-key', '--var', 'OWNER_KEY:test-owner-key', '--var', 'RECOVERY_TTL_MS:3000', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
   throw new Error('wrangler dev did not start:\n' + log.slice(-2000));
@@ -150,23 +150,32 @@ try {
   assert.ok(sa.items.length >= 40); assert.equal(sa.floors['3,3'], 'brown'); assert.equal(wa.role, 'owner'); ok('the world and roles survive a restart');
   const ban2 = await new Client('Carl', carl.key).connect(ROOM); await ban2.type('welcome'); ok('unbanned stays unbanned after restart');
 
-  // ---- server admin: make an account key with world permissions
+  // ---- recovery keys: one-time, one world, expire
   {
     const adm = b => rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: 'test-owner-key', ...b });
     const wOwner = keyFor(master(), HOST);
     const gw = (await post('/api/rooms', { key: wOwner, name: 'Grant Test', public: true, max: 4, ownerName: 'First' })).j.id;
-    assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', action: 'grant', id: gw })).s, 403);
-    for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'grant', id: gw, role: 'owner' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'denied'); }
-    ok('admin grant refused without the owner key');
-    const hkey = m => createHmac('sha256', Buffer.from(m, 'hex')).update('blockhaven|' + HOST).digest('hex');
-    let g = await adm({ action: 'grant', id: gw, role: 'admin', name: 'Helper' }); assert.equal(g.s, 200); assert.match(g.j.accountKey, /^[0-9a-f]{64}$/);
-    const hc = await new Client('Helper', hkey(g.j.accountKey)).connect(gw); assert.equal((await hc.type('welcome')).role, 'admin'); ok('admin grant: new account key becomes admin');
-    g = await adm({ action: 'grant', id: gw, role: 'owner', name: 'Boss' }); assert.equal(g.s, 200);
-    const bc = await new Client('Boss', hkey(g.j.accountKey)).connect(gw); assert.equal((await bc.type('welcome')).role, 'owner');
+    const gw2 = (await post('/api/rooms', { key: wOwner, name: 'Other World', public: true, max: 4, ownerName: 'First' })).j.id;
+    assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', ownerKey: 'test-owner-key', action: 'recovery', id: gw })).s, 403);
+    for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'recovery', id: gw, role: 'owner' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'denied'); }
+    ok('recovery key refused without the owner key');
+    const redeem = (code, key) => rawPost('/api/recover', { key, recoveryKey: code, name: 'Rescued' });
+    let g = await adm({ action: 'recovery', id: gw, role: 'admin' }); assert.equal(g.s, 200); assert.match(g.j.recoveryKey, /^[A-Z2-9]{8}(-[A-Z2-9]{8}){3}$/);
+    const helper = keyFor(master(), HOST);
+    assert.equal((await redeem('AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA', helper)).s, 403);
+    let r = await redeem(g.j.recoveryKey.toLowerCase().replaceAll('-', ' '), helper); assert.equal(r.s, 200); assert.equal(r.j.role, 'admin'); assert.equal(r.j.id, gw);
+    const hc = await new Client('Rescued', helper).connect(gw); assert.equal((await hc.type('welcome')).role, 'admin'); ok('recovery key: grants admin of that world');
+    r = await redeem(g.j.recoveryKey, keyFor(master(), HOST)); assert.equal(r.s, 403); assert.equal(r.j.error, 'badrecovery'); ok('recovery key works only once');
+    const hc2 = await new Client('Rescued', helper).connect(gw2); assert.notEqual((await hc2.type('welcome')).role, 'admin'); ok('recovery key gives nothing in other worlds');
+    g = await adm({ action: 'recovery', id: gw, role: 'owner' }); const boss = keyFor(master(), HOST);
+    r = await redeem(g.j.recoveryKey, boss); assert.equal(r.s, 200); assert.equal(r.j.role, 'owner');
+    const bc = await new Client('Rescued', boss).connect(gw); assert.equal((await bc.type('welcome')).role, 'owner');
     const old = await new Client('First', wOwner).connect(gw); assert.equal((await old.type('welcome')).role, 'admin');
-    const mine = await post('/api/mine', { key: hkey(g.j.accountKey) }); assert.ok(mine.j.rooms.some(r => r.id === gw)); ok('admin grant: new owner, old owner demoted to admin, world listed for new owner');
-    assert.equal((await adm({ action: 'grant', id: 'ZZZZZZZZ', role: 'admin' })).s, 404);
-    hc.close(); bc.close(); old.close(); assert.equal((await adm({ action: 'delete', id: gw })).s, 200);
+    assert.ok((await post('/api/mine', { key: boss })).j.rooms.some(x => x.id === gw)); ok('recovery key: new owner, old owner demoted to admin, world listed for new owner');
+    g = await adm({ action: 'recovery', id: gw, role: 'owner' }); await sleep(3600);
+    r = await redeem(g.j.recoveryKey, keyFor(master(), HOST)); assert.equal(r.s, 403); ok('recovery key expires');
+    assert.equal((await adm({ action: 'recovery', id: 'ZZZZZZZZ', role: 'admin' })).s, 404);
+    hc.close(); hc2.close(); bc.close(); old.close(); assert.equal((await adm({ action: 'delete', id: gw })).s, 200); assert.equal((await adm({ action: 'delete', id: gw2 })).s, 200);
   }
 
   // ---- delete

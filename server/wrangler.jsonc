@@ -24,6 +24,8 @@
     "MAX_WORLDS": "25",
     "MAX_PER_PLAYER": "5",
     "ANNOUNCE": "true"
+    // Secret OWNER_KEY (npx wrangler secret put OWNER_KEY): only the true owner knows it. It is needed, on top of ADMIN_KEY, to make one-time recovery keys
+    // (one world each, owner or admin, valid 24 hours) on the status page. Without it recovery keys are off. Make it different from ADMIN_KEY.
     // World creation is always locked. Set a secret named CREATE_KEY (run: npx wrangler secret put CREATE_KEY) and share it only with people
     // allowed to make worlds. Keep it a secret, not a var here, so it is never committed or reset by a redeploy. With no CREATE_KEY, nobody can make worlds.
   }

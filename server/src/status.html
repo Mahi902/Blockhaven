@@ -235,7 +235,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
         var btn = 'padding:5px 12px;font-size:14px';
         return '<div class=\"room\" style=\"flex-wrap:wrap\"><div class=\"n\" style=\"flex:1;min-width:200px\"><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + ' &middot; by ' + esc(r.owner || 'Owner') + ' &middot; ' + r.players + '/' + r.max + ' online &middot; ID ' + esc(r.id) + '</span>' +
           (r.invite ? '<span style=\"display:block;margin-top:2px\">Invite code: <code style=\"color:#38bdf8;user-select:all\">' + esc(r.id + '@' + host + '?' + r.invite) + '</code></span>' : '') + '</div>' +
-          '<button class=\"btn\" style=\"' + btn + '\" data-grant=\"' + esc(r.id) + '\" type=\"button\">Account key</button>' +
+          '<button class=\"btn\" style=\"' + btn + '\" data-grant=\"' + esc(r.id) + '\" type=\"button\">Recovery key</button>' +
           '<button class=\"btn\" style=\"background:linear-gradient(#f87171,#dc2626);box-shadow:0 5px 0 #7f1d1d;' + btn + '\" data-del=\"' + esc(r.id) + '\" type=\"button\">Delete</button>' +
           '<div data-gbox=\"' + esc(r.id) + '\" style=\"flex-basis:100%\"></div></div>'; }).join('')
         : '<div class="empty">No worlds on this server.</div>';
@@ -250,20 +250,19 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
       if (box.innerHTML) { box.innerHTML = ''; return; }
       box.innerHTML = '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
         '<select data-grole style="' + ist + '"><option value="admin">Admin</option><option value="owner">Owner (replaces the current owner, who becomes admin)</option></select>' +
-        '<input data-gname type="text" maxlength="16" placeholder="Name (optional)" style="' + ist + '">' +
         '<input data-gowner type="password" autocomplete="off" placeholder="Owner key (required)" style="' + ist + '">' +
-        '<button class="btn" data-gmake type="button" style="padding:6px 14px;font-size:14px">Create account key</button></div><div data-gres></div>';
+        '<button class="btn" data-gmake type="button" style="padding:6px 14px;font-size:14px">Create recovery key</button></div><div data-gres></div>';
       return;
     }
     var mk = e.target.closest('button[data-gmake]');
     if (mk) {
       var bx = mk.closest('[data-gbox]'), id = bx.getAttribute('data-gbox'), out = bx.querySelector('[data-gres]');
       mk.disabled = true;
-      admCall({ action: 'grant', id: id, role: bx.querySelector('[data-grole]').value, name: bx.querySelector('[data-gname]').value, ownerKey: bx.querySelector('[data-gowner]').value }).then(function (j) {
+      admCall({ action: 'recovery', id: id, role: bx.querySelector('[data-grole]').value, ownerKey: bx.querySelector('[data-gowner]').value }).then(function (j) {
         out.innerHTML = '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047">' +
-          '<div style="font-size:13px;color:#fde047"><b>' + esc(j.name) + '</b> is now <b>' + esc(j.role) + '</b> of this world. Copy this key now. It is shown once and this server does not keep it.</div>' +
-          '<input readonly value="' + esc(j.accountKey) + '" onclick="this.select()" style="width:100%;box-sizing:border-box;margin-top:6px;font-family:monospace;' + ist + '">' +
-          '<div style="font-size:12px;color:#94a3b8;margin-top:6px">In the game: Join a game, then Need help?, then Account key, then paste it under Restore a saved key. That device then becomes this player. It replaces the key that device had, so save the old one first if you need it. Use this server address exactly: <code>' + esc(j.host) + '</code></div></div>';
+          '<div style="font-size:13px;color:#fde047">Recovery key for <b>' + esc(j.role) + '</b> of this world. Copy it now. It is shown once and this server does not keep it. It works one time only and expires in 24 hours (' + esc(new Date(j.expires).toLocaleString()) + ').</div>' +
+          '<input readonly value="' + esc(j.recoveryKey) + '" onclick="this.select()" style="width:100%;box-sizing:border-box;margin-top:6px;font-family:monospace;' + ist + '">' +
+          '<div style="font-size:12px;color:#94a3b8;margin-top:6px">In the game: Join a game, then Need help?, then Recovery key. Enter this server address <code>' + esc(j.host) + '</code> and the key. The device that uses it gets this role in this world only. Other worlds need their own keys.</div></div>';
         mk.remove(); load();
       }).catch(function (er) { mk.disabled = false; out.innerHTML = '<div class="empty" style="color:#f87171">' + esc(er.message) + '</div>'; });
       return;
