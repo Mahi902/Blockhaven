@@ -195,7 +195,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     $('uptime').textContent = dur(d.now - d.since); $('since').textContent = 'Since ' + new Date(d.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     $('players').textContent = d.players; var pk = Math.max.apply(null, d.peak.filter(function (v) { return v != null; }).concat([0]));
     $('peakNow').textContent = 'Busiest in ' + (range === '7d' ? '7 days' : '24 hours') + ': ' + pk;
-    $('worlds').textContent = d.worlds + ' / ' + d.maxWorlds; $('worldsSub').textContent = d.public + ' public';
+    $('worlds').textContent = d.worlds + ' / ' + d.maxWorlds; $('worldsSub').textContent = d.public + ' public, ' + (d.worlds - d.public) + ' private (invite only)';
     var label = function (i) { return when(d.start + i * d.step, range); }, last = d.peak.length - 1;
     var pv = d.peak.filter(function (v) { return v != null; }), av = pv.length ? pv.reduce(function (a, b) { return a + b; }, 0) / pv.length : 0;
     $('plNow').textContent = d.players + ' online'; $('plNow').style.color = C.green;
