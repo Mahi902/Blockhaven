@@ -19,6 +19,7 @@
     // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
     "SERVER_DESC": "",
     "SERVER_CREATOR": "",
+    // Operator tools on the status page: add a secret named ADMIN_KEY to the Worker (Cloudflare dashboard > Settings > Variables and Secrets).
     "SERVER_ADMINS": "",   // comma separated, for example "Sam, Alex"
     "MAX_WORLDS": "25",
     "MAX_PER_PLAYER": "5",

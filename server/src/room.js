@@ -81,6 +81,7 @@ export class Room extends DurableObject {
     return { ok: true, invite: this.meta.invite, ...stats };
   }
   async info() { return this.meta ? this.infoOf(false) : null; }
+  async adminInvite() { return this.meta ? this.meta.invite : null; }   // for the server operator's admin list
   async destroy() {
     if (!this.meta) return;
     for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'This world was deleted by its owner' }); try { ws.close(4010, 'deleted'); } catch (e) { /* gone */ } }

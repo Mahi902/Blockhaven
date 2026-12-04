@@ -58,6 +58,8 @@ export class Registry extends DurableObject {
     const owner = this.one('SELECT owner FROM rooms ORDER BY created ASC LIMIT 1');
     return { now, since, step, start: startB, worlds: st.worlds, public: st.public, players: st.players, peak, ev, creator: owner ? owner.owner : '', rooms: this.list() };
   }
+  mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
+  all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
   remove(id) { this.sql.exec('DELETE FROM rooms WHERE id=?', id); }
   get(id) { return this.shape(this.one('SELECT * FROM rooms WHERE id=?', id)); }
   list() { return [...this.sql.exec('SELECT * FROM rooms WHERE pub=1 ORDER BY players DESC, active DESC LIMIT 100')].map(r => this.shape(r)); }

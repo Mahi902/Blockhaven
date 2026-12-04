@@ -49,6 +49,12 @@ export default {
         return env.ROOM.get(env.ROOM.idFromName(id)).fetch(request);
       }
       if (path === '/') return new Response(page(host, cleanText(env.SERVER_NAME, 40, 'Blockhaven'), cleanText(env.SERVER_DESC, 140, '')), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
+      if (path === '/api/mine' && request.method === 'POST') {   // the worlds this player made here, private ones too (their key proves it)
+        let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
+        if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
+        return json({ rooms: await reg(env).mine(await sha256hex(b.key)) });
+      }
+      if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env);
       if (path === '/api/ping') return json({ t: Date.now() });
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
@@ -79,6 +85,22 @@ export default {
     ctx.waitUntil(announce(env, a.host, true));
   },
 };
+
+// Server operator tools (the status page's admin box). Only works if ADMIN_KEY is set as a secret on the Worker.
+async function adminApi(request, env) {
+  let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
+  if (!env.ADMIN_KEY) return fail('noadmin', 'Admin is off. Add a secret named ADMIN_KEY to this Worker to turn it on.', 403);
+  if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
+  const R = reg(env);
+  if (b.action === 'delete') {
+    const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+    try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }
+    await R.remove(id); return json({ ok: true });
+  }
+  const rooms = await R.all(), out = [];
+  for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
+  return json({ rooms: out });
+}
 
 async function createRoom(request, env, ctx, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }

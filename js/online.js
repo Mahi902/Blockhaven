@@ -29,7 +29,16 @@ export function openOnline(worlds) {
   worlds = worlds || Wm.list();
   openModal({ title: 'Online Servers', subtitle: 'Worlds that stay online, even when you are away', body: h('div', { class: 'bh-stack' },
     choice('Join', 'Play in someone else\'s world', () => openJoin(worlds)),
-    choice('Create', 'Put your own world online for friends', () => openCreate(worlds))) });
+    choice('Create', 'Put your own world online for friends', () => openCreate(worlds)),
+    choice('Account key', 'Back up or restore the key that proves your worlds are yours', () => openKey(worlds))) });
+}
+function openKey(worlds) {
+  const cur = h('input', { class: 'bh-input', type: 'text', readonly: '', value: C.masterKey(), spellcheck: 'false' }), inp = input('Paste a saved key to restore it', '', 64);
+  openModal({ title: 'Account key', subtitle: 'This key is how servers know your worlds are yours', body: h('div', { class: 'bh-stack' },
+    h('p', { class: 'bh-text' }, 'It lives only on this device. If you clear your browser data or switch phones you lose it, and with it the right to manage your worlds. Save it somewhere safe and never share it.'),
+    label('Your key'), cur, h('div', { class: 'bh-chips' }, button('Copy key', { kind: 'green', small: true, onClick: () => copy(C.masterKey(), 'Key copied') })),
+    label('Restore a saved key'), inp, h('div', { class: 'bh-chips' }, button('Restore', { kind: 'blue', small: true, onClick: () => { try { C.setMasterKey(inp.value); toast('Key restored. Paste your server address in Join to find your worlds.', 4500); openOnline(worlds); } catch (e) { toast(e.message, 3500); } } }))),
+    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
 }
 export async function joinTo(t, worlds) {
   const room = t.room;
@@ -70,7 +79,12 @@ async function openServer(host, worlds) {
   try {
     const info = await C.serverInfo(host); C.rememberHost(host);
     const rooms = await C.listRooms(host);
-    list.replaceChildren(h('p', { class: 'bh-text' }, `${info.name} \u00b7 ${info.worlds} worlds \u00b7 ${info.players} online`), ...(rooms.length ? rooms.map(r => roomRow({ ...r, host }, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds yet. Join a private one with its invite link.')]));
+    let mine = []; try { mine = await C.myRooms(host); } catch (e) { /* older server: public list only */ }
+    mine.forEach(r => C.saveServer({ host, room: r.id, name: r.name, owner: true }));   // so it shows under "Your worlds" from now on
+    const mineIds = new Set(mine.map(r => r.id)), others = rooms.filter(r => !mineIds.has(r.id));
+    list.replaceChildren(h('p', { class: 'bh-text' }, `${info.name} \u00b7 ${info.worlds} worlds \u00b7 ${info.players} online`),
+      ...(mine.length ? [label('Your worlds'), ...mine.map(r => roomRow({ ...r, host, public: r.public }, worlds))] : []),
+      ...(others.length ? [label('Public worlds'), ...others.map(r => roomRow({ ...r, host }, worlds))] : [h('p', { class: 'bh-text' }, mine.length ? 'No other public worlds.' : 'No public worlds yet. Join a private one with its invite link.')]));
   } catch (e) { list.replaceChildren(h('p', { class: 'bh-text' }, e.message)); }
 }
 
@@ -94,7 +108,7 @@ function openJoin(worlds) {
   if (sv.length) mine.append(label('Your worlds'), ...sv.map(x => { const el = row(x.name || x.room, x.owner ? 'You made this one' : 'You played here before', () => joinTo({ host: x.host, room: x.room }, worlds), x.owner ? 'YOURS' : '');
     el.append(button('', { kind: 'red', small: true, icon: 'close', title: 'Remove from list', onClick: e => { e.stopPropagation(); C.forgetServer(x.host, x.room); openJoin(worlds); } })); return el; }));
   openModal({ title: 'Join a world', subtitle: 'Pick a public world, or use an invite from a friend', wide: true, onClose: () => { if (stop) stop(); }, body: h('div', { class: 'bh-stack' },
-    label('Have an invite?'), inp, h('div', { class: 'bh-chips' }, button('Join', { kind: 'green', small: true, onClick: () => go(inp.value) }), button('Scan QR code', { kind: 'blue', small: true, onClick: scan })), area,
+    label('Have an invite?'), inp, h('p', { class: 'bh-text' }, 'Lost one of your own worlds? Paste just the server address to see all your worlds there.'), h('div', { class: 'bh-chips' }, button('Join', { kind: 'green', small: true, onClick: () => go(inp.value) }), button('Scan QR code', { kind: 'blue', small: true, onClick: scan })), area,
     mine, label('Public worlds'), pub), buttons: [{ label: 'Back', kind: 'dark', onClick: () => openOnline(worlds) }] });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(inp.value); });
   C.discover().then(rooms => { pub.replaceChildren(...(rooms.length ? rooms.map(r => roomRow(r, worlds)) : [h('p', { class: 'bh-text' }, 'No public worlds right now. Ask a friend for an invite link, or create your own.')])); });

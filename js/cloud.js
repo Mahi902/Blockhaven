@@ -95,6 +95,7 @@ async function call(host, path, body) {
 }
 export async function serverInfo(host) { const j = await call(host, '/api/info'); if (j.blockhaven !== 1) throw new Error('That address is not a Blockhaven server'); return j; }
 export const listRooms = async host => (await call(host, '/api/rooms')).rooms || [];
+export async function myRooms(host) { return (await call(host, '/api/mine', { key: await keyFor(host) })).rooms || []; }   // worlds this device made on that server, private ones included
 export const roomInfo = (host, room) => call(host, '/api/room/' + room);
 export async function createWorld(host, o) {
   return call(host, '/api/rooms', { key: await keyFor(host), name: o.name, desc: o.desc || '', public: !!o.public, max: o.max, defaultRole: o.defaultRole, ownerName: S.player.name, world: o.world || null, createKey: o.createKey || undefined });
