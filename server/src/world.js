@@ -91,6 +91,15 @@ export class World {
     for (let x = f.x; x < f.x + f.w; x++) for (let y = f.y + 1; y < f.y + f.h; y++) if (this.emap.has('h' + x + ',' + y)) return false;
     return true;
   }
+  /** A tile a player may spawn on: on the map, no furniture on it, not water. */
+  free(x, y) { return Number.isInteger(x) && Number.isInteger(y) && this.inBounds(x, y) && this.floors.get(x + ',' + y) !== 'water' && this.occ.get(cellKey(x, y)) === undefined; }
+  /** The free tile nearest to (x, y), searching outwards, or null. */
+  nearestFree(x, y) {
+    x = Math.min(this.w - 1, Math.max(0, x | 0)); y = Math.min(this.h - 1, Math.max(0, y | 0));
+    const maxR = Math.min(60, Math.max(this.w, this.h));
+    for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; if (this.free(x + dx, y + dy)) return { x: x + dx, y: y + dy }; }
+    return null;
+  }
   waterBlocked(cells) { let n = 0; for (const [x, y] of cells) { const o = this.occ.get(cellKey(x, y)); const it = o === undefined ? null : this.items.get(o); if (it && it.type !== 'cat') n++; } return n; }
 
   // ---- index upkeep --------------------------------------------------------------------------------------------------------

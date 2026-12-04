@@ -72,6 +72,8 @@ export class Room extends DurableObject {
   }
   limits() { const l = this.meta && this.meta.limits || {}, o = {}; for (const k of ['items', 'edges', 'rooms']) o[k] = Number.isInteger(l[k]) ? l[k] : LIMITS[k]; return o; }
   mk(w, h) { const x = new World(catalog, w, h); x.limits = this.limits(); return x; }
+  /** The default spawn tile, or null when none is set or it is no longer free (furniture was built on it, the world shrank...). */
+  spawnOf() { const sp = this.meta && this.meta.spawn; return sp && this.world.free(sp.x, sp.y) ? { x: sp.x, y: sp.y } : null; }
   member(kh) { return [...this.sql.exec('SELECT * FROM members WHERE kh=?', kh)][0] || null; }
   memberByKid(k) { return typeof k === 'string' && /^[0-9a-f]{12}$/.test(k) ? [...this.sql.exec('SELECT * FROM members WHERE substr(kh,1,12)=?', k)][0] || null : null; }
 
@@ -168,6 +170,7 @@ export class Room extends DurableObject {
       for (const rm of W0.rooms.values()) { const x0 = Math.max(0, rm.x + dx), y0 = Math.max(0, rm.y + dy), x1 = Math.min(nw, rm.x + dx + rm.w), y1 = Math.min(nh, rm.y + dy + rm.h); if (x1 > x0 && y1 > y0) w.rooms.set(rm.id, { ...rm, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); else dropped++; }
       for (const [k, v] of W0.floors) { const p = k.split(','), x = +p[0] + dx, y = +p[1] + dy; if (w.inBounds(x, y)) w.floors.set(x + ',' + y, v); else dropped++; }
       for (const it of W0.items.values()) { const c = { ...it, x: it.x + dx, y: it.y + dy }, f = w.foot(c); if (f.x >= 0 && f.y >= 0 && f.x + f.w <= nw && f.y + f.h <= nh) w.putItem(c); else dropped++; }
+      if (meta.spawn) { const sx = meta.spawn.x + dx, sy = meta.spawn.y + dy; meta.spawn = w.free(sx, sy) ? { x: sx, y: sy } : null; }
       this.world = w; meta.w = nw; meta.h = nh; this.writeAll(); this.saveMeta();
       for (const o of this.online()) { o.x = Math.min(nw * TILE, Math.max(0, o.x + dx * TILE)); o.y = Math.min(nh * TILE, Math.max(0, o.y + dy * TILE)); }
       const snap = w.snapshot(meta.nextId); for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: 'Server admin', ids: this.grant(), shift: { dx, dy } });
@@ -178,6 +181,15 @@ export class Room extends DurableObject {
       for (const k of ['items', 'edges', 'rooms']) { const v = m[k] === undefined ? cur[k] : Math.floor(Number(m[k])); if (!Number.isFinite(v) || v < 1 || v > CAP[k]) return r(false, 'Max ' + (k === 'items' ? 'furniture' : k === 'edges' ? 'walls' : 'rooms') + ' must be between 1 and ' + CAP[k].toLocaleString('en-US')); nl[k] = v; }
       meta.limits = nl; this.world.limits = nl; this.saveMeta(); this.addLog(by, 'limits ' + nl.items + '/' + nl.edges + '/' + nl.rooms); return r(true, 'Limits saved. Pieces already built stay if you lowered a limit below what is built.');
     }
+    if (a === 'spawn') {
+      const x = Math.floor(Number(m.x)), y = Math.floor(Number(m.y)), W0 = this.world;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !W0.inBounds(x, y)) return r(false, 'That spot is not on the map (0 to ' + (W0.w - 1) + ' across, 0 to ' + (W0.h - 1) + ' down)');
+      if (W0.floors.get(x + ',' + y) === 'water') return r(false, 'That tile is water. Pick dry ground.');
+      if (!W0.free(x, y)) return r(false, 'There is furniture on that tile. Pick an empty one.');
+      meta.spawn = { x, y }; this.saveMeta(); this.addLog(by, 'spawn ' + x + ',' + y); this.pushSettings(); return r(true, 'Default spawn set to ' + x + ', ' + y);
+    }
+    if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
+    if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
     if (a === 'musicvol') { const v = Math.min(0.4, Math.max(0.1, Number(m.v))); if (!Number.isFinite(v)) return r(false, 'Pick a volume between 10% and 40%'); meta.musicVol = Math.round(v * 100) / 100; this.saveMeta(); this.addLog(by, 'music volume ' + Math.round(v * 100) + '%'); this.pushSettings(); return r(true, 'Default music volume is ' + Math.round(v * 100) + '%'); }
     if (a === 'musicdel') { this.sql.exec('DELETE FROM music'); meta.music = null; this.saveMeta(); this.addLog(by, 'remove music'); this.pushSettings(); return r(true, 'Background music removed'); }
     if (a === 'music') {
@@ -282,7 +294,7 @@ export class Room extends DurableObject {
     const W = this.world, cat = {}; for (const [k, d] of Object.entries(catalog)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
     const floors = {}; for (const [k, v] of W.floors) floors[k] = v;
     return { w: W.w, h: W.h, cat, floors, rooms: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor })),
-      items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather };
+      items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather, spawn: this.spawnOf() };
   }
   async adminLive() {
     if (!this.meta) return null;
@@ -324,7 +336,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
-    o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
+    o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     if (admin) o.invite = m.invite;
     return o;
   }

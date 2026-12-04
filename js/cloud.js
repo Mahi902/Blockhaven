@@ -285,6 +285,7 @@ async function enter(m) {
   S.onSay = text => send({ t: 'chat', text });
   S.onCloudTick = tickRemote;
   startLoops(); rememberHost(C.host);
+  if (C.info && C.info.spawn) { const T = 48, sp = C.info.spawn, P = S.player; P.x = (sp.x + 0.5) * T; P.y = (sp.y + 0.5) * T; S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
   if (H.syncBar) H.syncBar();
   const j = joinCb; joinCb = null; if (j) j.res(C.info);
   refreshUi();
