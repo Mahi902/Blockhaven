@@ -15,6 +15,10 @@
   // Every 2 hours a server that has public worlds announces its address so the in-game browser can list them.
   "triggers": { "crons": ["0 */2 * * *"] },
   "vars": {
+    // Who can do what on this server (these are NOT the same as the roles inside a world, like World Admin and World Owner):
+    //   SERVER OWNER   secret OWNER_KEY    only the person who owns the server. With ADMIN_KEY it can make recovery keys (World Owner or World Admin of one world).
+    //   SERVER ADMIN   secret ADMIN_KEY    runs the status page: sees every world, deletes worlds. Cannot make recovery keys without OWNER_KEY.
+    //   WORLD CREATION secret CREATE_KEY   shared with people allowed to make new worlds. Gives no other power.
     "SERVER_NAME": "My Blockhaven Server",
     // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
     "SERVER_DESC": "",

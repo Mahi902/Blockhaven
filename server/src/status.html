@@ -253,7 +253,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
       if (box.innerHTML) { box.innerHTML = ''; return; }
       box.innerHTML = '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
         '<select data-grole style="' + ist + '"><option value="admin">World Admin</option><option value="owner">World Owner (replaces the current world owner, who becomes World Admin)</option></select>' +
-        '<input data-gowner type="password" autocomplete="off" placeholder="Owner key (required)" style="' + ist + '">' +
+        '<input data-gowner type="password" autocomplete="off" placeholder="Server owner key (required)" style="' + ist + '">' +
         '<button class="btn" data-gmake type="button" style="padding:6px 14px;font-size:14px">Create recovery key</button></div><div data-gres></div>';
       return;
     }

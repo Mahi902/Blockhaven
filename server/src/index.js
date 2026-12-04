@@ -102,8 +102,8 @@ async function adminApi(request, env, host) {
   if (b.action === 'recovery') {
     // Makes a one-time recovery key for ONE world. Whoever uses it (in the game) gets the chosen role in that world. Needs the OWNER_KEY secret too,
     // so a server admin alone can never take over a world. Only the key's hash is stored; it works once and expires after 24 hours.
-    if (!env.OWNER_KEY) return fail('noowner', 'Recovery keys are off. Add a secret named OWNER_KEY to this Worker to turn them on.', 403);
-    if (typeof b.ownerKey !== 'string' || (await sha256hex(b.ownerKey)) !== (await sha256hex(String(env.OWNER_KEY)))) return fail('denied', 'Wrong owner key', 403);
+    if (!env.OWNER_KEY) return fail('noowner', 'Recovery keys are off. The server owner needs to add the secret OWNER_KEY to this Worker to turn them on.', 403);
+    if (typeof b.ownerKey !== 'string' || (await sha256hex(b.ownerKey)) !== (await sha256hex(String(env.OWNER_KEY)))) return fail('denied', 'Wrong server owner key', 403);
     const id = String(b.id || '').toUpperCase(), role = b.role === 'owner' ? 'owner' : 'admin';
     if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     const key = newRecoveryKey(), expires = Date.now() + Math.min(RECOVERY_MS, num(env.RECOVERY_TTL_MS, RECOVERY_MS));   // RECOVERY_TTL_MS can only shorten the 24 hours (used by tests)
@@ -134,8 +134,8 @@ async function createRoom(request, env, ctx, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
   if (!b || typeof b !== 'object') return fail('bad', 'That request was not understood');
   // Always gated: a world can only be made with the creation key. No CREATE_KEY set on the server means nobody can make one.
-  if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The person who runs it needs to set a creation key (secret named CREATE_KEY).', 403);
-  if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'This server needs a creation key to make a world. Ask the person who runs it.', 403);
+  if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the world creation key (secret named CREATE_KEY).', 403);
+  if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'This server needs the world creation key to make a world. Ask the server owner or a server admin.', 403);
   if (typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
   const name = cleanText(b.name, 40), desc = cleanText(b.desc, 140);
   if (name.length < 2) return fail('name', 'Give the world a name (at least 2 letters)');

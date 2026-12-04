@@ -156,7 +156,7 @@ export function openCreate(worlds, host0) {
   openModal({ title: 'Always-online world', subtitle: 'Your world stays online, so friends can join any time', wide: true, body: h('div', { class: 'bh-stack' },
     label('Server'), serverBox,
     label('World name'), name,
-    label('Creation key (needed to make a world here)'), key,
+    label('World creation key (ask the server owner)'), key,
     label('Start with'), sel,
     label('Who can join?'), roleChips('private', [['private', 'Only people I invite'], ['public', 'Anyone (listed publicly)']], v => { o.public = v === 'public'; }),
     more, err),
