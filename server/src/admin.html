@@ -56,6 +56,20 @@ tr.off td:first-child b{color:var(--mut)}
 .badge.emo{background:#f9a8d4;color:#500724}.badge.duo{background:#c084fc;color:#2e1065}
 .chat .em{color:#f9a8d4}
 #mpick{margin-top:10px}
+.gate{position:relative;min-height:460px;border-radius:14px;overflow:hidden}
+.gate .blurred{filter:blur(16px) saturate(.7);pointer-events:none;user-select:none;opacity:.85;max-height:640px;overflow:hidden}
+.gate .veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(254,202,202,.62),rgba(248,113,113,.5));backdrop-filter:blur(3px);padding:16px}
+.gcard{background:#fee2e2;color:#7f1d1d;border:3px solid #991b1b;border-radius:16px;box-shadow:0 6px 0 #7f1d1d,0 18px 40px rgba(127,29,29,.45);padding:20px 26px;text-align:center;max-width:380px;width:100%}
+.gcard h3{margin:0 0 6px;color:#7f1d1d;font:700 20px Fredoka,sans-serif}.gcard p{margin:0 0 14px;font-size:13px;color:#991b1b}
+.hold{--p:0;position:relative;width:132px;height:132px;border-radius:50%;margin:0 auto 12px;border:0;padding:0;cursor:pointer;background:conic-gradient(#dc2626 calc(var(--p)*360deg),#fecaca 0);box-shadow:0 5px 0 #7f1d1d;touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
+.hold::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#fff1f2;box-shadow:inset 0 3px 0 rgba(127,29,29,.15)}
+.hold span{position:relative;font:700 20px Fredoka,sans-serif;color:#991b1b;letter-spacing:.5px}
+.hold.holding{transform:scale(.94);animation:throb .45s ease-in-out infinite}
+.hold.holding span{color:#dc2626}
+@keyframes throb{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55),0 3px 0 #7f1d1d}50%{box-shadow:0 0 0 14px rgba(220,38,38,0),0 3px 0 #7f1d1d}}
+.gbar{height:8px;border-radius:5px;background:#fecaca;overflow:hidden;margin-bottom:6px}.gbar i{display:block;height:100%;width:calc(var(--p,0)*100%);background:#dc2626}
+.gcard .inp{width:100%;background:#fff;color:#450a0a;border-color:#f87171;margin-bottom:10px;text-align:center}
+.gcard.shake{animation:shk .35s}@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 input[type=file]{flex:1;min-width:230px;max-width:100%;padding:8px 10px;border:2px dashed #475569;border-radius:12px;background:repeating-linear-gradient(135deg,rgba(56,189,248,.05) 0 10px,transparent 10px 20px),#020617;color:var(--mut);font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
 input[type=file]:hover,input[type=file]:focus-visible{border-color:var(--blue);color:var(--txt);outline:none}
 input[type=file]:valid{border-style:solid}
@@ -99,7 +113,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '', ok: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -149,7 +163,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
   function stopMap() { M.tp = null; clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
-  function select(id) { stopMap(); S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
+  function select(id) { stopMap(); S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
     var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
@@ -172,7 +186,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   function drawTab() {
     var d = S.d, t = S.tab, h = '';
     if (t === 'map') { if (!$('mapcv')) { $('tabbody').innerHTML = tMap(); startMap(); } return; }
-    if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = tSettings(d);
+    if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = S.gate === S.sel ? tSettings(d) : tGate(d);
     $('tabbody').innerHTML = h;
   }
   function tPlayers(d) {
@@ -250,9 +264,12 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       '<h3>Placed furniture (' + items.length + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th><th></th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td><td><button class="btn sm red" data-a="delitem" data-id="' + i.id + '" type="button">Remove</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>' +
       '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
   }
+  function tGate(d) {
+    return '<div class="gate"><div class="blurred" inert aria-hidden="true">' + tSettings(d) + '</div><div class="veil"><div class="gcard" id="gcard"><h3>Owner area</h3><div id="gstep"><p>This area is hidden. Press and hold the button for three seconds to continue.</p><button class="hold" id="holdbtn" type="button"><span>HOLD</span></button><div class="gbar"><i id="gbar"></i></div></div></div></div></div>';
+  }
   function tSettings(d) {
     var i = d.info, cands = d.members.filter(function (x) { return x.role !== 'owner'; });
-    return '<div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
+    return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-a="relock" type="button">Lock this area again</button></div><div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
       '<h3>Server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">Everything below needs this key on top of the admin key. It is only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
       '<h3>Recovery key <span class="badge warn">owner key</span></h3><div class="panel tintbox" data-item="recovery"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
       '<h3>Danger zone <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:12px">Deleting a world removes it and everything in it for good.</div>' +
@@ -321,6 +338,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 
   function goTo(item, pre) {
     stopMap(); S.tab = 'settings'; setTools(); drawWorld();
+    if (S.gate !== S.sel) { S.pend = item; if (pre) S.prefill = pre; return; }
     setTimeout(function () {
       if (pre) { if ($('rw2')) $('rw2').value = pre.w; if ($('rh2')) $('rh2').value = pre.h; }
       var el = document.querySelector('[data-item="' + item + '"]'); if (!el) return;
@@ -352,7 +370,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     if (e.target.id === 'mapcv') return mapClick(e);
     var w = e.target.closest('[data-w]'); if (w) return select(w.getAttribute('data-w'));
     var go = e.target.closest('[data-go]'); if (go) return goTo(go.getAttribute('data-go'));
-    var t = e.target.closest('[data-tab]'); if (t) { stopMap(); S.tab = t.getAttribute('data-tab'); setTools(); drawWorld(); return; }
+    var t = e.target.closest('[data-tab]'); if (t) { stopMap(); S.tab = t.getAttribute('data-tab'); if (S.tab !== 'settings') S.gate = ''; setTools(); drawWorld(); return; }
     if (e.target.id === 'gsend') { var g = $('gmsg'); say('*', g.value); g.value = ''; return; }
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1', ty = b.getAttribute('data-t');
     if (a === 'wsay') { var m = $('wmsg'); say(S.sel, m.value); m.value = ''; return; }
@@ -367,6 +385,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     if (a === 'unbanall' || a === 'kickall' || a === 'clearchat') { if (!sure(b, 'Really?')) return; return act({ a: a }); }
     if (a === 'settings') return act({ a: 'settings', name: $('sname').value, desc: $('sdesc').value, max: parseInt($('smax').value, 10), public: $('spub').value === '1', defaultRole: $('sdef').value });
     if (a === 'weather') return act({ a: 'weather', v: $('wthr').value });
+    if (a === 'relock') { S.gate = ''; drawTab(); return; }
     if (a === 'tpmap') { M.tp = k; var cvv = $('mapcv'); if (cvv) cvv.style.cursor = 'crosshair'; if ($('mpick')) $('mpick').innerHTML = '<div class="panel" style="border-color:#fde047"><b style="color:#fde047">Teleport:</b> click an empty tile on the map to send them there. <button class="btn sm" data-a="tpcancel" type="button">Cancel</button></div>'; return; }
     if (a === 'tpcancel') { M.tp = null; var cv2 = $('mapcv'); if (cv2) cv2.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return; }
     if (a === 'tp') { var tv = window.prompt('Teleport to which tile? Type "across, down" (for example 12, 8) or "spawn"', ''); if (!tv) return; tv = tv.trim().toLowerCase(); if (tv === 'spawn') return act({ a: 'tp', k: k, to: 'spawn' }); var tm = /^(\d+)\s*[, ]\s*(\d+)$/.exec(tv); if (!tm) { toast('Type two numbers like 12, 8 or the word spawn', false); return; } return act({ a: 'tp', k: k, x: +tm[1], y: +tm[2] }); }
@@ -403,6 +422,31 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     }
     if (a === 'delete') { if (!sure(b, 'Really delete?')) return; api({ action: 'delete', id: S.sel }).then(function () { toast('World deleted', true); select(null); loadList(); }).catch(function (er) { toast(er.message, false); }); }
   });
+  // ---------- the owner area gate: hold for 3 seconds, then type the owner key ----------
+  var HD = { raf: 0, t0: 0 };
+  function holdSet(p) { var b = $('holdbtn'), g = $('gbar'); if (b) b.style.setProperty('--p', p); if (g) g.parentNode.style.setProperty('--p', p); }
+  function holdStop() { cancelAnimationFrame(HD.raf); HD.raf = 0; HD.t0 = 0; var b = $('holdbtn'); if (b) b.classList.remove('holding'); holdSet(0); }
+  function holdStart() {
+    if (HD.t0 || !$('holdbtn')) return; HD.t0 = performance.now(); $('holdbtn').classList.add('holding');
+    (function tick(now) { if (!HD.t0) return; var p = Math.min(1, (now - HD.t0) / 3000); holdSet(p); if (p >= 1) { holdStop(); return keyStep(); } HD.raf = requestAnimationFrame(tick); })(HD.t0);
+  }
+  function keyStep() {
+    var st = $('gstep'); if (!st) return;
+    st.innerHTML = '<p>Type the server owner key to open this area.</p><input class="inp" id="gkey" type="password" autocomplete="off" placeholder="Server owner key"><div class="row" style="justify-content:center"><button class="btn" id="gok" type="button">Unlock</button><button class="btn sm" id="gcancel" type="button">Cancel</button></div>';
+    $('gkey').focus();
+  }
+  function tryUnlock() {
+    var k = $('gkey') ? $('gkey').value : ''; if (!k) { toast('Type the server owner key', false); return; } var btn = $('gok'); btn.disabled = true;
+    api({ action: 'ownercheck', ownerKey: k }).then(function () {
+      S.ok = k; S.gate = S.sel; drawTab(); var item = S.pend, pre = S.prefill; S.pend = ''; S.prefill = null; if (item) goTo(item, pre);
+    }).catch(function (e) { btn.disabled = false; toast(e.message, false); var c = $('gcard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } $('gkey').select(); });
+  }
+  $('main').addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#holdbtn')) { e.preventDefault(); holdStart(); } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (HD.t0 && (ev !== 'pointerleave' || (e.target.closest && e.target.closest('#holdbtn')))) holdStop(); }, true); });
+  document.addEventListener('pointerup', function () { if (HD.t0) holdStop(); });
+  $('main').addEventListener('keydown', function (e) { if (e.target.id === 'holdbtn' && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } if (e.target.id === 'gkey' && e.key === 'Enter') tryUnlock(); });
+  $('main').addEventListener('keyup', function (e) { if (e.target.id === 'holdbtn' && HD.t0) holdStop(); });
+  $('main').addEventListener('click', function (e) { if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { drawTab(); } });
   loadList().catch(function (e) { toast(e.message, false); });
   setInterval(refresh, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });

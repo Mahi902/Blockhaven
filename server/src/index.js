@@ -105,6 +105,7 @@ async function adminApi(request, env, host) {
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
   const R = reg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
+  if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
   if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
   if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);

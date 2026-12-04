@@ -157,6 +157,8 @@ try {
     const gw = (await post('/api/rooms', { key: wOwner, name: 'Grant Test', public: true, max: 4, ownerName: 'First' })).j.id;
     const gw2 = (await post('/api/rooms', { key: wOwner, name: 'Other World', public: true, max: 4, ownerName: 'First' })).j.id;
     assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', ownerKey: 'test-owner-key', action: 'recovery', id: gw })).s, 403);
+    { const okc = await adm({ action: 'ownercheck' }); assert.equal(okc.s, 200); assert.equal(okc.j.ok, true); }
+    for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'ownercheck' }); assert.equal(x.s, 403); }
     for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'recovery', id: gw, role: 'owner' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'denied'); }
     ok('recovery key refused without the owner key');
     const redeem = (code, key) => rawPost('/api/recover', { key, recoveryKey: code, name: 'Rescued' });
