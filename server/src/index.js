@@ -99,6 +99,9 @@ async function adminApi(request, env, host) {
   }
   if (b.action === 'grant') {
     // Makes a brand new account key and gives it owner or admin in one world. The key is shown once and never stored here (only its hash is).
+    // Needs the OWNER_KEY secret as well as the ADMIN_KEY, so a server admin alone can never take over a world.
+    if (!env.OWNER_KEY) return fail('noowner', 'Account keys are off. Add a secret named OWNER_KEY to this Worker to turn them on.', 403);
+    if (typeof b.ownerKey !== 'string' || (await sha256hex(b.ownerKey)) !== (await sha256hex(String(env.OWNER_KEY)))) return fail('denied', 'Wrong owner key', 403);
     const id = String(b.id || '').toUpperCase(), role = b.role === 'owner' ? 'owner' : 'admin';
     if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     const master = newMasterKey(), kh = await sha256hex(await deriveKey(master, host)), name = cleanText(b.name, 16, role === 'owner' ? 'Owner' : 'Admin');

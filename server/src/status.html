@@ -251,6 +251,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
       box.innerHTML = '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
         '<select data-grole style="' + ist + '"><option value="admin">Admin</option><option value="owner">Owner (replaces the current owner, who becomes admin)</option></select>' +
         '<input data-gname type="text" maxlength="16" placeholder="Name (optional)" style="' + ist + '">' +
+        '<input data-gowner type="password" autocomplete="off" placeholder="Owner key (required)" style="' + ist + '">' +
         '<button class="btn" data-gmake type="button" style="padding:6px 14px;font-size:14px">Create account key</button></div><div data-gres></div>';
       return;
     }
@@ -258,7 +259,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     if (mk) {
       var bx = mk.closest('[data-gbox]'), id = bx.getAttribute('data-gbox'), out = bx.querySelector('[data-gres]');
       mk.disabled = true;
-      admCall({ action: 'grant', id: id, role: bx.querySelector('[data-grole]').value, name: bx.querySelector('[data-gname]').value }).then(function (j) {
+      admCall({ action: 'grant', id: id, role: bx.querySelector('[data-grole]').value, name: bx.querySelector('[data-gname]').value, ownerKey: bx.querySelector('[data-gowner]').value }).then(function (j) {
         out.innerHTML = '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047">' +
           '<div style="font-size:13px;color:#fde047"><b>' + esc(j.name) + '</b> is now <b>' + esc(j.role) + '</b> of this world. Copy this key now. It is shown once and this server does not keep it.</div>' +
           '<input readonly value="' + esc(j.accountKey) + '" onclick="this.select()" style="width:100%;box-sizing:border-box;margin-top:6px;font-family:monospace;' + ist + '">' +

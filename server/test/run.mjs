@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function start() {
   if (process.env.SERVER_URL) return;
   const bin = [path.join(root, 'node_modules/.bin/wrangler'), process.env.WRANGLER].find(p => p && existsSync(p)) || 'wrangler';
-  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--var', 'ADMIN_KEY:test-admin-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(bin, ['dev', '--var', 'CREATE_KEY:test-create-key', '--var', 'ADMIN_KEY:test-admin-key', '--var', 'OWNER_KEY:test-owner-key', '--port', String(PORT), '--persist-to', persist, '--ip', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 120; i++) { await sleep(500); try { const r = await fetch(BASE + '/api/info'); if (r.ok) return; } catch (e) { /* not yet */ } }
   throw new Error('wrangler dev did not start:\n' + log.slice(-2000));
@@ -152,10 +152,12 @@ try {
 
   // ---- server admin: make an account key with world permissions
   {
-    const adm = b => rawPost('/api/admin', { adminKey: 'test-admin-key', ...b });
+    const adm = b => rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: 'test-owner-key', ...b });
     const wOwner = keyFor(master(), HOST);
     const gw = (await post('/api/rooms', { key: wOwner, name: 'Grant Test', public: true, max: 4, ownerName: 'First' })).j.id;
     assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', action: 'grant', id: gw })).s, 403);
+    for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'grant', id: gw, role: 'owner' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'denied'); }
+    ok('admin grant refused without the owner key');
     const hkey = m => createHmac('sha256', Buffer.from(m, 'hex')).update('blockhaven|' + HOST).digest('hex');
     let g = await adm({ action: 'grant', id: gw, role: 'admin', name: 'Helper' }); assert.equal(g.s, 200); assert.match(g.j.accountKey, /^[0-9a-f]{64}$/);
     const hc = await new Client('Helper', hkey(g.j.accountKey)).connect(gw); assert.equal((await hc.type('welcome')).role, 'admin'); ok('admin grant: new account key becomes admin');
