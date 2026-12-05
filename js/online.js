@@ -98,7 +98,7 @@ function roomRow(r, worlds) {
 function openServerFrame(host, worlds) {
   const url = C.httpBase(host);
   const frame = h('iframe', { src: url, title: host, referrerpolicy: 'no-referrer', allow: 'clipboard-write', style: 'width:100%;height:60vh;min-height:320px;border:3px solid #020617;border-radius:10px;background:#fff' });
-  openModal({ title: '', wide: true, body: h('div', { class: 'bh-stack' }, frame),
+  openModal({ title: 'World & Server Info', wide: true, body: h('div', { class: 'bh-stack' }, frame),
     buttons: [{ label: 'Back', kind: 'dark', onClick: () => openJoin(worlds) }] });
 }
 async function openServer(host, worlds) {
