@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{NAME}} - Blockhaven server</title>
 <meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="shortcut icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:image" content="/logo.png"><meta property="og:title" content="{{NAME}} - Blockhaven server">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
 <style>
@@ -60,6 +62,7 @@ li{margin:2px 0}
 footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 .legal{max-width:720px;margin:14px auto 0;text-align:center;font-size:10.5px;line-height:1.5;color:var(--mut);opacity:.75}
 @media (max-width:520px){h1{-webkit-text-stroke:4px #0f172a}.stat b{font-size:19px}}
+#boot{position:fixed;inset:0;z-index:99;background:#0b0f19;display:flex;align-items:center;justify-content:center}.bootlogo{width:clamp(84px,18vw,128px);height:auto;animation:bhop 1.3s ease-in-out infinite;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}@keyframes bhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}@media (prefers-reduced-motion:reduce){.bootlogo{animation:none}}
 </style>
 </head>
 <body>
@@ -228,14 +231,16 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   });
   // ---------- admin ----------
   // A right key turns this whole page into the admin panel (the panel's code is only sent after the key is checked).
+  function bootShow() { if ($('boot')) return; var d = document.createElement('div'); d.id = 'boot'; d.innerHTML = '{{LOGO_JS}}'; document.body.appendChild(d); }
+  function bootHide() { var b = $('boot'); if (b) b.remove(); }
   function enter(key, quiet) {
-    $('admGo').disabled = true;
+    $('admGo').disabled = true; bootShow();
     fetch('/api/admin', { method: 'POST', body: JSON.stringify({ action: 'ui', adminKey: key }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.error || !j.html) throw new Error(j.msg || 'Wrong admin key');
       try { sessionStorage.setItem('bhk', key); } catch (e) {}
       document.open(); document.write(j.html); document.close();
     }).catch(function (e) {
-      $('admGo').disabled = false; try { sessionStorage.removeItem('bhk'); } catch (x) {}
+      bootHide(); $('admGo').disabled = false; try { sessionStorage.removeItem('bhk'); } catch (x) {}
       if (!quiet) $('admOut').innerHTML = '<div class="empty" style="color:#f87171">' + esc(e.message) + '</div>';
     });
   }

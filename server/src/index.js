@@ -11,6 +11,7 @@ import { Room } from './room.js';
 import { Registry } from './registry.js';
 import { CV } from './version.js';
 import STATUS_HTML from './status.html';
+import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
 
@@ -34,7 +35,7 @@ async function announce(env, host, force) {
 }
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const page = (host, name, desc) => STATUS_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(name)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{CV}}', esc(CV));
+const page = (host, name, desc) => STATUS_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(name)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{LOGO_JS}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV));
 
 export default {
   async fetch(request, env, ctx) {
@@ -51,6 +52,8 @@ export default {
         }
         return env.ROOM.get(env.ROOM.idFromName(id)).fetch(request);
       }
+      if (path === '/favicon.svg' || path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', ...cors() } });
+      if (path === '/apple-touch-icon.png' || path === '/logo.png') { const b = atob(path === '/logo.png' ? OG_PNG_B64 : APPLE_PNG_B64); return new Response(Uint8Array.from(b, c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', ...cors() } }); }
       if (path === '/') return new Response(page(host, cleanText(env.SERVER_NAME, 40, 'Blockhaven'), cleanText(env.SERVER_DESC, 140, '')), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
       if (path === '/api/mine' && request.method === 'POST') {   // the worlds this player made here, private ones too (their key proves it)
         let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
@@ -121,7 +124,7 @@ async function adminApi(request, env, host) {
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
   }
   if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
-  if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
+  if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{LOGO}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV)) });
   if (b.action === 'search') {   // global admin search across every world
     const q = String(b.q == null ? '' : b.q).trim().toLowerCase().slice(0, 60); if (q.length < 2) return json({ results: [] });
     const rooms = await R.all(), has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0;
