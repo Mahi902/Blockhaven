@@ -104,7 +104,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   <h1 id="tName">{{NAME}} <span class="sub" style="opacity:.75;font-size:15px">Admin panel</span></h1>
   <span class="chip" id="cWorlds">-</span><span class="chip" id="cPlayers">-</span>
   <button class="btn gold" id="bAll" type="button">Message everyone</button>
-  <button class="btn red" id="bLock" type="button" title="Lock panel" aria-label="Lock panel"><span class="ico">🔒</span><span class="lbl"> Lock panel</span></button>
+  <button class="btn red" id="bLock" type="button" title="Lock panel" aria-label="Lock panel"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lbl"> Lock panel</span></button>
 </div>
 <div class="body">
   <aside>
@@ -165,7 +165,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   function drawList() {
     var q = S.q.toLowerCase(), l = S.worlds.filter(function (r) { return !q || (r.name + ' ' + r.id + ' ' + r.owner).toLowerCase().indexOf(q) >= 0; });
     $('wlist').innerHTML = l.length ? l.map(function (r) {
-      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span><span style="display:block;font-size:11px">' + annHtml(r) + '</span></button>';
+      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
     }).join('') : '<div class="empty">No worlds found.</div>';
   }
 
