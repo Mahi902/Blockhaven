@@ -25,5 +25,9 @@ self.addEventListener('fetch', e => {
   let rel; try { rel = decodeURIComponent(u.pathname.slice(new URL(base).pathname.length)); } catch (err) { return; }
   if (rel === 'assets.json' || rel === 'sw.js') return;
   if (rel === '') rel = 'index.html';
+  if (rel === 'index.html') {   // landing page: network first so edits show at once; the stored copy is only the offline fallback
+    e.respondWith(fetch(r).catch(() => caches.open(CACHE).then(c => c.match(keyOf(rel))).then(m => m || Response.error())));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(c => c.match(keyOf(rel))).then(m => m || fetch(r)));
 });
