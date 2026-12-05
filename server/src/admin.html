@@ -79,7 +79,8 @@ aside .tools{gap:2px;padding:8px}
 .sbox{width:min(640px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--p2);border:3px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
 .srow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--mut)}.srow .ic{flex:none;width:22px;height:22px}
 .srow input{flex:1;min-width:0;background:none;border:0;color:#fff;font-size:17px;outline:none}
-#sres{overflow:auto;padding:0 12px 12px;border-top:2px solid #1e293b}#sres:empty{display:none}#sres>.mut,#sres>.empty{padding-top:12px}
+#sres{display:none;overflow:auto;padding:0 12px 12px;border-top:2px solid #1e293b}#sres.on{display:block}#sdb>.mut,#sdb>.empty{padding-top:12px}#sqa:empty{display:none}
+.qa{margin-top:12px;padding:10px 12px;border:2px solid #334155;border-radius:10px;background:#0b1220}.qh{margin-bottom:4px;font:600 12px Fredoka,sans-serif;color:var(--blue);text-transform:uppercase;letter-spacing:.06em}.qb{font-size:14px;line-height:1.6}.qs{color:var(--yellow);font-weight:600}.qb code{color:var(--blue)}
 .w .ltr{font:700 18px Fredoka,sans-serif;font-style:normal}
 #wnav{display:none;width:196px;flex:none;flex-direction:column;gap:4px;padding:10px 8px;overflow:auto;background:var(--p2);border-left:3px solid var(--line)}
 body.hasw #wnav{display:flex}
@@ -172,7 +173,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   </aside>
   <div class="work"><main id="main"><div class="empty">Loading...</div></main><nav id="wnav" aria-label="World sections"></nav></div>
 </div>
-<div id="sm"><div class="sbox" id="sbox"><div class="srow"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search players, chat, worlds, anything" autocomplete="off"><button class="btn sm" id="sx" type="button">Esc</button></div><div id="sres"></div></div></div>
+<div id="sm"><div class="sbox" id="sbox"><div class="srow"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search players, chat, worlds, anything" autocomplete="off"><button class="btn sm" id="sx" type="button">Esc</button></div><div id="sres"><div id="sqa"></div><div id="sdb"></div></div></div></div>
 <div id="toast"></div>
 <script>
 (function () {
@@ -608,24 +609,72 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function hl(t, q) { var s = String(t), i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); }
   function drawSearch(q, res) {
     var n = 0; res.forEach(function (w) { n += w.hits.length; });
-    $('sres').innerHTML = '<div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
+    $('sdb').innerHTML = (!res.length && $('sqa').innerHTML) ? '' : '<div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
       return '<div class="panel" style="margin-bottom:10px"><button class="btn sm blue" data-sr="' + esc(w.id) + '" data-st="players" type="button">' + esc(w.name) + '</button> <span class="mut">' + w.players + '/' + w.max + ' online</span>' + w.hits.map(function (h) {
         return '<button class="w" data-sr="' + esc(w.id) + '" data-st="' + esc(h.tab) + '" type="button" style="margin-top:6px"><span class="badge">' + esc(h.kind) + '</span> <b style="display:inline">' + hl(h.text, q) + '</b>' + (h.sub ? ' <span>' + hl(h.sub, q) + '</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('') : '<div class="empty">Nothing matches.</div>');
   }
-  function runSearch(q) {
-    var id = ++S.sq; $('sres').innerHTML = '<div class="empty">Searching...</div>';
-    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && $('sm').style.display === 'flex') drawSearch(q, j.results || []); }).catch(function (er) { if (id === S.sq) { $('sres').innerHTML = ''; toast(er.message, false); } });
+  // ---------- quick answers in the search box: common words (summary, health, id, fps ...) answer straight away, above the database results ----------
+  function haveW() { return !!(S.sel && S.d && S.d.info && S.d.info.id === S.sel); }
+  function qCard(t, h, a) { return '<div class="qa"><div class="qh">' + esc(t) + '</div><div class="qb">' + h + '</div>' + (a && a.length ? '<div class="row" style="margin-top:8px">' + a.map(function (x) { return '<button class="btn sm ' + (x[3] || 'blue') + '" data-' + x[1] + '="' + esc(x[2]) + '" type="button">' + esc(x[0]) + '</button>'; }).join('') + '</div>' : '') + '</div>'; }
+  function secHtml(sec) { return sec.map(function (x) { return '<b class="qs">' + esc(x.h) + '</b> ' + x.t; }).join('<br><br>'); }
+  function needW(title, fn) { return function () { return haveW() ? fn(S.d, S.d.info) : qCard(title, 'Open a world first to see this.', [['Server overview', 'qgo', 'home']]); }; }
+  function listNames(a, f) { var n = a.slice(0, 8).map(f); return n.join(', ') + (a.length > 8 ? ' and ' + (a.length - 8) + ' more' : ''); }
+  var QA = [
+    [['summary', 'overview', 'story', 'status', 'about', 'describe', 'report', 'paragraph', 'tldr'], function () { return haveW() ? qCard('Summary', secHtml(story(S.d)), [['Open Overview', 'qtab', 'overview']]) : qCard('Server summary', secHtml(storyServer()), [['Open server overview', 'qgo', 'home']]); }],
+    [['health', 'healthy', 'problems', 'issues', 'attention', 'warnings', 'wrong'], needW('Health', function (d) { return qCard('Health', secHtml([story(d)[3]]), [['Open Performance', 'qtab', 'performance']]); })],
+    [['people', 'access', 'members', 'roles', 'staff'], needW('People and access', function (d) { return qCard('People and access', secHtml([story(d)[0]]), [['Open Players', 'qtab', 'players']]); })],
+    [['building', 'build', 'construction'], needW('Building', function (d) { return qCard('Building and world', secHtml([story(d)[1]]), [['Open Furniture', 'qtab', 'furniture']]); })],
+    [['activity', 'moderation', 'recent', 'happening'], needW('Activity', function (d) { return qCard('Activity and moderation', secHtml([story(d)[2]]), [['Open Logs', 'qtab', 'logs']]); })],
+    [['id', 'code', 'world id', 'identifier'], needW('World ID', function (d, i) { return qCard('World ID', '<code>' + esc(i.id) + '</code>', [['Copy ID', 'qcopy', i.id]]); })],
+    [['invite', 'link', 'join', 'join link'], needW('Invite', function (d, i) { var v = i.invite ? i.id + '@' + HOST + '?' + i.invite : ''; return qCard('Invite', v ? '<code>' + esc(v) + '</code>' : 'No invite is available.', v ? [['Copy invite', 'qcopy', v]] : []); })],
+    [['fps', 'frame', 'framerate', 'frame rate', 'lag', 'laggy', 'slow', 'smooth', 'speed'], needW('Fps', function (d) { var pa = perfAvg(d.perf || { players: [] }); return qCard('Frame rate', pa ? 'Players average <b class="qs">' + pa.avg + ' fps</b>, which feels ' + fpsWord(pa.avg) + '. Slow moments dip to about ' + pa.low + ' fps' + (pa.worst && pa.n > 1 ? ', and ' + esc(pa.worst.name) + ' has the weakest device at ' + pa.worst.avg + ' fps' : '') + '. Based on ' + pl(pa.n, 'player') + '.' : 'No fps reports yet. Players send them about once a minute while they play.', [['Open Performance', 'qtab', 'performance']]); })],
+    [['performance', 'perf', 'stats', 'connections', 'messages', 'traffic', 'storage', 'database', 'db', 'uptime', 'awake'], needW('Server stats', function (d) { var P = d.perf || {}; return qCard('Server stats', pl(P.sockets || 0, 'open connection') + ', about ' + (P.msgRate || 0) + ' messages a second, ' + (P.db ? (P.db / 1048576).toFixed(2) + ' MB of storage' : 'storage size not available') + ', awake for ' + span(Date.now() - (P.boot || Date.now())) + '.', [['Open Performance', 'qtab', 'performance']]); })],
+    [['online', 'players', 'who', 'playing', 'users', 'population'], needW('Players', function (d, i) { var on = d.members.filter(function (x) { return x.online; }); return qCard('Players online', '<b class="qs">' + i.players + ' of ' + i.max + '</b> online' + (on.length ? ': ' + esc(listNames(on, function (x) { return x.name; })) : '') + '. ' + pl(d.members.length, 'player') + ' known in total.', [['Open Players', 'qtab', 'players']]); })],
+    [['rooms', 'room', 'furniture', 'items', 'walls', 'limits', 'size', 'tiles', 'how big'], needW('World size', function (d, i) { var b = d.build; return qCard('Building numbers', 'Map ' + i.w + ' by ' + i.h + ' tiles. ' + pl(b.rooms, 'room') + ' (limit ' + nf(b.limits.rooms) + '), ' + pl(b.items, 'piece') + ' of furniture (limit ' + nf(b.limits.items) + '), ' + pl(b.edges, 'wall piece') + ' (limit ' + nf(b.limits.edges) + ').', [['Open Furniture', 'qtab', 'furniture']]); })],
+    [['map', 'live map', 'minimap', 'where'], needW('Live map', function () { return qCard('Live map', 'See every player and piece of furniture as it happens.', [['Open Live map', 'qtab', 'map']]); })],
+    [['spawn', 'start point', 'start'], needW('Spawn', function (d, i) { return qCard('Spawn point', i.spawn ? 'New players appear on tile <b class="qs">' + i.spawn.x + ', ' + i.spawn.y + '</b>.' : 'No spawn point is set. The game picks the start spot.', [['Open World settings', 'qtab', 'world']]); })],
+    [['weather', 'time', 'night', 'day', 'sun', 'rain', 'snow'], needW('Weather', function (d, i) { return qCard('Time and weather', 'It is <b class="qs">' + (i.night ? 'night' : 'day') + '</b> with <b class="qs">' + esc(i.weather) + '</b> weather.', [['Open World settings', 'qtab', 'world']]); })],
+    [['music', 'song', 'audio', 'sound'], needW('Music', function (d, i) { return qCard('Background music', i.music ? 'Playing <b class="qs">' + esc(i.music.name) + '</b> at ' + Math.round((i.mvol || 0.25) * 100) + '% volume.' : 'No background music is set.', [['Open World settings', 'qtab', 'world']]); })],
+    [['owner', 'creator', 'admin', 'admins', 'mods', 'moderators'], needW('Owner', function (d, i) { var st = d.members.filter(function (x) { return x.role === 'admin' || x.role === 'mod'; }); return qCard('Owner and staff', 'Owned by <b class="qs">' + esc(i.owner || 'nobody yet') + '</b>.' + (st.length ? ' Staff: ' + esc(listNames(st, function (x) { return x.name + ' (' + x.role + ')'; })) + '.' : ' No admins or moderators.'), [['Open Players', 'qtab', 'players']]); })],
+    [['created', 'age', 'old', 'date', 'when', 'how long'], needW('Age', function (d, i) { return qCard('Created', new Date(i.created).toLocaleDateString() + ', ' + span(Date.now() - i.created) + ' ago.', []); })],
+    [['bans', 'banned', 'ban', 'kicked', 'muted', 'mute'], needW('Bans', function (d) { var m = d.members.filter(function (x) { return x.muted; }); return qCard('Bans and mutes', (d.bans.length ? '<b class="qs">' + pl(d.bans.length, 'player') + '</b> banned: ' + esc(listNames(d.bans, function (x) { return x.name; })) + '.' : 'Nobody is banned.') + ' ' + (m.length ? pl(m.length, 'player') + ' muted.' : 'Nobody is muted.'), [['Open Players', 'qtab', 'players']]); })],
+    [['chat', 'last message', 'talk', 'said'], needW('Chat', function (d) { var c = d.chat.slice(-3).reverse(); return qCard('Latest chat', c.length ? c.map(function (x) { return '<b>' + esc(x.name) + '</b>: ' + esc(x.text) + ' <span class="mut">' + ago(x.t) + '</span>'; }).join('<br>') : 'The chat is empty.', [['Open Chat', 'qtab', 'chat']]); })],
+    [['log', 'logs', 'history', 'moderation log', 'joins', 'leaves'], needW('Logs', function (d) { var l = d.log.slice(0, 3); return qCard('Latest moderation', l.length ? l.map(function (x) { return '<b>' + esc(x.by) + '</b> ' + esc(x.a) + (x.to ? ' <b>' + esc(x.to) + '</b>' : '') + ' <span class="mut">' + ago(x.t) + '</span>'; }).join('<br>') : 'No moderation actions are on record.', [['Open Logs', 'qtab', 'logs']]); })],
+    [['announce', 'announced', 'announcement', 'next announcement', 'last announced', 'listing', 'public', 'private', 'visible'], needW('Announcement', function (d, i) { return qCard('Announcement', (i.public ? 'Public world. ' : '') + annHtml(cur() || { public: i.public, created: i.created }), [['Open Overview', 'qtab', 'overview']]); })],
+    [['locked', 'lock world', 'frozen', 'freeze', 'allow list', 'whitelist', 'closed'], needW('Access', function (d, i) { return qCard('Lock, freeze and allow list', 'World is <b class="qs">' + (i.locked ? 'locked' : 'open') + '</b>, building is <b class="qs">' + (i.frozen ? 'frozen' : 'free') + '</b>, allow list is <b class="qs">' + (i.wl ? 'on' : 'off') + '</b>.', [['Open Overview', 'qtab', 'overview']]); })],
+    [['emote', 'emotes', 'words', 'banned words', 'filter', 'swear'], needW('Filters', function (d, i) { return qCard('Chat and emote filters', pl((i.words || []).length, 'banned word') + ', ' + pl((i.bemotes || []).length, 'banned emote') + ', ' + pl((i.banned || []).length, 'banned furniture type') + '.', [['Open Chat', 'qtab', 'chat']]); })],
+    [['recovery', 'key', 'keys', 'danger', 'delete', 'reset', 'wipe', 'transfer', 'resize', 'owner key', 'dangerous'], needW('Keys and danger', function () { return qCard('Keys and danger', 'Recovery keys, ownership transfer, resize, reset and delete live here, behind the owner key.', [['Open Keys & danger', 'qtab', 'settings', 'red']]); })],
+    [['worlds', 'server', 'total', 'all worlds', 'everything'], function () { return qCard('Server', secHtml(storyServer()), [['Server overview', 'qgo', 'home']]); }],
+    [['create', 'new world', 'make', 'new'], function () { return qCard('Create a world', 'Needs the world creation key.', [['Create world', 'qgo', 'create', 'gold']]); }],
+    [['lock panel', 'logout', 'log out', 'sign out', 'exit', 'leave'], function () { return qCard('Lock the panel', 'Slide the handle down to lock this panel.', [['Lock panel', 'qgo', 'lock', 'red']]); }],
+    [['message', 'broadcast', 'tell', 'say', 'announce to'], function () { return qCard('Send a message', haveW() ? 'Use the message box at the top of the world Overview.' : 'Use the message box on the server overview to reach every world.', [[haveW() ? 'Open Overview' : 'Server overview', haveW() ? 'qtab' : 'qgo', haveW() ? 'overview' : 'home']]); }]
+  ];
+  function quick(q) {
+    var out = [], pad = ' ' + q + ' ';
+    QA.forEach(function (e) { if (out.length >= 3) return; if (e[0].some(function (k) { return k.indexOf(q) === 0 || pad.indexOf(' ' + k + ' ') >= 0; })) out.push(e[1]()); });
+    return out.join('');
   }
-  function openSearch() { var m = $('sm'); m.style.display = 'flex'; $('q').value = ''; S.q = ''; $('sres').innerHTML = ''; setTimeout(function () { $('q').focus(); }, 0); }
+  function goTab(t) { stopMap(); S.tab = t; if (t !== 'settings') S.gate = ''; drawNav(); setTools(); if (S.d) drawWorld(); var m = $('main'); if (m) m.scrollTop = 0; }
+  function setRes() { $('sres').classList.toggle('on', !!($('sqa').innerHTML || $('sdb').innerHTML)); }
+  function runSearch(q) {
+    var id = ++S.sq; $('sdb').innerHTML = '<div class="empty">Searching...</div>'; setRes();
+    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && $('sm').style.display === 'flex') drawSearch(q, j.results || []); setRes(); }).catch(function (er) { if (id === S.sq) { $('sdb').innerHTML = ''; setRes(); toast(er.message, false); } });
+  }
+  function openSearch() { var m = $('sm'); m.style.display = 'flex'; $('q').value = ''; S.q = ''; $('sqa').innerHTML = ''; $('sdb').innerHTML = ''; setRes(); setTimeout(function () { $('q').focus(); }, 0); }
   function closeSearch() { $('sm').style.display = 'none'; S.sq++; clearTimeout(S.qt); }
   $('qbtn').addEventListener('click', openSearch);
   $('sx').addEventListener('click', closeSearch);
   $('sm').addEventListener('mousedown', function (e) { if (!$('sbox').contains(e.target)) closeSearch(); });
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } else if (e.key === 'Escape' && $('sm').style.display === 'flex') closeSearch(); else if (e.key === 'Escape' && document.body.classList.contains('lk')) lockMode(false); });
-  $('sres').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; var id = b.getAttribute('data-sr'), tb = b.getAttribute('data-st') || 'players'; closeSearch(); select(id); S.tab = tb; drawNav(); });
+  $('sres').addEventListener('click', function (e) {
+    var qt = e.target.closest('[data-qtab]'); if (qt) { closeSearch(); if (S.sel) goTab(qt.getAttribute('data-qtab')); return; }
+    var qc = e.target.closest('[data-qcopy]'); if (qc) { var v = qc.getAttribute('data-qcopy'); copyText(v).then(function (ok) { toast(ok ? 'Copied' : 'Could not copy', !!ok); }); return; }
+    var qg = e.target.closest('[data-qgo]'); if (qg) { var g = qg.getAttribute('data-qgo'); closeSearch(); if (g === 'home') select(null); else if (g === 'create') drawCreate(); else if (g === 'lock') lockMode(true); return; }
+    var b = e.target.closest('[data-sr]'); if (!b) return; var id = b.getAttribute('data-sr'), tb = b.getAttribute('data-st') || 'players'; closeSearch(); select(id); S.tab = tb; drawNav(); });
   $('q').addEventListener('input', function (e) {
     S.q = e.target.value.trim().toLowerCase(); clearTimeout(S.qt);
-    if (S.q.length < 2) { S.sq++; $('sres').innerHTML = S.q.length ? '<div class="empty">Keep typing, at least 2 letters.</div>' : ''; return; }
+    if (S.q.length < 2) { S.sq++; $('sqa').innerHTML = ''; $('sdb').innerHTML = S.q.length ? '<div class="empty">Keep typing, at least 2 letters.</div>' : ''; setRes(); return; }
+    $('sqa').innerHTML = quick(S.q); setRes();
     S.qt = setTimeout(function () { runSearch(S.q); }, 250);
   });
   $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; drawNav(); });
