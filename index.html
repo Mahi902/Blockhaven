@@ -103,16 +103,6 @@ h2 span{color:#fde047}
 /* BSS */
 .bss{background:linear-gradient(#0f172a,#0c4a6e 55%,#075985);border-top:5px solid #0f172a}
 .bss .sub{color:#bae6fd}
-.bss .tagrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 0 30px}
-.bss .tagrow .chip{font-size:15px;padding:6px 14px}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;counter-reset:st}
-.step{padding:18px 16px 20px;text-align:center;position:relative}
-.step:before{counter-increment:st;content:counter(st);display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-bottom:10px;border-radius:50%;font:700 22px Fredoka,sans-serif;color:#3b2300;background:linear-gradient(#fde047,#f59e0b);border:3px solid #020617;box-shadow:0 4px 0 #8a5400}
-.step h3{margin:0 0 6px;font:700 21px Fredoka,sans-serif;color:#fff}.step p{margin:0;font-size:14px;line-height:1.55;color:#cbd5e1}
-.step code,.cmd{font-family:ui-monospace,Menlo,Consolas,monospace}
-.step code{background:#020617;border-radius:6px;padding:1px 6px;color:#86efac;font-size:12.5px}
-.cmd{margin:26px auto 0;max-width:640px;padding:14px 18px;text-align:left;font-size:14px;line-height:1.7;color:#86efac;overflow-x:auto;white-space:pre}
-.cmd i{color:#64748b;font-style:normal}
 .bss .cta2{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:30px}
 /* trailer */
 .trl{background:linear-gradient(#0f172a,#1e1b4b 60%,#312e81)}
@@ -189,24 +179,7 @@ h2 span{color:#fde047}
 <section class="sec bss" id="servers"><div class="in">
   <h2 class="rv"><span>BSS</span> Servers</h2>
   <p class="sub rv">Blockhaven Server Software. Host your own always-online world in minutes. Simple, easy and completely free.</p>
-  <div class="tagrow rv"><span class="chip bh-panel"><b>$0</b>to host</span><span class="chip bh-panel"><b>0</b>PC left on</span><span class="chip bh-panel"><b>24/7</b>always online</span><span class="chip bh-panel"><b>You</b>own it</span></div>
-  <div class="steps">
-    <div class="step bh-panel rv"><h3>Get a free account</h3><p>Sign up at Cloudflare. The free plan is all BSS needs. No card required.</p></div>
-    <div class="step bh-panel rv"><h3>Grab BSS</h3><p>Download the <code>server</code> folder from the Blockhaven repo on GitHub.</p></div>
-    <div class="step bh-panel rv"><h3>Deploy</h3><p>Run <code>npm install</code> then <code>npm run deploy</code>. Your server gets its own web address.</p></div>
-    <div class="step bh-panel rv"><h3>Play together</h3><p>Open your server's status page, create a world and share it with friends.</p></div>
-  </div>
-  <div class="cmd bh-panel rv"><i># from the server folder</i>
-npm install
-npx wrangler login
-npm run deploy</div>
-  <div class="cards" style="margin-top:30px">
-    <div class="card bh-panel rv"><h3>Public or private</h3><p>Keep worlds for friends only, or list them in the in-game server browser.</p></div>
-    <div class="card bh-panel rv"><h3>You're in charge</h3><p>Server Owner and Admin tools, world roles, moderation and one-time recovery keys.</p></div>
-    <div class="card bh-panel rv"><h3>Your rules</h3><p>Set the server name, world limits and who is allowed to create worlds.</p></div>
-  </div>
   <div class="cta2 rv">
-    <a class="bh-btn bh-gold big" style="font-size:20px" href="https://github.com/Mahi902/Blockhaven/tree/main/server" target="_blank" rel="noopener">GET BSS</a>
     <a class="bh-btn bh-blue big" style="font-size:20px" href="https://github.com/Mahi902/Blockhaven/blob/main/docs/MODERATION.md" target="_blank" rel="noopener">SERVER GUIDE</a>
   </div>
 </div></section>
