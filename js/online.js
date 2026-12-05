@@ -91,15 +91,15 @@ export function joinFromUrl() {
 function roomRow(r, worlds) {
   const tags = [r.locked ? 'LOCKED' : null, r.wl ? 'LIST' : null].filter(Boolean).join(' ');
   const el = row(r.name, `${r.players}/${r.max} online \u00b7 by ${r.owner}${r.desc ? ' \u00b7 ' + r.desc : ''}`, () => joinTo({ host: r.host, room: r.id }, worlds), tags || (r.public === false ? 'PRIVATE' : ''));
-  el.append(button('', { kind: 'blue', small: true, icon: 'server', title: 'Open this server', onClick: e => { e.stopPropagation(); openServerFrame(r.host, worlds); } }));
+  el.append(button('', { kind: 'blue', small: true, icon: 'server', title: 'Open this server', onClick: e => { e.stopPropagation(); openServerFrame(r.host, () => openJoin(worlds)); } }));
   return el;
 }
 /** The server's own page (its Cloudflare URL) shown inside the app. */
-function openServerFrame(host, worlds) {
+export function openServerFrame(host, back) {
   const url = C.httpBase(host);
   const frame = h('iframe', { src: url, title: host, referrerpolicy: 'no-referrer', allow: 'clipboard-write', style: 'width:100%;height:60vh;min-height:320px;border:3px solid #020617;border-radius:10px;background:#fff' });
   openModal({ title: 'World & Server Info', wide: true, body: h('div', { class: 'bh-stack' }, frame),
-    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openJoin(worlds) }] });
+    buttons: [{ label: 'Back', kind: 'dark', onClick: back }] });
 }
 async function openServer(host, worlds) {
   const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Contacting ' + host + '...'));
@@ -272,7 +272,7 @@ export function openServerPanel() {
     }
   };
   const redraw = () => { if (document.getElementById('modalRoot') && pw && document.getElementById('modalRoot').contains(pw)) draw(); else document.removeEventListener('bh-cloud', redraw); };
-  pw = openModal({ title: (C.C.info && C.C.info.name) || 'Online world', subtitle: 'You are ' + (C.ROLE_NAMES[me] || me), body: h('div', { class: 'bh-stack' }, tabs, body), wide: true, onClose: () => document.removeEventListener('bh-cloud', redraw) });
+  pw = openModal({ title: (C.C.info && C.C.info.name) || 'Online world', subtitle: 'You are ' + (C.ROLE_NAMES[me] || me), body: h('div', { class: 'bh-stack' }, tabs, body), wide: true, buttons: [{ label: 'Server', icon: 'server', kind: 'blue', onClick: () => openServerFrame(C.C.host, openServerPanel) }], onClose: () => document.removeEventListener('bh-cloud', redraw) });
   document.addEventListener('bh-cloud', redraw);
   if (staff) C.adm('staff'); draw();
 }
