@@ -36,13 +36,19 @@ aside .tools{padding:10px;display:flex;flex-direction:column;gap:8px}
 .w i{float:right;font:700 13px Fredoka,sans-serif;font-style:normal;color:var(--green)}
 main{flex:1;min-width:0;overflow:auto;padding:16px}
 .work{flex:1;display:flex;min-width:0;min-height:0}
-#qbtn,.ltr{display:none}
+kbd{margin-left:auto;font:600 11px 'Plus Jakarta Sans',sans-serif;color:var(--mut);border:1px solid #334155;border-radius:6px;padding:0 6px}
+.ltr{display:none}
+.nb,#wnav button{display:flex;align-items:center;gap:10px;width:100%;border:2px solid transparent;border-radius:10px;background:none;color:#cbd5e1;font:600 14px Fredoka,sans-serif;padding:8px 10px;cursor:pointer;text-align:left;white-space:nowrap}
+.nb:hover,#wnav button:hover{background:#1e293b}
+.nb .ic,aside .tools{gap:4px}
+#sm{display:none;position:fixed;inset:0;z-index:50;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(71,85,105,.55);backdrop-filter:grayscale(1) blur(3px);-webkit-backdrop-filter:grayscale(1) blur(3px)}
+.sbox{width:min(640px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--p2);border:3px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.srow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--mut)}.srow .ic{flex:none;width:22px;height:22px}
+.srow input{flex:1;min-width:0;background:none;border:0;color:#fff;font-size:17px;outline:none}
+#sres{overflow:auto;padding:0 12px 12px;border-top:2px solid #1e293b}#sres:empty{display:none}#sres>.mut,#sres>.empty{padding-top:12px}
 .w .ltr{font:700 18px Fredoka,sans-serif;font-style:normal}
-#home,#mkw{display:flex;align-items:center;justify-content:center;gap:2px}
 #wnav{display:none;width:196px;flex:none;flex-direction:column;gap:4px;padding:10px 8px;overflow:auto;background:var(--p2);border-left:3px solid var(--line)}
 body.hasw #wnav{display:flex}
-#wnav button{display:flex;align-items:center;gap:10px;width:100%;border:2px solid transparent;border-radius:10px;background:none;color:#cbd5e1;font:600 14px Fredoka,sans-serif;padding:8px 10px;cursor:pointer;text-align:left;white-space:nowrap}
-#wnav button:hover{background:#1e293b}
 #wnav button.on{background:var(--blue);color:#06293d;border-color:var(--line);box-shadow:0 3px 0 var(--line)}
 #wnav button.sep{margin-top:10px}
 #wnav .ic{flex:none;width:20px;height:20px}
@@ -116,7 +122,7 @@ input[type=file].drag{border-color:var(--yellow);background-color:rgba(253,224,7
 #toast.bad{border-color:var(--red)}
 .empty{padding:14px;color:var(--mut)}
 mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color:var(--blue);user-select:all;word-break:break-all}
-@media (max-width:900px){aside{width:60px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .btn{width:44px;padding:6px 0}#qbtn{display:flex;align-items:center;justify-content:center}aside .tools .inp{display:none}body.qopen aside .tools .inp{display:block;position:fixed;left:66px;top:64px;z-index:20;width:min(300px,70vw);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+@media (max-width:900px){aside{width:60px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .nb{justify-content:center;padding:10px 0}
 .w{padding:6px 0;display:flex;justify-content:center;border-top:0}.w b,.w span,.w i{display:none}.w .ltr{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#334155;color:#f1f5f9}.w.sel{box-shadow:none;background:none}.w.sel .ltr{background:var(--blue);color:#06293d;outline:3px solid var(--yellow)}.w:hover .ltr{background:#475569}.w.sel:hover .ltr{background:var(--blue)}
 #wnav{width:54px;padding:8px 5px}#wnav button{justify-content:center;padding:10px 0}#wnav .lb{display:none}}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
@@ -134,11 +140,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 </div>
 <div class="body">
   <aside>
-    <div class="tools"><input class="inp" id="q" placeholder="Search players, chat, worlds, anything" autocomplete="off"><button class="btn sm blue" id="qbtn" type="button" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="btn blue" id="home" type="button" title="Server overview" aria-label="Server overview"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span class="lb"> Server overview</span></button><button class="btn" id="mkw" type="button" title="Create world" aria-label="Create world"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lb"> Create world</span></button></div>
+    <div class="tools"><button class="nb" id="qbtn" type="button" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lb">Search</span><kbd class="lb">Ctrl K</kbd></button><button class="nb" id="home" type="button" title="Server overview" aria-label="Server overview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span class="lb">Server overview</span></button><button class="nb" id="mkw" type="button" title="Create world" aria-label="Create world"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Create world</span></button></div>
     <div id="wlist"></div>
   </aside>
   <div class="work"><main id="main"><div class="empty">Loading...</div></main><nav id="wnav" aria-label="World sections"></nav></div>
 </div>
+<div id="sm"><div class="sbox" id="sbox"><div class="srow"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search players, chat, worlds, anything" autocomplete="off"><button class="btn sm" id="sx" type="button">Esc</button></div><div id="sres"></div></div></div>
 <div id="toast"></div>
 <script>
 (function () {
@@ -560,25 +567,28 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function say(id, text) { text = (text || '').trim(); if (!text) { toast('Write a message first', false); return; } api({ action: 'say', id: id, text: text }).then(function (j) { toast('Sent to ' + j.worlds + (j.worlds === 1 ? ' world' : ' worlds'), true); if (S.sel) loadWorld(); }).catch(function (e) { toast(e.message, false); }); }
 
   $('wlist').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (b) select(b.getAttribute('data-w')); });
-  $('qbtn').addEventListener('click', function () { var o = document.body.classList.toggle('qopen'); if (o) $('q').focus(); });
-  $('q').addEventListener('blur', function () { if (!$('q').value) document.body.classList.remove('qopen'); });
-  $('q').addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.key === 'Enter') { if (!$('q').value) document.body.classList.remove('qopen'); $('q').blur(); } });
   $('home').addEventListener('click', function () { select(null); });
   function hl(t, q) { var s = String(t), i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); }
   function drawSearch(q, res) {
     var n = 0; res.forEach(function (w) { n += w.hits.length; });
-    $('main').innerHTML = '<h2>Search: ' + esc(q) + '</h2><div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
+    $('sres').innerHTML = '<div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
       return '<div class="panel" style="margin-bottom:10px"><button class="btn sm blue" data-sr="' + esc(w.id) + '" data-st="players" type="button">' + esc(w.name) + '</button> <span class="mut">' + w.players + '/' + w.max + ' online</span>' + w.hits.map(function (h) {
         return '<button class="w" data-sr="' + esc(w.id) + '" data-st="' + esc(h.tab) + '" type="button" style="margin-top:6px"><span class="badge">' + esc(h.kind) + '</span> <b style="display:inline">' + hl(h.text, q) + '</b>' + (h.sub ? ' <span>' + hl(h.sub, q) + '</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('') : '<div class="empty">Nothing matches.</div>');
   }
   function runSearch(q) {
-    var id = ++S.sq; S.searching = true; stopMap(); S.sel = null; S.creating = false; drawList();
-    $('main').innerHTML = '<div class="empty">Searching...</div>';
-    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && S.searching) drawSearch(q, j.results || []); }).catch(function (er) { if (id === S.sq) toast(er.message, false); });
+    var id = ++S.sq; $('sres').innerHTML = '<div class="empty">Searching...</div>';
+    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && $('sm').style.display === 'flex') drawSearch(q, j.results || []); }).catch(function (er) { if (id === S.sq) { $('sres').innerHTML = ''; toast(er.message, false); } });
   }
+  function openSearch() { var m = $('sm'); m.style.display = 'flex'; $('q').value = ''; S.q = ''; $('sres').innerHTML = ''; setTimeout(function () { $('q').focus(); }, 0); }
+  function closeSearch() { $('sm').style.display = 'none'; S.sq++; clearTimeout(S.qt); }
+  $('qbtn').addEventListener('click', openSearch);
+  $('sx').addEventListener('click', closeSearch);
+  $('sm').addEventListener('mousedown', function (e) { if (!$('sbox').contains(e.target)) closeSearch(); });
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } else if (e.key === 'Escape' && $('sm').style.display === 'flex') closeSearch(); });
+  $('sres').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; var id = b.getAttribute('data-sr'), tb = b.getAttribute('data-st') || 'players'; closeSearch(); select(id); S.tab = tb; drawNav(); });
   $('q').addEventListener('input', function (e) {
     S.q = e.target.value.trim().toLowerCase(); clearTimeout(S.qt);
-    if (S.q.length < 2) { S.sq++; if (S.searching) { S.searching = false; drawOverview(); } return; }
+    if (S.q.length < 2) { S.sq++; $('sres').innerHTML = S.q.length ? '<div class="empty">Keep typing, at least 2 letters.</div>' : ''; return; }
     S.qt = setTimeout(function () { runSearch(S.q); }, 250);
   });
   $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; drawNav(); });
