@@ -105,6 +105,21 @@ async function adminApi(request, env, host) {
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
   const R = reg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
+  if (b.action === 'create') {   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
+    if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the secret CREATE_KEY.', 403);
+    if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'Wrong world creation key', 403);
+    const name = cleanText(b.name, 40), desc = cleanText(b.desc, 140); if (name.length < 2) return fail('name', 'Give the world a name (at least 2 letters)');
+    const max = Math.min(50, Math.max(2, Number.isInteger(b.max) ? b.max : 10)), defaultRole = b.defaultRole === 'visitor' ? 'visitor' : 'builder', ownerName = cleanText(b.ownerName, 16, 'Server');
+    if (typeof b.world === 'string' && b.world.length > 3000000) return fail('big', 'That world is too big to upload');
+    let id = ''; for (let i = 0; i < 6; i++) { id = randomId(); if (!(await R.get(id))) break; id = ''; }
+    if (!id) return fail('server', 'Could not pick a world id. Try again.', 500);
+    const okh = await sha256hex('server-made:' + id + ':' + crypto.randomUUID());   // nobody holds this key, so the world is unclaimed until a recovery key is used
+    const rs = await R.reserve({ id, name, desc, pub: !!b.public, max, owner: ownerName, okh, defaultRole }, num(env.MAX_WORLDS, 25), num(env.MAX_PER_PLAYER, 5));
+    if (!rs.ok) return fail(rs.error, rs.msg, 409);
+    let res; try { res = await room(id).create({ id, name, desc, public: !!b.public, max, defaultRole, ownerKh: okh, ownerName, world: typeof b.world === 'string' ? b.world : null }); } catch (e) { await R.remove(id); throw e; }
+    if (!res.ok) { await R.remove(id); return fail('server', 'Could not make the world', 500); }
+    return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
+  }
   if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
   if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
   if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {

@@ -157,6 +157,7 @@ try {
     const gw = (await post('/api/rooms', { key: wOwner, name: 'Grant Test', public: true, max: 4, ownerName: 'First' })).j.id;
     const gw2 = (await post('/api/rooms', { key: wOwner, name: 'Other World', public: true, max: 4, ownerName: 'First' })).j.id;
     assert.equal((await rawPost('/api/admin', { adminKey: 'wrong', ownerKey: 'test-owner-key', action: 'recovery', id: gw })).s, 403);
+    { let x = await adm({ action: 'create', name: 'From admin', createKey: 'nope' }); assert.equal(x.s, 403); x = await adm({ action: 'create', name: 'From admin', createKey: 'test-create-key', max: 5 }); assert.equal(x.s, 200); assert.ok(x.j.id); const d = await adm({ action: 'world', id: x.j.id }); assert.equal(d.j.info.name, 'From admin'); await adm({ action: 'delete', id: x.j.id }); }
     { const okc = await adm({ action: 'ownercheck' }); assert.equal(okc.s, 200); assert.equal(okc.j.ok, true); }
     for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'ownercheck' }); assert.equal(x.s, 403); }
     for (const bad of [undefined, 'test-admin-key', 'nope']) { const x = await rawPost('/api/admin', { adminKey: 'test-admin-key', ownerKey: bad, action: 'recovery', id: gw, role: 'owner' }); assert.equal(x.s, 403); assert.equal(x.j.error, 'denied'); }

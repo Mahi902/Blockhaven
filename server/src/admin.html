@@ -23,7 +23,7 @@ button,input,select{font:inherit}
 .btn.sm{padding:1px 9px;font-size:12px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
 .btn.on{outline:3px solid var(--yellow)}
 .body{flex:1;display:flex;min-height:0}
-aside{width:270px;flex:none;border-right:3px solid var(--line);background:var(--p2);display:flex;flex-direction:column;min-height:0}
+aside{width:270px;flex:none;transition:width .2s ease,border-color .2s;overflow:hidden;border-right:3px solid var(--line);background:var(--p2);display:flex;flex-direction:column;min-height:0}
 aside .tools{padding:10px;display:flex;flex-direction:column;gap:8px}
 .inp{padding:7px 10px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:14px;min-width:0}
 .inp:focus{outline:2px solid var(--blue)}
@@ -56,6 +56,8 @@ tr.off td:first-child b{color:var(--mut)}
 .badge.emo{background:#f9a8d4;color:#500724}.badge.duo{background:#c084fc;color:#2e1065}
 .chat .em{color:#f9a8d4}
 #mpick{margin-top:10px}
+aside>*{min-width:270px}body.sc aside{width:0;border-right-color:transparent}
+#bSide{min-width:34px}
 .gate{position:relative;min-height:460px;border-radius:14px;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gate *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .gate .blurred{filter:blur(16px) brightness(.55) saturate(.7);pointer-events:none;max-height:640px;overflow:hidden}
@@ -93,11 +95,12 @@ input[type=file].drag{border-color:var(--yellow);background-color:rgba(253,224,7
 #toast.bad{border-color:var(--red)}
 .empty{padding:14px;color:var(--mut)}
 code{color:var(--blue);user-select:all;word-break:break-all}
-@media (max-width:760px){body{overflow:auto}.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:0;border-bottom:3px solid var(--line)}}
+@media (max-width:760px){body.sc aside{display:none}body{overflow:auto}.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:0;border-bottom:3px solid var(--line)}}
 </style>
 </head>
 <body>
 <div class="top">
+  <button class="btn sm blue" id="bSide" type="button" title="Hide or show the worlds list">&laquo; Worlds</button>
   <h1>{{NAME}} <span style="opacity:.75;font-size:15px">Admin panel</span></h1>
   <span class="chip" id="cWorlds">-</span><span class="chip" id="cPlayers">-</span>
   <button class="btn gold" id="bAll" type="button">Message everyone</button>
@@ -105,7 +108,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 </div>
 <div class="body">
   <aside>
-    <div class="tools"><input class="inp" id="q" placeholder="Search worlds" autocomplete="off"><button class="btn blue" id="home" type="button">Server overview</button></div>
+    <div class="tools"><input class="inp" id="q" placeholder="Search worlds" autocomplete="off"><button class="btn blue" id="home" type="button">Server overview</button><button class="btn" id="mkw" type="button">+ Create world</button></div>
     <div id="wlist"></div>
   </aside>
   <main id="main"><div class="empty">Loading...</div></main>
@@ -161,6 +164,35 @@ code{color:var(--blue);user-select:all;word-break:break-all}
         return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
   }
 
+  // ---------- create a world ----------
+  function drawCreate() {
+    stopMap(); S.sel = null; S.gate = ''; drawList();
+    $('main').innerHTML = '<h2>Create a world</h2><div class="panel"><div class="mut" style="margin-bottom:10px">Needs the world creation key. The new world has no owner player yet. Make a World Owner recovery key for it (Keys &amp; danger) and use that in the game to claim it.</div><div class="grid2">' +
+      '<label>World name<input class="inp" id="cname" maxlength="40" autocomplete="off"></label>' +
+      '<label>Description<input class="inp" id="cdesc" maxlength="140" autocomplete="off"></label>' +
+      '<label>Most players at once (2 to 50)<input class="inp" id="cmax" type="number" min="2" max="50" value="10"></label>' +
+      '<label>Who can find it<select class="inp" id="cpub"><option value="1">Public (shown in the server list)</option><option value="0" selected>Private (invite only)</option></select></label>' +
+      '<label>New players start as<select class="inp" id="cdef"><option value="builder">Builder</option><option value="visitor">Visitor</option></select></label>' +
+      '<label>Owner name shown in lists<input class="inp" id="cown" maxlength="16" value="Server" autocomplete="off"></label>' +
+      '<label>World creation key<input class="inp" id="ckey" type="password" autocomplete="off" placeholder="World creation key"></label>' +
+      '<label>Start from a world file (optional)<input type="file" id="cfile" accept=".json,.txt,application/json"></label></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn" id="cmake" type="button">Create world</button><button class="btn sm" id="ccancel" type="button">Cancel</button></div></div>';
+    $('cname').focus();
+  }
+  function makeWorld() {
+    var name = $('cname').value.trim(), key = $('ckey').value; if (name.length < 2) { toast('Give the world a name (at least 2 letters)', false); return; } if (!key) { toast('Type the world creation key', false); return; }
+    var fl = $('cfile').files[0]; if (fl && fl.size > 3000000) { toast('That file is too big (3 MB at most)', false); return; }
+    var btn = $('cmake'); btn.disabled = true;
+    function go(world) {
+      api({ action: 'create', name: name, desc: $('cdesc').value, max: parseInt($('cmax').value, 10), public: $('cpub').value === '1', defaultRole: $('cdef').value, ownerName: $('cown').value, createKey: key, world: world || undefined }).then(function (j) {
+        toast('World created: ' + j.name, true); return loadList().then(function () { select(j.id); });
+      }).catch(function (e) { btn.disabled = false; toast(e.message, false); });
+    }
+    if (fl) { var rd = new FileReader(); rd.onload = function () { go(String(rd.result)); }; rd.onerror = function () { btn.disabled = false; toast('Could not read that file', false); }; rd.readAsText(fl); } else go();
+  }
+  $('mkw').addEventListener('click', drawCreate);
+  $('bSide').addEventListener('click', function () { var c = document.body.classList.toggle('sc'); $('bSide').innerHTML = c ? '&raquo; Worlds' : '&laquo; Worlds'; try { sessionStorage.setItem('bhsc', c ? '1' : ''); } catch (e) {} });
+  try { if (sessionStorage.getItem('bhsc')) { document.body.classList.add('sc'); $('bSide').innerHTML = '&raquo; Worlds'; } } catch (e) {}
   // ---------- one world ----------
   var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
@@ -449,7 +481,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   document.addEventListener('pointerup', function () { if (HD.t0) holdStop(); });
   $('main').addEventListener('keydown', function (e) { if (e.target.id === 'holdbtn' && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } if (e.target.id === 'gkey' && e.key === 'Enter') tryUnlock(); });
   $('main').addEventListener('keyup', function (e) { if (e.target.id === 'holdbtn' && HD.t0) holdStop(); });
-  $('main').addEventListener('click', function (e) { if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { drawTab(); } });
+  $('main').addEventListener('click', function (e) { if (e.target.id === 'cmake') makeWorld(); if (e.target.id === 'ccancel') select(null); if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { drawTab(); } });
   loadList().catch(function (e) { toast(e.message, false); });
   setInterval(refresh, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
