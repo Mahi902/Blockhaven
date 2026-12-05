@@ -90,7 +90,16 @@ export function joinFromUrl() {
 // ---- browse / saved / server page ---------------------------------------------------------------------------------------------
 function roomRow(r, worlds) {
   const tags = [r.locked ? 'LOCKED' : null, r.wl ? 'LIST' : null].filter(Boolean).join(' ');
-  return row(r.name, `${r.players}/${r.max} online \u00b7 by ${r.owner}${r.desc ? ' \u00b7 ' + r.desc : ''}`, () => joinTo({ host: r.host, room: r.id }, worlds), tags || (r.public === false ? 'PRIVATE' : ''));
+  const el = row(r.name, `${r.players}/${r.max} online \u00b7 by ${r.owner}${r.desc ? ' \u00b7 ' + r.desc : ''}`, () => joinTo({ host: r.host, room: r.id }, worlds), tags || (r.public === false ? 'PRIVATE' : ''));
+  el.append(button('', { kind: 'blue', small: true, icon: 'server', title: 'Open this server', onClick: e => { e.stopPropagation(); openServerFrame(r.host, worlds); } }));
+  return el;
+}
+/** The server's own page (its Cloudflare URL) shown inside the app. */
+function openServerFrame(host, worlds) {
+  const url = C.httpBase(host);
+  const frame = h('iframe', { src: url, title: host, referrerpolicy: 'no-referrer', allow: 'clipboard-write', style: 'width:100%;height:60vh;min-height:320px;border:3px solid #020617;border-radius:10px;background:#fff' });
+  openModal({ title: host, subtitle: 'Server page', wide: true, body: h('div', { class: 'bh-stack' }, frame),
+    buttons: [{ label: 'Back', kind: 'dark', onClick: () => openJoin(worlds) }] });
 }
 async function openServer(host, worlds) {
   const list = h('div', { class: 'bh-stack' }, h('p', { class: 'bh-text' }, 'Contacting ' + host + '...'));
