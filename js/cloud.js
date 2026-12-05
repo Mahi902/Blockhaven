@@ -221,7 +221,7 @@ function onMsg(m) {
       return refreshUi();
     }
     case 'mute': { if (m.id === C.id) return; const r = rmap.get(m.id); if (r) r.muted = !!m.on; return refreshUi(); }
-    case 'settings': C.info = m.room; syncMusic(); return refreshUi();
+    case 'settings': C.info = m.room; blockEmotes(); syncMusic(); return refreshUi();
     case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); return; }
     case 'sys': toast(m.text, m.big ? 5200 : 3200); return;
     case 'ops': return applyRemote(m.d);
@@ -256,7 +256,7 @@ function syncMusic() {
 }
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
-  C.id = m.id; C.role = m.role; C.info = m.room; C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
+  C.id = m.id; C.role = m.role; C.info = m.room; blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
   if (m.ids) addBlock(m.ids);
   rmap.clear(); S.remote = []; for (const p of m.players) addRemote(p);
   S.night = !!m.night; if (m.weather) Weather.set(m.weather); if (m.wind) Weather.restoreWind(m.wind); if (m.npc && !C.leader) npcApply(m.npc);
@@ -430,3 +430,9 @@ export function adm(a, params = {}) {
 }
 export const worldSnapshot = () => W.getSnapshot();
 export const myRank = () => rankOf(C.role);
+
+/** Emotes the world's admins turned off. The server refuses them too; this just stops them on screen straight away. */
+function blockEmotes() {
+  S.blockedEmotes = new Set(C.info && Array.isArray(C.info.bemotes) ? C.info.bemotes : []);
+  const e = S.player && S.player.emote; if (e && S.blockedEmotes.has(e.id)) S.player.emote = null;
+}

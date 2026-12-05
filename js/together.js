@@ -47,6 +47,7 @@ export function openTogether(partner) {
   if (!partner || S.modalOpen) return;
   const grid = h('div', { class: 'tg-grid' });
   for (const id of togetherOrder) {
+    if (S.blockedEmotes && S.blockedEmotes.has(id)) continue;
     const d = emotes.get(id);
     const ico = h('span', { class: 'emote-ico tg-ico' });
     if (d.iconUrl) ico.append(h('img', { src: d.iconUrl, alt: '', draggable: 'false' })); else ico.innerHTML = duoSilhouetteSvg(d);
@@ -71,6 +72,7 @@ const clearBubbleOf = id => { const r = byId(id); if (r && r.bubble && r.bubble.
 
 function sendRequest(r, def) {
   if (out) return;
+  if (S.blockedEmotes && S.blockedEmotes.has(def.id)) { toast('That emote is banned in this world', 2000); return; }
   closeModal();
   const n = Math.floor(Math.random() * 1e9), left = S.player.x <= r.x, text = askText(def), ttl = ASK_MS / 1000;
   out = { to: r.id, name: r.name, id: def.id, n, left, timer: setTimeout(() => endOut('timeout'), ASK_MS + 2500) };

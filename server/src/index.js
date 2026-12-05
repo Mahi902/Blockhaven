@@ -13,6 +13,7 @@ import { CV } from './version.js';
 import STATUS_HTML from './status.html';
 import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
+import { emoteCatalog } from './emotecat.js';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
 
 export { Room, Registry };
@@ -137,7 +138,7 @@ async function adminApi(request, env, host) {
   }
   if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
-    if (b.action === 'world') { const d = await room(id).adminDetail(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
+    if (b.action === 'world') { const d = await room(id).adminDetail(); if (d) d.emoteCatalog = await emoteCatalog(env); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     if (b.action === 'map' || b.action === 'live') { const d = b.action === 'map' ? await room(id).adminMap() : await room(id).adminLive(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     const p = b.p && typeof b.p === 'object' ? b.p : {};
     delete p.ownerOk; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink

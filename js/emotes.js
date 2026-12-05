@@ -93,6 +93,7 @@ const clocks = new Map();   // player key -> { n, t0 } (when we first saw that p
 export function playEmote(id) {
   const d = emotes.get(id), P = S.player;
   if (!d || d.together || !S.started) return false;
+  if (S.blockedEmotes && S.blockedEmotes.has(id)) { toast('That emote is banned in this world', 2000); return false; }
   if (P.seat || P.lock) { toast('Stand up first to emote', 1800); return false; }
   S.path = null; S.pendingInteract = null; P.moving = false;
   P.emote = { id, n: ++seq, t0: performance.now() };
@@ -103,6 +104,7 @@ export function playEmote(id) {
 export function startTogether(id, n, withId, role, side) {
   const d = emotes.get(id), P = S.player;
   if (!d || !d.together || !S.started) return false;
+  if (S.blockedEmotes && S.blockedEmotes.has(id)) return false;
   S.path = null; S.pendingInteract = null; P.moving = false;
   P.emote = { id, n, t0: performance.now(), with: withId, role, side };
   return true;
@@ -310,6 +312,7 @@ export function duoSilhouetteSvg(d) {
 export function mountTray(el) {
   el.replaceChildren();
   for (const id of order) {
+    if (S.blockedEmotes && S.blockedEmotes.has(id)) continue;
     const d = emotes.get(id);
     const ico = h('span', { class: 'emote-ico' });
     if (d.iconUrl) ico.append(h('img', { src: d.iconUrl, alt: '', draggable: 'false' })); else ico.innerHTML = silhouetteSvg(d);

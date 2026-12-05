@@ -239,7 +239,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var d = S.d, t = S.tab, h = '';
     if (t === 'map') { if (!$('mapcv')) { $('tabbody').innerHTML = tMap(); startMap(); } return; }
     if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = S.gate === S.sel ? tSettings(d) : tGate(d);
+    var wi = $('wordin'), wv = wi ? { v: wi.value, f: document.activeElement === wi, s: wi.selectionStart } : null;
     $('tabbody').innerHTML = h;
+    if (wv && t === 'chat') { var w2 = $('wordin'); if (w2) { w2.value = wv.v; if (wv.f) { w2.focus(); try { w2.setSelectionRange(wv.s, wv.s); } catch (e) { /* ignore */ } } } }
   }
   function tPlayers(d) {
     var m = d.members.slice().sort(function (a, b) { return (b.online - a.online) || (b.seen - a.seen); }), on = m.filter(function (x) { return x.online; }).length;
@@ -255,12 +257,25 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table><div style="margin-top:8px"><button class="btn sm red" data-a="unbanall" type="button">Lift every ban</button></div>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
     return h;
   }
+  function tFilters(d) {
+    var words = (d.info && d.info.words) || [], be = (d.info && d.info.bemotes) || [], cat = d.emoteCatalog || [], known = {};
+    cat.forEach(function (e) { known[e.id] = 1; });
+    function chip(e) { var on = be.indexOf(e.id) >= 0; return '<span class="chip2">' + esc(e.name) + (e.name !== e.id ? ' <span class="mut">' + esc(e.id) + '</span>' : '') + ' ' + (on ? '<button class="btn sm" data-a="allowemote" data-t="' + esc(e.id) + '" type="button">Allow</button>' : '<button class="btn sm red" data-a="banemote" data-t="' + esc(e.id) + '" type="button">Ban</button>') + '</span> '; }
+    var solo = cat.filter(function (e) { return !e.together; }), duo = cat.filter(function (e) { return e.together; });
+    var gone = be.filter(function (id) { return !known[id]; }).map(function (id) { return { id: id, name: id }; });
+    return '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Banned words and phrases</h3>' +
+      '<div class="mut" style="margin-bottom:8px">Not case sensitive. If under 40% of a message is banned, only that part turns into #. From 40% up, the whole message becomes #.</div>' +
+      '<div class="row" style="margin-bottom:8px"><input class="inp" id="wordin" maxlength="40" placeholder="Word or phrase" autocomplete="off" style="min-width:180px;flex:1"><button class="btn sm red" data-a="addword" type="button">Ban</button></div>' +
+      (words.length ? words.map(function (w) { return '<span class="chip2">' + esc(w) + ' <button class="btn sm" data-a="delword" data-t="' + esc(w) + '" type="button">Allow</button></span> '; }).join('') : '<div class="mut">No banned words.</div>') + '</div>' +
+      '<div class="panel" style="flex:2;min-width:300px"><h3 style="margin-top:0">Banned emotes</h3>' +
+      (cat.length ? '<div class="mut" style="margin:0 0 6px">Single emotes</div>' + solo.map(chip).join('') + '<div class="mut" style="margin:10px 0 6px">Emotes together (two players)</div>' + duo.map(chip).join('') + (gone.length ? '<div class="mut" style="margin:10px 0 6px">Banned, but no longer in the game</div>' + gone.map(chip).join('') : '') + '<div class="mut" style="margin-top:8px">New emotes appear here by themselves. The list is read from the game every time.</div>' : '<div class="mut">Could not load the emote list from the game site. Open this tab again in a moment.</div>' + (be.length ? '<div style="margin-top:8px">' + be.map(function (id) { return chip({ id: id, name: id }); }).join('') + '</div>' : '')) + '</div></div>';
+  }
   function tChat(d) {
     var rows = d.chat.map(function (c) { return { t: c.t, h: '<div><time>' + clock(c.t) + '</time>' + badge(c.role || 'visitor') + ' <b>' + esc(c.name) + '</b>: ' + esc(c.text) + '</div>' }; });
     (d.emotes || []).forEach(function (e) { rows.push({ t: e.t, h: '<div class="em"><time>' + clock(e.t) + '</time><span class="badge ' + (e.with ? 'duo' : 'emo') + '">' + (e.with ? 'together emote' : 'emote') + '</span> <b>' + esc(e.name) + '</b> did <b>' + esc(e.id) + '</b>' + (e.with ? ' with <b>' + esc(e.with) + '</b>' : '') + '</div>' }); });
     rows.sort(function (a, b) { return a.t - b.t; });
     var now = d.members.filter(function (x) { return x.online && x.emote; });
-    return '<div class="row" style="margin-bottom:8px"><span class="mut">Right now: ' + (now.length ? now.map(function (x) { return '<b>' + esc(x.name) + '</b> ' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : ''); }).join(', ') : 'nobody is doing an emote') + '</span><button class="btn sm red" data-a="clearchat" type="button" style="margin-left:auto">Clear chat history</button></div>' +
+    return tFilters(d) + '<div class="row" style="margin:10px 0 8px"><span class="mut">Right now: ' + (now.length ? now.map(function (x) { return '<b>' + esc(x.name) + '</b> ' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : ''); }).join(', ') : 'nobody is doing an emote') + '</span><button class="btn sm red" data-a="clearchat" type="button" style="margin-left:auto">Clear chat history</button></div>' +
       '<div class="chat">' + (rows.length ? rows.map(function (r) { return r.h; }).join('') : '<div class="mut">No chat yet. The last 150 messages and 100 emotes are kept.</div>') + '</div>';
   }
   function tLogs(d) {
@@ -428,7 +443,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('tName').addEventListener('click', tFlip);
   $('cWorlds').addEventListener('click', tFlip); $('cPlayers').addEventListener('click', tFlip);
   $('bAll').addEventListener('click', function () { select(null); setTimeout(function () { var g = $('gmsg'); if (g) g.focus(); }, 0); });
-  $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
+  $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'wordin') act({ a: 'addword', word: e.target.value }); if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
   $('main').addEventListener('input', function (e) {
     if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); }
     if (e.target.id === 'okey') { S.ok = e.target.value; document.querySelectorAll('input[id=okey]').forEach(function (n) { if (n !== e.target) n.value = S.ok; }); }
@@ -473,6 +488,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       var mf = $('mp3file') && $('mp3file').files[0]; if (!mf) { toast('Choose an mp3 file first', false); return; } if (mf.size > 8 * 1024 * 1024) { toast('That mp3 is too big (8 MB at most)', false); return; }
       b.disabled = true; var mr = new FileReader(); mr.onload = function () { var u = String(mr.result), c = u.indexOf(','); act({ a: 'music', name: mf.name, data: u.slice(c + 1) }).then(function () { b.disabled = false; }); }; mr.onerror = function () { b.disabled = false; toast('Could not read that file', false); }; mr.readAsDataURL(mf); return;
     }
+    if (a === 'addword') { var wi = $('wordin'); return act({ a: 'addword', word: wi ? wi.value : '' }); }
+    if (a === 'delword') return act({ a: 'delword', word: ty });
+    if (a === 'banemote' || a === 'allowemote') return act({ a: a, id: ty });
     if (a === 'bantype') return act({ a: 'bantype', type: ty, remove: b.getAttribute('data-rm') === '1' });
     if (a === 'unbantype') return act({ a: 'unbantype', type: ty });
     if (a === 'deltype') { if (!sure(b, 'Really remove?')) return; return act({ a: 'deltype', type: ty }); }

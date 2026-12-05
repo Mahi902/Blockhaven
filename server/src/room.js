@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import catalog from './catalog.json';
 import { CV } from './version.js';
 import { World, TILE, COLORS, FLOORS, LIMITS, cleanState } from './world.js';
+import { filterChat, cleanWord, MAX_WORDS } from './chatfilter.js';
 import { PROTO, RANKS, rankOf, WEATHER, sha256hex, kidOf, KEY_RE, cleanText, cleanLook, num, Bucket, randomInvite } from './util.js';
 
 const BLOCK = 2000;                       // ids handed to a player at a time
@@ -126,7 +127,7 @@ export class Room extends DurableObject {
     const types = {}; for (const it of W.items.values()) types[it.type] = (types[it.type] || 0) + 1;
     const edgeTypes = {}; for (const e of W.edges.values()) edgeTypes[e.type] = (edgeTypes[e.type] || 0) + 1;
     return {
-      info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], defaultRole: m.defaultRole },
+      info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], words: Array.isArray(m.words) ? m.words.slice() : [], defaultRole: m.defaultRole },
       members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
       build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: this.limits(), types, edgeTypes,
         roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
@@ -225,6 +226,21 @@ export class Room extends DurableObject {
     }
     if (a === 'clearchat') { this.chat = []; this.emo = []; this.chatDirty = true; this.persist(); this.addLog(by, 'clear chat'); return r(true, 'Chat history cleared'); }
     if (a === 'unbanall') { const n = [...this.sql.exec('SELECT COUNT(*) AS n FROM bans')][0].n; this.sql.exec('DELETE FROM bans'); this.addLog(by, 'unban everyone'); this.syncStaff(); return r(true, n + ' ban' + (n === 1 ? '' : 's') + ' lifted'); }
+    if (a === 'addword' || a === 'delword') {
+      const w = cleanWord(m.word); if (!w) return r(false, 'Type a word or phrase first');
+      const list = Array.isArray(meta.words) ? meta.words.filter(x => x !== w) : [];
+      if (a === 'delword') { meta.words = list; this.saveMeta(); this.addLog(by, 'allow word', w); return r(true, '"' + w + '" is allowed again'); }
+      if (list.length >= MAX_WORDS) return r(false, 'That is the most banned words a world can have (' + MAX_WORDS + ')');
+      list.push(w); meta.words = list; this.saveMeta(); this.addLog(by, 'ban word', w); return r(true, '"' + w + '" is banned in chat');
+    }
+    if (a === 'banemote' || a === 'allowemote') {
+      const id = String(m.id || ''); if (!/^[\w-]{1,40}$/.test(id)) return r(false, 'Unknown emote');
+      const list = Array.isArray(meta.bemotes) ? meta.bemotes.filter(x => x !== id) : [];
+      if (a === 'allowemote') { meta.bemotes = list; this.saveMeta(); this.addLog(by, 'allow emote', id); this.pushSettings(); return r(true, id + ' can be used again'); }
+      list.push(id); meta.bemotes = list; this.saveMeta(); this.addLog(by, 'ban emote', id);
+      for (const o of this.online()) if (o.emote && o.emote.id === id) { o.emote = null; this.posDirty.add(o); }
+      this.pushSettings(); return r(true, id + ' is banned. Nobody can use it here.');
+    }
     if (a === 'bantype' || a === 'unbantype') {
       const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(catalog, type)) return r(false, 'Unknown furniture');
       const list = Array.isArray(meta.banned) ? meta.banned.filter(x => x !== type) : [];
@@ -360,6 +376,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
+    o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     if (admin) o.invite = m.invite;
     return o;
@@ -459,6 +476,7 @@ export class Room extends DurableObject {
       case 'duo': {
         if (typeof m.to !== 'string' || !s.bk.duo.take()) return;
         const to = this.byId(m.to); if (!to) return;
+        if (m.k === 'req' && typeof m.id === 'string' && this.emoteBanned(m.id)) return this.send(ws, { t: 'sys', text: 'That emote is banned in this world' });
         const o = { ...m, from: s.id, to: m.to }; if (JSON.stringify(o).length > 2000) return;
         this.send(to.ws, o); return;
       }
@@ -474,10 +492,12 @@ export class Room extends DurableObject {
     s.dir = DIRS.includes(m.dir) ? m.dir : 'down'; s.mv = !!m.mv; s.np = false;
     s.seat = this.small(m.seat, 400); s.lock = m.lock && typeof m.lock === 'object' && typeof m.lock.anim === 'string' ? { anim: cleanText(m.lock.anim, 30) } : null;
     const e = m.emote, prevE = s.emote; s.emote = null;
-    if (e && typeof e.id === 'string' && Number.isFinite(e.n)) { s.emote = { id: e.id.slice(0, 40), n: e.n }; if (typeof e.with === 'string') { s.emote.with = e.with.slice(0, 16); s.emote.role = e.role === 1 ? 1 : 0; s.emote.side = e.side === 1 ? 1 : -1; } }
+    if (e && typeof e.id === 'string' && this.emoteBanned(e.id)) { if (!s.emoNote || Date.now() - s.emoNote > 3000) { s.emoNote = Date.now(); this.send(s.ws, { t: 'sys', text: 'That emote is banned in this world' }); } }
+    else if (e && typeof e.id === 'string' && Number.isFinite(e.n)) { s.emote = { id: e.id.slice(0, 40), n: e.n }; if (typeof e.with === 'string') { s.emote.with = e.with.slice(0, 16); s.emote.role = e.role === 1 ? 1 : 0; s.emote.side = e.side === 1 ? 1 : -1; } }
     if (s.emote && (!prevE || prevE.id !== s.emote.id || prevE.with !== s.emote.with)) this.addEmote(s);
     this.posDirty.add(s);
   }
+  emoteBanned(id) { const l = this.meta && this.meta.bemotes; return Array.isArray(l) && l.includes(String(id).slice(0, 40)); }
   addEmote(s) {
     const p = s.emote.with ? this.byId(s.emote.with) : null;
     this.emo.push({ t: Date.now(), name: s.name, id: s.emote.id, with: s.emote.with ? (p ? p.name : '?') : null }); if (this.emo.length > 100) this.emo.shift();
@@ -492,8 +512,10 @@ export class Room extends DurableObject {
     const text = cleanText(m.text, 140); if (!text) return;
     if (s.muted) return this.send(ws, { t: 'sys', text: 'You are muted in this world' });
     if (!s.bk.chat.take()) return this.send(ws, { t: 'sys', text: 'Slow down a little' });
-    this.addChat(s.id, s.name, s.role, text); this.schedule();
-    this.bcast({ t: 'chat', from: s.id, name: s.name, role: s.role, text }, ws);
+    const f = filterChat(text, this.meta && this.meta.words);
+    if (f.hidden) this.send(ws, { t: 'sys', text: f.all ? 'Your message was hidden: it is mostly banned words' : 'Banned words in your message were hidden' });
+    this.addChat(s.id, s.name, s.role, f.text); this.schedule();
+    this.bcast({ t: 'chat', from: s.id, name: s.name, role: s.role, text: f.text }, ws);
   }
   onProf(s, m) {
     if (!s.bk.prof.take()) return;
