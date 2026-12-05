@@ -70,7 +70,7 @@ body.hasw #wnav{display:flex}
 #wnav button.on{background:var(--blue);color:#06293d;border-color:var(--line);box-shadow:0 3px 0 var(--line)}
 #wnav button.sep{margin-top:10px}
 #wnav .ic{flex:none;width:20px;height:20px}
-.whead h2{margin:0 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wid{font:600 15px 'Plus Jakarta Sans',sans-serif;color:var(--mut)}.vis{width:20px;height:20px;color:var(--mut);flex:none}.whead .meta{font-size:12px;color:var(--mut);margin-top:6px}
+.whead h2{margin:0 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wid{font:600 15px 'Plus Jakarta Sans',sans-serif;color:var(--mut);cursor:pointer;border-radius:6px;padding:0 4px;transition:color .15s,background .15s}.wid:hover,.wid:focus-visible{color:var(--txt);background:#1e293b;outline:none}.vis{width:20px;height:20px;color:var(--mut);flex:none}.whead .meta{font-size:12px;color:var(--mut);margin-top:6px}
 .acts{margin:10px 0 14px}
 .story h3{margin:16px 0 4px;font-size:13px;color:var(--blue);text-transform:uppercase;letter-spacing:.06em}.story h3:first-child{margin-top:0}
 .story p{margin:0;font-size:15px;line-height:1.65;color:#e2e8f0}
@@ -305,7 +305,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       setTools();
     }
     var vis = i.public ? '<svg class="vis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Public world"><title>Public</title><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>' : '<svg class="vis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Private world"><title>Private</title><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-    $('whead').innerHTML = '<h2>' + esc(i.name) + ' <span class="wid">#' + esc(i.id) + '</span> ' + vis + '</h2>';
+    $('whead').innerHTML = '<h2>' + esc(i.name) + ' <span class="wid" data-copy="' + esc(i.id) + '" title="Click to copy the ID" role="button" tabindex="0">#' + esc(i.id) + '</span> ' + vis + '</h2>';
     drawNav(); drawTab();
     var b = $('tabbody'); if (b && S.tab !== 'chat' && S.tab !== 'map') b.scrollTop = keep; var c = document.querySelector('.chat'); if (c && stick) c.scrollTop = c.scrollHeight;
   }
@@ -628,6 +628,14 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     S.qt = setTimeout(function () { runSearch(S.q); }, 250);
   });
   $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; drawNav(); });
+  function copyText(t) {
+    function fb() { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ } a.remove(); return ok; }
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return fb(); });
+    return Promise.resolve(fb());
+  }
+  function doCopy(el) { var v = el.getAttribute('data-copy'); copyText(v).then(function (ok) { toast(ok ? 'ID copied: ' + v : 'Could not copy', !!ok); }); }
+  $('main').addEventListener('click', function (e) { var c = e.target.closest('[data-copy]'); if (c) doCopy(c); });
+  $('main').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-copy')) { e.preventDefault(); doCopy(e.target); } });
   $('wnav').addEventListener('click', function (e) { var t = e.target.closest('[data-tab]'); if (!t || !S.sel) return; stopMap(); S.tab = t.getAttribute('data-tab'); if (S.tab !== 'settings') S.gate = ''; drawNav(); setTools(); if (S.d) drawWorld(); var m = $('main'); if (m) m.scrollTop = 0; });
   function lockMode(on) { document.body.classList.toggle('lk', on); var hd = $('hdl'); if (hd) hd.style.transform = ''; if (on) setTimeout(function () { var x = $('hdl'); if (x) x.focus({ preventScroll: true }); }, 30); }
   $('bLock').addEventListener('click', function () { lockMode(true); });
