@@ -9,8 +9,13 @@ export function perfToggle(v) {
   el.style.display = on ? 'block' : 'none'; el.style.pointerEvents = 'auto'; el.onclick = () => tapCb && tapCb();
 }
 let tapCb = null;
+// Always-on, invisible fps record: one number per second, kept for the server to ask for (see cloud.js 'perfask'). Nothing is shown.
+const ring = []; let sLast = 0, sN = 0;
+export function perfTake() { return ring.splice(0, ring.length); }
 export function perfInit(cb) { tapCb = cb || null; let s = false; try { s = localStorage.getItem('bh_perf') === '1'; } catch (e) { /* ignore */ } if (s || /[?&]perf\b/.test(location.search)) perfToggle(true); }
 export function perfTick(raw, u, r) {
+  const t0 = performance.now(); sN++;
+  if (t0 - sLast >= 1000) { const d = t0 - sLast; if (sLast && d < 2500) { ring.push(Math.min(240, Math.round(sN * 1000 / d))); if (ring.length > 150) ring.shift(); } sLast = t0; sN = 0; }
   if (!on) return;
   acc.n++; acc.worst = Math.max(acc.worst, raw * 1000); acc.u += u; acc.r += r;
   const now = performance.now(); if (now - last < 1000) return;

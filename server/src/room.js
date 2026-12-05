@@ -25,6 +25,7 @@ export class Room extends DurableObject {
     this.meta = null; this.log = []; this.chat = []; this.chatDirty = false; this.act = []; this.emo = [];
     this.dirty = { i: new Set(), e: new Set(), r: new Set(), f: new Set() }; this.metaDirty = false; this.logDirty = false;
     this.posDirty = new Set(); this.seq = 1; this.leaderId = null; this.wind = null; this.npc = null;
+    this.boot = Date.now(); this.msgN = 0; this.msgSince = Date.now(); this.msgRate = 0; this.pfAsk = 0; this.pfCur = new Map(); this.pfLast = new Map(); this.pfHist = [];
     this.tick = 0; this.lastTouch = 0; this.touchT = 0; this.lastPlayers = -1;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => { this.open(); this.adoptAll(); });
@@ -129,7 +130,7 @@ export class Room extends DurableObject {
     const edgeTypes = {}; for (const e of W.edges.values()) edgeTypes[e.type] = (edgeTypes[e.type] || 0) + 1;
     return {
       info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], words: Array.isArray(m.words) ? m.words.slice() : [], defaultRole: m.defaultRole },
-      members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
+      perf: this.perfReport(), members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
       build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: this.limits(), types, edgeTypes,
         roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
         itemList: [...W.items.values()].slice(0, 3000).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
@@ -394,7 +395,7 @@ export class Room extends DurableObject {
     let s = this.sess.get(ws); if (!s) { s = this.fresh(ws); this.sess.set(ws, s); }
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
-    s.last = Date.now();
+    s.last = Date.now(); this.msgN++;
     try {
       if (s.state === 'new') { if (m.t === 'hello') await this.hello(ws, s, m); return; }
       if (s.state !== 'in') return;
@@ -482,8 +483,35 @@ export class Room extends DurableObject {
         this.send(to.ws, o); return;
       }
       case 'adm': return this.onAdm(ws, s, m);
+      case 'perf': return this.onPerf(s, m);
       case 'bye': this.drop(ws); try { ws.close(1000, 'bye'); } catch (e) { /* gone */ } return;
     }
+  }
+
+  // ---- performance reports: every minute the server quietly asks each player for their recent fps (one number per second) ----
+  onPerf(s, m) {
+    if (!Array.isArray(m.f) || !s.bk.misc.take()) return;
+    const f = m.f.slice(-150).map(v => num(v, 0, 240, -1)).filter(v => v >= 0); if (!f.length) return;
+    const sorted = f.slice().sort((a, b) => a - b), avg = f.reduce((a, b) => a + b, 0) / f.length, low = sorted[Math.floor(sorted.length * 0.05)];
+    this.pfCur.set(s.kid, { name: s.name, avg: Math.round(avg), low: Math.round(low), min: sorted[0], n: f.length, dev: m.d === 'phone' ? 'phone' : 'desktop', t: Date.now() });
+  }
+  flushPerf(now) {   // merge what came back into one balanced point: every player counts the same, however long they played
+    const list = [...this.pfCur.values()];
+    this.msgRate = this.msgN / Math.max(1, (now - this.msgSince) / 1000); this.msgN = 0; this.msgSince = now;
+    if (list.length) {
+      const mean = k => list.reduce((a, b) => a + b[k], 0) / list.length;
+      this.pfHist.push({ t: now, n: list.length, avg: Math.round(mean('avg')), low: Math.round(mean('low')), min: Math.min(...list.map(x => x.min)), msgs: Math.round(this.msgRate * 10) / 10, online: this.online().length });
+      if (this.pfHist.length > 60) this.pfHist.shift();
+      this.pfLast = new Map(this.pfCur);
+    }
+    this.pfCur = new Map();
+  }
+  askPerf(now) { if (!this.pfAsk) { this.pfAsk = now; return; } if (now - this.pfAsk < 60000) return; this.flushPerf(now); this.pfAsk = now; if (this.online().length) this.bcast({ t: 'perfask' }); }
+  perfReport() {
+    const now = Date.now(), cur = new Map([...this.pfLast, ...this.pfCur]), pl = [...cur.values()].filter(x => now - x.t < 300000), on = new Set(this.online().map(o => o.kid));
+    let db = 0; try { db = this.sql.databaseSize || 0; } catch (e) { /* not available */ }
+    return { boot: this.boot, now, sockets: this.sess.size, online: this.online().length, msgRate: Math.round(this.msgRate * 10) / 10, db, hist: this.pfHist.slice(), chatKept: this.chat.length,
+      players: [...cur.entries()].filter(([k, x]) => on.has(k) && now - x.t < 300000).map(([k, x]) => ({ k, name: x.name, avg: x.avg, low: x.low, min: x.min, dev: x.dev, ago: now - x.t })), reporting: pl.length };
   }
 
   onPos(s, m) {
@@ -737,7 +765,7 @@ export class Room extends DurableObject {
   async alarm() {
     if (!this.meta) return;
     const now = Date.now();
-    this.persist(); this.timers();
+    this.persist(); this.timers(); this.askPerf(now);
     for (const [ws, s] of [...this.sess]) {
       if (s.state !== 'in') { if (now - s.t > 15000) { this.drop(ws); try { ws.close(4008, 'timeout'); } catch (e) { /* gone */ } } continue; }
       let ts = 0; try { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws); ts = a ? a.getTime() : 0; } catch (e) { /* none */ }

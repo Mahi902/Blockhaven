@@ -9,6 +9,7 @@ import { VERSION } from './config.js';
 import { toast, h } from './ui.js';
 import { sound } from './audio.js';
 import { npcSnapshot, npcApply } from './npc.js';
+import { perfTake } from './perf.js';
 
 export const PROTO = 1;
 const RANKS = { visitor: 0, builder: 1, mod: 2, admin: 3, owner: 4 };
@@ -223,6 +224,7 @@ function onMsg(m) {
     case 'mute': { if (m.id === C.id) return; const r = rmap.get(m.id); if (r) r.muted = !!m.on; return refreshUi(); }
     case 'settings': C.info = m.room; blockEmotes(); syncMusic(); return refreshUi();
     case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); return; }
+    case 'perfask': send({ t: 'perf', f: perfTake(), d: window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'phone' : 'desktop' }); return;
     case 'sys': toast(m.text, m.big ? 5200 : 3200); return;
     case 'ops': return applyRemote(m.d);
     case 'ack': return onAck(m);
