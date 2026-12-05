@@ -8,6 +8,14 @@ export const catalog = new Map();
 export const order = { furniture: [], structure: [], npc: [] };
 const BASE = new URL('../furniture/', import.meta.url).href;
 const images = new Map(), fnCache = new Map();
+// Per-server custom textures: type -> { base, c: { colour: version } }. Anything not listed keeps the default art.
+const ovr = new Map(); let ovrSig = '';
+export let texRev = 0;   // bumps whenever the overrides change, so cached draw lists rebuild
+export function setOverrides(base, room, manifest) {
+  const sig = JSON.stringify([base, room, manifest || {}]); if (sig === ovrSig) return; ovrSig = sig; ovr.clear();
+  for (const [t, cols] of Object.entries(manifest || {})) if (cols && typeof cols === 'object') ovr.set(t, { base: `${base}/tex/${encodeURIComponent(room)}/${encodeURIComponent(t)}/`, c: cols });
+  texRev++;
+}
 
 const parseInfo = txt => Object.fromEntries(txt.split(/\r?\n/).map(l => l.match(/^\s*(\w+)\s*=\s*(.*)$/)).filter(Boolean).map(m => [m[1].toLowerCase(), m[2].trim()]));
 
@@ -53,13 +61,17 @@ export async function loadCatalog() {
 }
 
 const colorOf = (d, c) => (d.colors.includes(c) ? c : d.colors[0]);
-export const previewUrl = (d, color) => `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(colorOf(d, color))}.svg${Q}`;
+export const previewUrl = (d, color) => {
+  const col = colorOf(d, color), o = ovr.get(d.id);
+  if (o && o.c[col]) return `${o.base}${encodeURIComponent(col)}.svg?v=${o.c[col]}`;
+  return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col)}.svg${Q}`;
+};
 
 /** The loaded sprite, or null while it is still loading (the render loop just tries again next frame). */
 export function getImage(d, color) {
   const url = previewUrl(d, color);
   let rec = images.get(url);
-  if (!rec) { const img = new Image(); rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
+  if (!rec) { const img = new Image(); if (!url.startsWith(BASE)) img.crossOrigin = 'anonymous'; rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
   return rec.ok ? rec.img : null;
 }
 

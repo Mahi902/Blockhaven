@@ -16,6 +16,22 @@ const shiftFor = (n, base) => Math.trunc((n - base) / 2);   // distance from the
 const DIRS = ['up', 'down', 'left', 'right'];
 const clone = o => JSON.parse(JSON.stringify(o));
 
+
+// Custom furniture textures: one SVG per colour. Sanitised hard, because every player's browser loads them.
+function cleanSvg(s, d) {
+  if (typeof s !== 'string') return { err: 'That file is not text' };
+  s = s.replace(/^\uFEFF/, '').trim();
+  if (s.length > 120000) return { err: 'Too big (max 120 KB per SVG)' };
+  if (!/^(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE\s+svg[^>\[]*>\s*)?<svg[\s>]/i.test(s)) return { err: 'That is not an SVG file' };
+  if (/<script|<foreignObject|<iframe|<object|<embed|<!ENTITY|<!DOCTYPE[^>]*\[|\son[a-z]+\s*=|javascript:|@import/i.test(s)) return { err: 'Scripts, embeds and imports are not allowed in a texture' };
+  if (/(?:xlink:)?href\s*=\s*["'](?!#|data:image\/)/i.test(s) || /url\(\s*["']?(?!#|data:image\/)/i.test(s)) return { err: 'External links are not allowed (use embedded data: images or #ids only)' };
+  const vb = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(s);
+  if (!vb) return { err: 'The SVG needs a viewBox' };
+  const w = Math.max(1, Math.round(Number(vb[1]) / TILE)), h = Math.max(1, Math.round(Number(vb[2]) / TILE));
+  if (d && (w !== d.w || h !== d.h)) return { err: 'Wrong size: this piece is ' + d.w + 'x' + d.h + ' tiles (viewBox ' + d.w * TILE + ' x ' + d.h * TILE + '), the file is ' + w + 'x' + h };
+  return { svg: s };
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -39,6 +55,7 @@ export class Room extends DurableObject {
     q('CREATE TABLE IF NOT EXISTS flr (c TEXT PRIMARY KEY, v TEXT NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS members (kh TEXT PRIMARY KEY, name TEXT, role TEXT, seen INTEGER, first INTEGER, muted INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, pend INTEGER DEFAULT 0)');
     q('CREATE TABLE IF NOT EXISTS music (n INTEGER PRIMARY KEY, b BLOB NOT NULL)');
+    q('CREATE TABLE IF NOT EXISTS tex (t TEXT NOT NULL, c TEXT NOT NULL, s TEXT NOT NULL, PRIMARY KEY (t, c))');
     q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
     this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || []; this.act = kv('act') || [];
@@ -206,6 +223,27 @@ export class Room extends DurableObject {
     }
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
+    if (a === 'texmode' || a === 'texset' || a === 'texdel' || a === 'texclear') {   // per-server custom furniture art
+      const ty = String(m.type || ''), d = catalog[ty]; if (!d) return r(false, 'Unknown furniture type');
+      meta.tex = meta.tex || {}; const cur = meta.tex[ty] || { on: false, c: {} };
+      let msg;
+      if (a === 'texmode') { cur.on = !!m.on; msg = ty + (cur.on ? ' uses your custom textures' : ' uses the default textures'); }
+      else if (a === 'texset') {
+        const items = (Array.isArray(m.items) ? m.items : []).slice(0, 16); if (!items.length) return r(false, 'Choose an SVG file first');
+        let ok = 0; const bad = [];
+        for (const it of items) {
+          const co = String((it && it.color) || ''); if (!COLORS.includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
+          const v = cleanSvg(it.svg, d); if (v.err) { bad.push(co + ': ' + v.err); continue; }
+          this.sql.exec('INSERT OR REPLACE INTO tex (t, c, s) VALUES (?, ?, ?)', ty, co, v.svg); meta.texv = (meta.texv || 0) + 1; cur.c[co] = meta.texv; ok++;
+        }
+        if (!ok) return r(false, bad.join(' | ') || 'Nothing was saved');
+        cur.on = true; msg = ok + ' texture' + (ok === 1 ? '' : 's') + ' saved for ' + ty + (bad.length ? '. Skipped: ' + bad.join(' | ') : '');
+      }
+      else if (a === 'texdel') { const co = String(m.color || ''); this.sql.exec('DELETE FROM tex WHERE t=? AND c=?', ty, co); delete cur.c[co]; msg = co + ' goes back to the default for ' + ty; }
+      else { this.sql.exec('DELETE FROM tex WHERE t=?', ty); cur.c = {}; cur.on = false; msg = 'Custom textures removed from ' + ty; }
+      if (!Object.keys(cur.c).length && !cur.on) delete meta.tex[ty]; else meta.tex[ty] = cur;
+      this.saveMeta(); this.addLog(by, 'texture', ty, a); this.pushSettings(); return r(true, msg);
+    }
     if (a === 'bannames') {   // exact, case-insensitive usernames that cannot join
       const list = [...new Set(String(m.list || '').split(/[\n,]+/).map(x => cleanText(x, 16).trim().toLowerCase()).filter(Boolean))].slice(0, 300);
       meta.bnames = list; this.saveMeta(); this.addLog(by, 'banned usernames', '', list.length + ' names');
@@ -413,7 +451,8 @@ export class Room extends DurableObject {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
     o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
-    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; }
+    o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
+    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; }
     return o;
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
@@ -778,6 +817,10 @@ export class Room extends DurableObject {
       }
       default: return reply(false, 'Unknown action');
     }
+  }
+  texGet(type, color) {
+    const x = this.meta && this.meta.tex && this.meta.tex[type]; if (!x || !x.on || !x.c || !x.c[color]) return null;
+    const row = [...this.sql.exec('SELECT s FROM tex WHERE t=? AND c=?', type, color)][0]; return row ? { svg: row.s, v: x.c[color] } : null;
   }
   pushSettings() { for (const o of this.online()) this.send(o.ws, { t: 'settings', room: this.infoOf(rankOf(o.role) >= 3) }); }
   syncStaff(only) {

@@ -61,6 +61,13 @@ export default {
         if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
         return json({ rooms: await reg(env).mine(await sha256hex(b.key)) });
       }
+      const tx = /^\/tex\/([A-Za-z0-9]+)\/([^/]+)\/([^/]+)\.svg$/.exec(path);   // a world's custom furniture art, same for every player
+      if (tx && request.method === 'GET') {
+        const id = tx[1].toUpperCase(); let ty = '', co = ''; try { ty = decodeURIComponent(tx[2]); co = decodeURIComponent(tx[3]); } catch (e) { return fail('gone', 'No such texture', 404); }
+        if (!ROOM_RE.test(id)) return fail('gone', 'No such texture', 404);
+        const f = await env.ROOM.get(env.ROOM.idFromName(id)).texGet(ty, co); if (!f) return fail('gone', 'No such texture', 404);
+        return new Response(f.svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox", ...cors() } });
+      }
       const mm = /^\/api\/music\/([A-Za-z0-9]+)$/.exec(path);
       if (mm && request.method === 'GET') {
         const id = mm[1].toUpperCase(); if (!ROOM_RE.test(id) || !(await reg(env).get(id))) return fail('gone', 'That world does not exist on this server', 404);

@@ -144,6 +144,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 #wnav{width:54px;padding:8px 5px}#wnav button{justify-content:center;padding:10px 0}#wnav .lb{display:none}}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
 .pact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.tcell{background:#0f172a;border:2px solid #334155;border-radius:10px;padding:6px}.tprev{height:70px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:4px}.tprev img{max-width:100%;max-height:100%}
 </style>
 </head>
 <body>
@@ -166,7 +167,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -522,15 +523,33 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
       [['import', 'Replace world with a file'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
+  var TEXCOLORS = ['white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink'];
+  function texPanel(d) {
+    var ty = S.tex; if (!ty) return '';
+    var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
+    var cells = TEXCOLORS.map(function (co) {
+      var v = x.c && x.c[co], cs = esc(co);
+      return '<div class="tcell"><div class="tprev" style="background:' + (HEX[co] || '#334155') + '22">' + (v ? '<img alt="" src="/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(ty) + '/' + encodeURIComponent(co) + '.svg?v=' + v + '">' : '<span class="mut">default</span>') + '</div>' +
+        '<div style="font-size:12px"><span class="dot" style="background:' + (HEX[co] || '#777') + '"></span>' + cs + '</div>' +
+        '<div class="row" style="gap:4px;margin-top:4px"><label class="btn sm blue" style="cursor:pointer;margin:0">' + (v ? 'Replace' : 'Upload') + '<input type="file" accept=".svg,image/svg+xml" data-tf="1" data-t="' + t + '" data-tc="' + cs + '" style="display:none"></label>' + (v ? '<button class="btn sm red" data-a="texdel" data-t="' + t + '" data-tc="' + cs + '" type="button">Remove</button>' : '') + '</div></div>';
+    }).join('');
+    return '<div class="panel" style="border-color:#38bdf8;margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Texture: ' + t + '</h3><button class="btn sm" data-a="texclose" type="button">Close</button></div>' +
+      '<div class="mut" style="margin:6px 0">Default uses the game\'s own art. Custom uses the SVGs you upload here, for every player in THIS world only. Any colour you leave empty keeps the default art. Each SVG must match this piece\'s size and have a viewBox.</div>' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (x.on ? '' : ' gold') + '" data-a="texmode" data-t="' + t + '" data-on="0" type="button">Default</button><button class="btn sm' + (x.on ? ' gold' : '') + '" data-a="texmode" data-t="' + t + '" data-on="1" type="button">Custom (' + n + ' of 16)</button>' +
+      '<label class="btn sm blue" style="cursor:pointer;margin:0">Upload several SVGs<input type="file" accept=".svg,image/svg+xml" multiple data-tf="1" data-t="' + t + '" style="display:none"></label>' + (n ? '<button class="btn sm red" data-a="texclear" data-t="' + t + '" type="button">Remove all custom</button>' : '') + '</div>' +
+      '<div class="mut" style="margin-bottom:8px">Tip: when uploading several at once, name each file after its colour, for example <b>light blue.svg</b>.</div>' +
+      '<div class="tgrid">' + cells + '</div></div>';
+  }
   function tFurniture(d) {
     var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
     var cat = b.catalog.filter(function (c) { return !q || c.type.toLowerCase().indexOf(q) >= 0; });
     var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
-    return '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Banned types</small><b>' + ban.length + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
+    return texPanel(d) + '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Banned types</small><b>' + ban.length + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
       '<div class="panel"><h3 style="margin-top:0">Banned in this world</h3>' + (ban.length ? ban.map(function (t) { return '<span class="chip2">' + esc(t) + ' <button class="btn sm" data-a="unbantype" data-t="' + esc(t) + '" type="button">Allow</button></span>'; }).join('') : '<span class="mut">Nothing is banned. Players can build every piece of furniture.</span>') + '<div class="mut" style="margin-top:6px">A banned piece cannot be placed. Pieces already built stay unless you remove them.</div></div>' +
       '<h3>All furniture (' + cat.length + ')</h3><div class="panel scroll"><table><tr><th>Furniture</th><th>Size</th><th>Placed</th><th>Status</th><th>Actions</th></tr>' + (cat.length ? cat.map(function (c) {
         var n = (types[c.type] || 0) + (edgeT[c.type] || 0), isb = ban.indexOf(c.type) >= 0, t = esc(c.type);
         return '<tr><td><b>' + t + '</b>' + (c.edge ? ' <span class="badge">wall piece</span>' : '') + '</td><td class="mut">' + c.w + 'x' + c.h + '</td><td>' + n + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
+          '<button class="btn sm blue" data-a="texopen" data-t="' + t + '" type="button">Texture' + ((((d.info.texAll || {})[c.type] || {}).on) ? ' (custom)' : '') + '</button> ' +
           (isb ? '<button class="btn sm" data-a="unbantype" data-t="' + t + '" type="button">Allow</button> ' : '<button class="btn sm red" data-a="bantype" data-t="' + t + '" type="button">Ban</button> <button class="btn sm red" data-a="bantype" data-rm="1" data-t="' + t + '" type="button">Ban + remove placed</button> ') + (n ? '<button class="btn sm gold" data-a="deltype" data-t="' + t + '" type="button">Remove all ' + n + '</button>' : '') + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="empty">No furniture matches.</td></tr>') + '</table></div>' +
       '<h3>Placed furniture (' + items.length + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th><th></th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td><td><button class="btn sm red" data-a="delitem" data-id="' + i.id + '" type="button">Remove</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>' +
       '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
@@ -729,7 +748,24 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   });
   ['dragenter', 'dragover'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.add('drag'); }); });
   ['dragleave', 'drop'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.remove('drag'); }); });
-  $('main').addEventListener('change', function (e) { var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); if (e.target.id === 'mnames' || e.target.id === 'mgrid') drawMap(); });
+  $('main').addEventListener('change', function (e) {
+    var tf = e.target.getAttribute && e.target.getAttribute('data-tf');
+    if (tf) {
+      var inp = e.target, ty = inp.getAttribute('data-t'), one = inp.getAttribute('data-tc'), fl = Array.prototype.slice.call(inp.files || []); inp.value = '';
+      if (!fl.length) return;
+      Promise.all(fl.map(function (f) { return new Promise(function (res) {
+        var co = one || f.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
+        if (TEXCOLORS.indexOf(co) < 0) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
+        if (f.size > 120000) return res({ skip: f.name + ': too big (max 120 KB)' });
+        var rd = new FileReader(); rd.onload = function () { res({ color: co, svg: String(rd.result) }); }; rd.onerror = function () { res({ skip: f.name + ': could not read it' }); }; rd.readAsText(f);
+      }); })).then(function (rs) {
+        var items = rs.filter(function (x) { return x.color; }), sk = rs.filter(function (x) { return x.skip; }).map(function (x) { return x.skip; });
+        if (sk.length) toast(sk.join(' | '), false);
+        if (items.length) return act({ a: 'texset', type: ty, items: items });
+      });
+      return;
+    }
+    var r = e.target.getAttribute && e.target.getAttribute('data-role'); if (r) act({ a: 'role', k: r, role: e.target.value }); if (e.target.id === 'mnames' || e.target.id === 'mgrid') drawMap(); });
   $('main').addEventListener('click', function (e) {
     if (e.target.id === 'mapcv') return mapClick(e);
     var w = e.target.closest('[data-w]'); if (w) return select(w.getAttribute('data-w'));
@@ -738,6 +774,11 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1', ty = b.getAttribute('data-t');
     if (a === 'wsay') { var m = $('wmsg'); say(S.sel, m.value); m.value = ''; return; }
     if (a === 'lock' || a === 'freeze' || a === 'wl' || a === 'night') return act({ a: a, on: on });
+    if (a === 'texopen') { S.tex = ty; return drawTab(); }
+    if (a === 'texclose') { S.tex = ''; return drawTab(); }
+    if (a === 'texmode') return act({ a: 'texmode', type: ty, on: on });
+    if (a === 'texdel') return act({ a: 'texdel', type: ty, color: b.getAttribute('data-tc') });
+    if (a === 'texclear') { if (!sure(b, 'Really?')) return; return act({ a: 'texclear', type: ty }); }
     if (a === 'ptoggle') { S.po[k] = !S.po[k]; if (!S.po[k]) delete S.po[k]; return drawTab(); }
     if (a === 'pfreeze') return act({ a: 'pfreeze', k: k, on: on });
     if (a === 'pboundclear') return act({ a: 'pbound', k: k, clear: true });

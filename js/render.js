@@ -2,7 +2,7 @@
 import { TILE, COLOR_HEX, VERSION } from './config.js';
 import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
-import { catalog, getImage } from './catalog.js';
+import { catalog, getImage, texRev } from './catalog.js';
 import * as W from './world.js';
 import { sprites, buildSprites, emoteSprites, customReady, customLoading } from './player.js';
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
@@ -80,12 +80,12 @@ function spr(img, w, h) {
 // ---------------------------------------------------------------- ULTRA-2 caches
 // Static draw list: the depth-sorted, culled item/edge list is built ONCE per (world version, bucket-snapped view)
 // instead of every frame; per frame only the few moving things (players, bots) are merged into it.
-const sc = { w: null, v: -1, n: -1, ents: [], edges: [], showers: [], maxR: 0, lists: new Map(), sigs: new Map(), stale: new Set() };
+const sc = { w: null, v: -1, n: -1, t: -1, ents: [], edges: [], showers: [], maxR: 0, lists: new Map(), sigs: new Map(), stale: new Set() };
 let sLo = 0, sHi = 0;
 // The WHOLE world's draw list is built once (sorted by depth) and stays resident; a frame only reads the visible slice of it.
 function staticSet() {
-  if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size) return sc;
-  sc.w = W.world; sc.v = W.version; sc.n = catalog.size;
+  if (sc.w === W.world && sc.v === W.version && sc.n === catalog.size && sc.t === texRev) return sc;
+  sc.w = W.world; sc.v = W.version; sc.n = catalog.size; sc.t = texRev;
   const a = -TILE, b = -TILE, c2 = W.world.w * TILE + TILE, d2 = W.world.h * TILE + TILE;
   const its = [], eds = []; W.queryRect(a, b, c2, d2, its, eds);
   const ents = [], showers = [];

@@ -6,6 +6,7 @@ import { S } from './state.js';
 import * as W from './world.js';
 import * as Weather from './weather.js';
 import { VERSION } from './config.js';
+import { setOverrides } from './catalog.js';
 import { toast, h } from './ui.js';
 import { sound } from './audio.js';
 import { npcSnapshot, npcApply } from './npc.js';
@@ -179,6 +180,7 @@ export function leave(silent) {
   if (was && H && !silent) H.exitToMenu();
 }
 function cleanup() {
+  setOverrides('', '', {});   // back to the default furniture art outside this server
   stopBgm();
   clearInterval(hbT); clearInterval(posT); clearTimeout(rcT); clearTimeout(connT); clearTimeout(flushT);
   const i = W.listeners.indexOf(onWorldChange); if (i >= 0) W.listeners.splice(i, 1);
@@ -222,7 +224,7 @@ function onMsg(m) {
       return refreshUi();
     }
     case 'mute': { if (m.id === C.id) return; const r = rmap.get(m.id); if (r) r.muted = !!m.on; return refreshUi(); }
-    case 'settings': C.info = m.room; blockEmotes(); syncMusic(); return refreshUi();
+    case 'settings': C.info = m.room; applyTex(); blockEmotes(); syncMusic(); return refreshUi();
     case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); return; }
     case 'perfask': send({ t: 'perf', f: perfTake(), d: window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'phone' : 'desktop' }); return;
     case 'sys': toast(m.text, m.big ? 5200 : 3200); return;
@@ -256,9 +258,10 @@ function syncMusic() {
     bgm.play().catch(() => { const go = () => { document.removeEventListener('pointerdown', go); if (bgm) bgm.play().catch(() => {}); }; document.addEventListener('pointerdown', go); });
   } catch (e) { bgm = null; }
 }
+const applyTex = () => setOverrides(httpBase(C.host), C.room, C.info && C.info.tex);   // this server's custom furniture art
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
-  C.id = m.id; C.role = m.role; C.info = m.room; blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
+  C.id = m.id; C.role = m.role; C.info = m.room; applyTex(); blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
   if (m.ids) addBlock(m.ids);
   rmap.clear(); S.remote = []; for (const p of m.players) addRemote(p);
   S.night = !!m.night; if (m.weather) Weather.set(m.weather); if (m.wind) Weather.restoreWind(m.wind); if (m.npc && !C.leader) npcApply(m.npc);
