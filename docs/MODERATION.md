@@ -1,5 +1,7 @@
 # Moderation and permissions (online multiplayer)
 
+> Setting up your own server first? See the step-by-step guide: [BSS-SETUP.md](BSS-SETUP.md).
+
 Blockhaven online play has **two separate layers of control**. Mixing them up is the most common confusion, so this page keeps them apart and then describes every role, every power and every rule in detail.
 
 | Layer | Who | Where it applies | Where you use it |

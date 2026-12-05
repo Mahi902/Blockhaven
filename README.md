@@ -98,6 +98,8 @@ python3 -m http.server 8000
 
 Always-online worlds run on a free Cloudflare server you host yourself (the `server` folder). There are two layers of control: **Server Owner and Server Admin** manage the whole server from its web page, while **World Owner, World Admin and Moderator** manage a single world from inside the game. Lost the device that made your world? A one-time **recovery key** gets you back in.
 
+Want your own server? Follow the step-by-step setup guide for any device, with or without a terminal, or let an AI do it: **[docs/BSS-SETUP.md](docs/BSS-SETUP.md)**
+
 Read the full guide: **[docs/MODERATION.md](docs/MODERATION.md)**
 
 ## ► Trailer

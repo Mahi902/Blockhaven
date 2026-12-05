@@ -58,6 +58,7 @@ Keep those rules in mind for the rest of this guide.
 | A device with a browser | Phone, tablet or PC all work for Path A |
 | An email address | For the free Cloudflare account |
 | A free **GitHub** account | Only for Paths A, C and D. Free at [github.com/signup](https://github.com/signup) |
+| An AI app (optional) | Only for Path F, for example Claude. It can walk you through it, or do it for you |
 | About 15 to 30 minutes | The first time only |
 | A password manager or a notes app you trust | To save your three keys. You cannot read them back later |
 
@@ -74,7 +75,7 @@ You do **not** need a credit card, a domain name or your own computer left on.
 | "I have a PC and a terminal, and I want my own copy on GitHub so it updates easily." | **Path C** |
 | "I have no PC, only a phone or tablet, but I want a terminal." | **Path D** (or Path E on Android) |
 | "I know Termux and use an Android phone." | **Path E** |
-| "I am lazy. I want an AI to do all of it." | **Path F** |
+| "I am lazy. I want an AI to guide me (F1) or do it all for me (F2)." | **Path F** |
 
 If you are not sure, choose **Path A**. It works on every device.
 
@@ -290,10 +291,10 @@ There are two ways to use an AI here. You can mix them.
 
 | | What the AI does | What you do |
 |---|---|---|
-| **Guide mode** (the fastest start) | Reads this guide and **walks you through every step**, one at a time, adapting to your device | Do each small step it tells you, and say "done" or ask if you are stuck |
-| **Agent mode** | Does the work **for you** (deploys, sets keys, tests) | Make a Cloudflare account, give it a token or connect a plugin, then read the result |
+| **F1. Guide mode** (the fastest start) | Reads this guide and **walks you through every step**, one at a time, adapting to your device | Do each small step it tells you, and say "done" or ask if you are stuck |
+| **F2. Agent mode** | Does the work **for you** (deploys, sets keys, tests) | Make a Cloudflare account, give it a token or connect a plugin, then read the result |
 
-### Fastest way: just give the AI the link to this guide
+### F1. Guide mode: send the AI the link to this guide
 
 You do not need anything else to start. Open your AI (Claude or any other chatbot that can open web links) and send it this:
 
@@ -307,9 +308,13 @@ I am not technical. First ask me which device I am using (phone, tablet or PC), 
 
 If your AI **cannot open links**, open the guide yourself, copy the whole text (or the path you need), and paste it into the chat with the same message.
 
-Because the AI knows you, your device and what you already did in the chat, it can adapt the steps to you and answer questions on the spot. This works even with a plain chat AI that cannot run anything. If it also has a terminal or connectors, it can do the work itself (agent mode, below).
+Because the AI knows you, your device and what you already did in the chat, it can adapt the steps to you and answer questions on the spot. This works even with a plain chat AI that cannot run anything. If it also has a terminal or connectors, it can do the work itself (F2, below).
 
-### What kind of AI works (agent mode)
+### F2. Agent mode: the AI does the work for you
+
+In agent mode you hand the work to the AI. You make a free Cloudflare account, give the AI access (a connector or a token), paste one master prompt and read the result.
+
+#### What kind of AI works
 
 For the AI to do the work itself, it must be able to **do things**, not only chat. It needs one of these:
 
@@ -317,26 +322,26 @@ For the AI to do the work itself, it must be able to **do things**, not only cha
 |---|---|---|
 | A **shell or terminal** and internet (for example Claude Code, Claude Cowork, Codex or another coding agent on your PC, phone or in the cloud) | Yes, best | It runs the same commands as Path B or C. Needs a Cloudflare API token |
 | **Connectors / plugins / MCP tools** for Cloudflare and GitHub (a "log in and allow" button) | Yes | No tokens to copy. It uses the tools to deploy |
-| Only a chat box that cannot run anything | **Guide mode only** | It cannot deploy for you, but it can open this guide and walk you through every step. See the fastest way above |
+| Only a chat box that cannot run anything | **Guide mode only** | It cannot deploy for you, but it can open this guide and walk you through every step. See [F1](#f1-guide-mode-send-the-ai-the-link-to-this-guide) |
 
 If your AI's sandbox blocks `cloudflare.com`, it will say so. Then use a coding agent on your own machine, a Cloudflare connector, or a manual path.
 
-### Step F1: make your Cloudflare account
+#### F2.1 Make your Cloudflare account
 
 Do [Step 0](#5-step-0-everyone-make-your-free-cloudflare-account) yourself. An AI cannot sign up for you, and you should not hand your password to an AI.
 
-### Step F2: give the AI access (pick ONE way)
+#### F2.2 Give the AI access (pick ONE way)
 
-#### Way 1: a plugin or connector (easiest, nothing to copy)
+##### Way 1: a plugin or connector (easiest, nothing to copy)
 
 1. In your AI app, open its **connectors / plugins / integrations** settings.
 2. Add the **Cloudflare** connector (or Cloudflare MCP server) and sign in when it asks. Allow access to **Workers**.
 3. Optional: add the **GitHub** connector too, if you want the AI to make a fork for you.
-4. Skip to [Step F3](#step-f3-paste-the-master-prompt-agent-mode).
+4. Skip to [F2.4](#f24-paste-the-master-prompt).
 
 Connector names and screens differ between AI apps. If you cannot find a Cloudflare one, use Way 2.
 
-#### Way 2: a Cloudflare API token (for an AI with a terminal)
+##### Way 2: a Cloudflare API token (for an AI with a terminal)
 
 1. Open the Cloudflare dashboard, tap your profile icon, then **My Profile**, then **API Tokens**.
 2. Tap **Create Token**.
@@ -349,7 +354,7 @@ Connector names and screens differ between AI apps. If you cannot find a Cloudfl
 
 You will give the AI two things: the **API token** and the **Account ID**.
 
-#### Optional: a GitHub fine-grained token
+##### Optional: a GitHub fine-grained token
 
 You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so the AI can download it without one. Make a GitHub token only if you want the AI to **change files in your own fork** (for example to set your server name in `wrangler.jsonc`) or to set up auto-deploys from your fork.
 
@@ -362,14 +367,14 @@ You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so 
 7. Under **Permissions**, **Repository permissions**, set **Contents** to **Read and write**. Leave **Metadata** as Read-only (it is added by itself). Do not turn on anything else.
 8. Tap **Generate token** and copy it (shown once).
 
-### How to hand a token to the AI safely
+#### F2.3 How to hand a token to the AI safely
 
 - Give it only in a **private chat or the AI app's secret/environment settings**. Never in a public chat, a public repo or a screenshot.
 - Tell the AI **not to write the token into any file** and **not to commit it**.
 - When the server is working, **delete the tokens** (Cloudflare: My Profile, API Tokens, three dots, **Delete**; GitHub: Settings, Developer settings, Fine-grained tokens, **Delete**). The server keeps running without them.
 - Giving full control of your accounts is a risk. That is why the tokens are narrow and short-lived.
 
-### Step F3: paste the master prompt (agent mode)
+#### F2.4 Paste the master prompt
 
 Copy **everything** in the box below and paste it into your AI. Then add the access it needs (connector already on, or paste the token and Account ID when it asks).
 
@@ -413,7 +418,7 @@ RULES
 - Keep your messages short and friendly. Use simple words.
 ````
 
-### Step F4: what the AI does
+#### F2.5 What the AI does
 
 You should see it download the code, install, deploy, set your three keys, test the server and give you a report with your **server address** and your **keys**.
 
@@ -422,11 +427,11 @@ You should see it download the code, install, deploy, set your three keys, test 
 3. Make a world and invite friends ([section 14](#14-make-your-first-world-and-invite-friends)).
 4. **Delete the tokens you gave the AI.**
 
-### If you want auto-updates too
+#### F2.6 If you want auto-updates too
 
 Ask the AI: "Also connect my GitHub fork to Cloudflare so it redeploys when I sync my fork (Path A)." This needs a GitHub connector or a token with access to the fork, and you may have to approve the Cloudflare connection to GitHub yourself in the dashboard.
 
-### If something goes wrong
+### F3. If something goes wrong (both modes)
 
 - Paste the AI's last error back to it and say "fix it". Most problems are a missing tool or a wrong token permission.
 - If the AI says it cannot reach Cloudflare, switch to a coding agent on your own machine, or use [Path A](#6-path-a-no-terminal-any-device-phone-tablet-pc).
@@ -568,6 +573,7 @@ npx wrangler deploy
 ```
 
 - **Path D (Codespaces):** run the same `git pull` and `npx wrangler deploy` commands, with your token set.
+- **Path F (AI):** ask your AI: "Update my Blockhaven server to the newest version from github.com/Mahi902/Blockhaven. Do not touch my keys or my worlds." Give it access again the same way (connector or a new short-lived token), then delete the token afterwards.
 
 Updating the server does not delete your worlds.
 
@@ -628,6 +634,9 @@ Open an issue at [github.com/Mahi902/Blockhaven/issues](https://github.com/Mahi9
 | **wrangler** | Cloudflare's tool that uploads your server |
 | **Secret** | A hidden value (like a password) stored in Cloudflare |
 | **workers.dev** | The free web address Cloudflare gives your server |
+| **API token** | A long secret text that lets a tool act on your account with limited powers. Make it short-lived and delete it afterwards |
+| **Connector / plugin (MCP)** | A "log in and allow" add-on that lets an AI app use a service such as Cloudflare or GitHub |
+| **Codespaces** | GitHub's free terminal and editor that runs in a browser tab |
 | **Server address** | Your `something.workers.dev` address that players type in the game |
 
 ---
