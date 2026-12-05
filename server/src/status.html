@@ -253,7 +253,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copy this address:', t); }); else window.prompt('Copy this address:', t);
   });
   // ---------- admin ----------
-  // The Server Admin part is hidden until the Operational bar is tapped 10 times; then it stays visible on this device for 7 days.
+  // The Server Admin part is hidden until the Operational bar is tapped 10 times; then it stays visible on this device for 7 days. Ten more taps hide it again.
   (function () {
     var KEY = 'bh_admin_until', WEEK = 7 * 24 * 3600 * 1000, taps = 0, tt = 0;
     function show(on) { $('admH').style.display = on ? '' : 'none'; $('adm').style.display = on ? '' : 'none'; }
@@ -262,8 +262,9 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
       clearTimeout(tt); taps++; tt = setTimeout(function () { taps = 0; }, 2500);
       if (taps < 10) return;
       taps = 0; clearTimeout(tt);
-      try { localStorage.setItem(KEY, String(Date.now() + WEEK)); } catch (e) { /* storage blocked */ }
-      show(true);
+      var on = $('adm').style.display === 'none';   // ten more taps while it is showing hide it again
+      try { if (on) localStorage.setItem(KEY, String(Date.now() + WEEK)); else localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+      show(on);
       var dot = $('pill').querySelector('.dot'); dot.style.background = '#15803d'; dot.style.boxShadow = '0 0 0 4px rgba(21,128,61,.35)';
       setTimeout(function () { dot.style.background = ''; dot.style.boxShadow = ''; }, 1000);
     });
