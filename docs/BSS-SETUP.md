@@ -16,15 +16,16 @@ This guide is written for everybody. Pick the path that matches you, follow the 
 8. [Path C: terminal on a PC, fork the repo](#8-path-c-terminal-on-a-pc-fork-the-repo)
 9. [Path D: no PC, a terminal in your browser (Codespaces)](#9-path-d-no-pc-a-terminal-in-your-browser-codespaces)
 10. [Path E: Android with Termux (advanced)](#10-path-e-android-with-termux-advanced)
-11. [Set your three keys](#11-set-your-three-keys)
-12. [Check that your server works](#12-check-that-your-server-works)
-13. [Make your first world and invite friends](#13-make-your-first-world-and-invite-friends)
-14. [Open the Server Admin panel](#14-open-the-server-admin-panel)
-15. [Change your server's name and limits](#15-change-your-servers-name-and-limits)
-16. [Update your server later](#16-update-your-server-later)
-17. [Fixing problems](#17-fixing-problems)
-18. [Words explained](#18-words-explained)
-19. [Questions](#19-questions)
+11. [Path F: let an AI set it up for you](#11-path-f-let-an-ai-set-it-up-for-you)
+12. [Set your three keys](#12-set-your-three-keys)
+13. [Check that your server works](#13-check-that-your-server-works)
+14. [Make your first world and invite friends](#14-make-your-first-world-and-invite-friends)
+15. [Open the Server Admin panel](#15-open-the-server-admin-panel)
+16. [Change your server's name and limits](#16-change-your-servers-name-and-limits)
+17. [Update your server later](#17-update-your-server-later)
+18. [Fixing problems](#18-fixing-problems)
+19. [Words explained](#19-words-explained)
+20. [Questions](#20-questions)
 
 ---
 
@@ -44,7 +45,7 @@ Keep those rules in mind for the rest of this guide.
 
 - You put the **server folder** of the Blockhaven repo on **Cloudflare Workers**. Cloudflare runs it for you.
 - You get a web address like `blockhaven-server.your-name.workers.dev`. That is **your server address**.
-- Opening that address in a browser shows a **status page**. It also hides the **Server Admin panel** (see [section 14](#14-open-the-server-admin-panel)).
+- Opening that address in a browser shows a **status page**. It also hides the **Server Admin panel** (see [section 15](#15-open-the-server-admin-panel)).
 - Players type your server address in the game under **Always-online world**. Each world on the server keeps running even when nobody is in it.
 - Three secret passwords (**keys**) control who may create worlds and who may manage the server. You choose them.
 
@@ -73,10 +74,11 @@ You do **not** need a credit card, a domain name or your own computer left on.
 | "I have a PC and a terminal, and I want my own copy on GitHub so it updates easily." | **Path C** |
 | "I have no PC, only a phone or tablet, but I want a terminal." | **Path D** (or Path E on Android) |
 | "I know Termux and use an Android phone." | **Path E** |
+| "I am lazy. I want an AI to do all of it." | **Path F** |
 
 If you are not sure, choose **Path A**. It works on every device.
 
-All paths start with **Step 0** and end with the same last steps: [set your keys](#11-set-your-three-keys), [check the server](#12-check-that-your-server-works), [make a world](#13-make-your-first-world-and-invite-friends).
+Paths A to E start with **Step 0** and end with the same last steps: [set your keys](#12-set-your-three-keys), [check the server](#13-check-that-your-server-works), [make a world](#14-make-your-first-world-and-invite-friends).
 
 ---
 
@@ -135,7 +137,7 @@ If the page asks you to approve **Durable Objects** or a **migration**, accept i
 
 **Check:** open the address Cloudflare gave you. You should see the Blockhaven server status page.
 
-Now go to [section 11](#11-set-your-three-keys) to set your keys.
+Now go to [section 12](#12-set-your-three-keys) to set your keys.
 
 ---
 
@@ -194,7 +196,7 @@ At the end it prints a line with your address, like `https://blockhaven-server.Y
 
 If it asks you to register a workers.dev subdomain, type a name you like.
 
-Go to [section 11](#11-set-your-three-keys).
+Go to [section 12](#12-set-your-three-keys).
 
 ---
 
@@ -220,9 +222,9 @@ npx wrangler deploy
 
 4. Copy the address it prints.
 
-Later, to update, see [section 16](#16-update-your-server-later).
+Later, to update, see [section 17](#17-update-your-server-later).
 
-Go to [section 11](#11-set-your-three-keys).
+Go to [section 12](#12-set-your-three-keys).
 
 ---
 
@@ -255,7 +257,7 @@ npx wrangler deploy
 
 Do **not** share the token or put it in any file.
 
-Go to [section 11](#11-set-your-three-keys). In Codespaces the `export` line must be run again in each new terminal.
+Go to [section 12](#12-set-your-three-keys). In Codespaces the `export` line must be run again in each new terminal.
 
 ---
 
@@ -280,7 +282,129 @@ npx wrangler deploy
 
 ---
 
-## 11. Set your three keys
+## 11. Path F: let an AI set it up for you
+
+This is the lazy path. You give an AI agent (like Claude) a ready-made **master prompt** and the right access, and it sets the server up for you. You only have to make a free Cloudflare account, create a token or connect a plugin, and read the result.
+
+### What kind of AI works
+
+The AI must be able to **do things**, not only chat. It needs one of these:
+
+| The AI has | Works? | Notes |
+|---|---|---|
+| A **shell or terminal** and internet (for example Claude Code, Claude Cowork, Codex or another coding agent on your PC, phone or in the cloud) | Yes, best | It runs the same commands as Path B or C. Needs a Cloudflare API token |
+| **Connectors / plugins / MCP tools** for Cloudflare and GitHub (a "log in and allow" button) | Yes | No tokens to copy. It uses the tools to deploy |
+| Only a chat box that cannot run anything | No | It can only explain. Use the manual paths instead |
+
+If your AI's sandbox blocks `cloudflare.com`, it will say so. Then use a coding agent on your own machine, a Cloudflare connector, or a manual path.
+
+### Step F1: make your Cloudflare account
+
+Do [Step 0](#5-step-0-everyone-make-your-free-cloudflare-account) yourself. An AI cannot sign up for you, and you should not hand your password to an AI.
+
+### Step F2: give the AI access (pick ONE way)
+
+#### Way 1: a plugin or connector (easiest, nothing to copy)
+
+1. In your AI app, open its **connectors / plugins / integrations** settings.
+2. Add the **Cloudflare** connector (or Cloudflare MCP server) and sign in when it asks. Allow access to **Workers**.
+3. Optional: add the **GitHub** connector too, if you want the AI to make a fork for you.
+4. Skip to [Step F3](#step-f3-paste-the-master-prompt).
+
+Connector names and screens differ between AI apps. If you cannot find a Cloudflare one, use Way 2.
+
+#### Way 2: a Cloudflare API token (for an AI with a terminal)
+
+1. Open the Cloudflare dashboard, tap your profile icon, then **My Profile**, then **API Tokens**.
+2. Tap **Create Token**.
+3. Next to the template **Edit Cloudflare Workers**, tap **Use template**.
+4. Under **Account Resources**, pick **your account** only. If it asks about zones, choose the option that includes all zones (or keep the template's default).
+5. Under **TTL** (token lifetime) set a short end date, for example **tomorrow**. The token then stops working by itself.
+6. Tap **Continue to summary**, then **Create Token**.
+7. **Copy the token now.** Cloudflare shows it only once.
+8. Also copy your **Account ID**: in the dashboard open **Workers & Pages**; it is shown on that page (usually on the right side or under the account name).
+
+You will give the AI two things: the **API token** and the **Account ID**.
+
+#### Optional: a GitHub fine-grained token
+
+You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so the AI can download it without one. Make a GitHub token only if you want the AI to **change files in your own fork** (for example to set your server name in `wrangler.jsonc`) or to set up auto-deploys from your fork.
+
+1. First fork the repo yourself (see [A1](#a1-make-your-github-copy-fork)). One tap.
+2. Open GitHub, tap your profile photo, **Settings**.
+3. At the bottom of the left menu open **Developer settings**, then **Personal access tokens**, then **Fine-grained tokens**.
+4. Tap **Generate new token**.
+5. Name it `bss-setup`. Set **Expiration** to **7 days** (or 1 day).
+6. Under **Repository access** choose **Only select repositories** and pick **your Blockhaven fork** only.
+7. Under **Permissions**, **Repository permissions**, set **Contents** to **Read and write**. Leave **Metadata** as Read-only (it is added by itself). Do not turn on anything else.
+8. Tap **Generate token** and copy it (shown once).
+
+### How to hand a token to the AI safely
+
+- Give it only in a **private chat or the AI app's secret/environment settings**. Never in a public chat, a public repo or a screenshot.
+- Tell the AI **not to write the token into any file** and **not to commit it**.
+- When the server is working, **delete the tokens** (Cloudflare: My Profile, API Tokens, three dots, **Delete**; GitHub: Settings, Developer settings, Fine-grained tokens, **Delete**). The server keeps running without them.
+- Giving full control of your accounts is a risk. That is why the tokens are narrow and short-lived.
+
+### Step F3: paste the master prompt
+
+Copy **everything** in the box below and paste it into your AI. Then add the access it needs (connector already on, or paste the token and Account ID when it asks).
+
+````text
+You are going to set up a free Blockhaven game server (BSS, Blockhaven Server Software) for me on Cloudflare Workers, end to end. I am not technical, so do the work yourself and explain things simply. Ask me only for things you truly cannot do.
+
+BACKGROUND
+- BSS is the "server" folder of https://github.com/Mahi902/Blockhaven . It is a Cloudflare Worker with two Durable Object classes (Room, Registry), defined in server/wrangler.jsonc. It runs on Cloudflare's free plan. No credit card is needed.
+- Entry file: server/src/index.js. Deploy tool: wrangler (npx wrangler deploy, run from the server folder).
+- The full human guide is docs/BSS-SETUP.md and the roles guide is docs/MODERATION.md in the same repo. Read them if you need detail.
+- LICENSE: Blockhaven belongs to Mohtadi Azad Mahi (github.com/mahi902) under the Blockhaven Personal Use License. Hosting a server others can join needs the owner's written permission. Before deploying, remind me of this in one short sentence and ask me to confirm I have permission or I am only using it privately. Never remove the license, notice or ownership text from any file.
+
+WHAT I HAVE GIVEN YOU
+- Access to my Cloudflare account, either through a connector/plugin or as an API token (CLOUDFLARE_API_TOKEN) plus my Account ID (CLOUDFLARE_ACCOUNT_ID). Use whatever you have. If you have neither, stop and tell me exactly how to get it.
+- Optionally a GitHub fine-grained token limited to my fork of the repo.
+
+YOUR JOB, IN ORDER
+1. Check what you can do (shell, internet, connectors). If you cannot reach cloudflare.com or cannot run commands, tell me plainly and give me the manual steps from docs/BSS-SETUP.md instead.
+2. Get the code: clone https://github.com/Mahi902/Blockhaven.git (or my fork if I give you its address) into a working folder. Do not use a token for a public clone.
+3. Install: in the server folder run npm install. Node.js 18 or newer is needed. Install or tell me what is missing.
+4. Never write any token or key into a file, a commit, a log you show me, or a chat message to anyone else. Pass tokens only through environment variables or secret prompts.
+5. Optional settings: ask me once, in one short message, for (a) a server name to show on the status page (SERVER_NAME), and (b) whether I want my public worlds to announce themselves (ANNOUNCE, true or false). Default to "My Blockhaven Server" and true if I do not care. Put them in the vars section of server/wrangler.jsonc, keeping the JSON valid and every comment and license line intact. If I did not give you write access to a fork, change them only in your local copy before deploying.
+6. Deploy: from the server folder run npx wrangler deploy. If Cloudflare asks for a workers.dev subdomain and none exists, help me register one (ask me for a short name). If it asks to apply Durable Object migrations, accept them. The migrations in wrangler.jsonc use SQLite-backed classes, which the free plan supports.
+7. Keys. The server needs three secrets, set with npx wrangler secret put NAME (or the connector's secret tool): CREATE_KEY (lets people create worlds; without it nobody can), ADMIN_KEY (Server Admin panel) and OWNER_KEY (serious actions and recovery keys; must differ from ADMIN_KEY). Generate three different strong random keys (at least 24 characters, letters and digits, no spaces) and set them. Then show me all three keys ONCE, clearly labelled, and tell me to save them in a password manager because they cannot be read back. Do not store them anywhere else. If I prefer to choose my own, ask me to set them myself in the Cloudflare dashboard (Workers & Pages, my server, Settings, Variables and Secrets, type Secret) instead.
+8. Verify: open the server address (https://NAME.SUBDOMAIN.workers.dev) and request /api/status. Confirm you get a normal answer. If not, read the deploy output and fix the problem, trying at least twice before asking me.
+9. Report back in plain language: my server address WITHOUT https:// (this is what players type in the game under Always-online world), the three keys (once), and the next steps: open Blockhaven, Multiplayer, Always-online world, paste the address, type the creation key, make a world and share the invite link.
+10. Tell me how to open the admin panel: open the server address, tap the "Operational" bar 10 times quickly, then enter the admin key.
+11. Finish by reminding me to delete the Cloudflare API token (and GitHub token if used), because the server keeps working without them.
+
+RULES
+- Do not do anything destructive or change anything outside this one Worker and the secrets above without asking me first.
+- Do not buy anything or add payment details. Everything here should be free.
+- If a step fails, show me the exact error in one or two lines and what you will try next.
+- Keep your messages short and friendly. Use simple words.
+````
+
+### Step F4: what the AI does
+
+You should see it download the code, install, deploy, set your three keys, test the server and give you a report with your **server address** and your **keys**.
+
+1. Save the three keys in a password manager.
+2. Open the address in a browser and check the status page ([section 13](#13-check-that-your-server-works)).
+3. Make a world and invite friends ([section 14](#14-make-your-first-world-and-invite-friends)).
+4. **Delete the tokens you gave the AI.**
+
+### If you want auto-updates too
+
+Ask the AI: "Also connect my GitHub fork to Cloudflare so it redeploys when I sync my fork (Path A)." This needs a GitHub connector or a token with access to the fork, and you may have to approve the Cloudflare connection to GitHub yourself in the dashboard.
+
+### If something goes wrong
+
+- Paste the AI's last error back to it and say "fix it". Most problems are a missing tool or a wrong token permission.
+- If the AI says it cannot reach Cloudflare, switch to a coding agent on your own machine, or use [Path A](#6-path-a-no-terminal-any-device-phone-tablet-pc).
+- If the AI asks you to paste your Cloudflare **password** or GitHub **password**, refuse. It only ever needs a token or a connector sign-in.
+
+---
+
+## 12. Set your three keys
 
 Your server uses three secret passwords, called **keys**. Choose them now and **save them in a password manager or a notes app only you can open**. You cannot read them back from Cloudflare later. If you lose one, you just set a new one.
 
@@ -318,7 +442,7 @@ npx wrangler secret put OWNER_KEY
 
 ---
 
-## 12. Check that your server works
+## 13. Check that your server works
 
 1. Open your server address in a browser, for example `https://blockhaven-server.YOUR-SUBDOMAIN.workers.dev`.
 2. You should see a page with your server's name, a status light and the text **Operational** once it has measured the connection.
@@ -328,11 +452,11 @@ npx wrangler secret put OWNER_KEY
 blockhaven-server.YOUR-SUBDOMAIN.workers.dev
 ```
 
-If the page does not open, see [Fixing problems](#17-fixing-problems).
+If the page does not open, see [Fixing problems](#18-fixing-problems).
 
 ---
 
-## 13. Make your first world and invite friends
+## 14. Make your first world and invite friends
 
 1. Open Blockhaven (the installed app or the website).
 2. Open **Multiplayer**, then **Always-online world** (the screen for making a world on a server).
@@ -352,7 +476,7 @@ Friends open the link, or choose **Join a game** and paste the invite code. They
 
 ---
 
-## 14. Open the Server Admin panel
+## 15. Open the Server Admin panel
 
 The panel lets the server owner see every world and manage them. It is hidden so nobody stumbles into it.
 
@@ -365,7 +489,7 @@ Recovery keys also need your `OWNER_KEY`. The full list of what each key can do 
 
 ---
 
-## 15. Change your server's name and limits
+## 16. Change your server's name and limits
 
 These are plain settings in `server/wrangler.jsonc`, in the `vars` part:
 
@@ -395,7 +519,7 @@ Keep every quote `"` and comma `,` in place. A missing one breaks the file.
 
 ---
 
-## 16. Update your server later
+## 17. Update your server later
 
 When a new version of Blockhaven server software comes out:
 
@@ -419,7 +543,7 @@ Updating the server does not delete your worlds.
 
 ---
 
-## 17. Fixing problems
+## 18. Fixing problems
 
 **The deploy failed in Cloudflare (Path A).**
 Check the **Root directory**. It must be exactly `server`. Open the build log and read the last red line. Also check the Deploy command is `npx wrangler deploy`.
@@ -437,13 +561,13 @@ Wait two minutes and refresh. Make sure you typed the address exactly, with your
 Paste only the address, like `blockhaven-server.YOUR-SUBDOMAIN.workers.dev`, without `https://` and without extra spaces or a slash at the end. Check the status page opens in a browser first.
 
 **"Can't create a world" or "creation is turned off".**
-You have not set `CREATE_KEY`, or the key you typed is wrong. Set it again in [section 11](#11-set-your-three-keys) and wait a minute.
+You have not set `CREATE_KEY`, or the key you typed is wrong. Set it again in [section 12](#12-set-your-three-keys) and wait a minute.
 
 **The admin panel will not appear.**
 Tap the **Operational** bar 10 times quickly. If you wait too long between taps, the count restarts. The bar only says Operational when the server is reachable.
 
 **"Too many worlds" or "limit reached".**
-Raise `MAX_WORLDS` or `MAX_PER_PLAYER` (see [section 15](#15-change-your-servers-name-and-limits)), or delete old worlds from the Server Admin panel.
+Raise `MAX_WORLDS` or `MAX_PER_PLAYER` (see [section 16](#16-change-your-servers-name-and-limits)), or delete old worlds from the Server Admin panel.
 
 **My friends cannot join.**
 Send them the **invite link** again. For a private world, only the link or code works. Make sure they use the same server address you do.
@@ -459,7 +583,7 @@ Open an issue at [github.com/Mahi902/Blockhaven/issues](https://github.com/Mahi9
 
 ---
 
-## 18. Words explained
+## 19. Words explained
 
 | Word | Meaning |
 |---|---|
@@ -478,7 +602,7 @@ Open an issue at [github.com/Mahi902/Blockhaven/issues](https://github.com/Mahi9
 
 ---
 
-## 19. Questions
+## 20. Questions
 
 **Is it really free?**
 BSS runs on Cloudflare's free plan. No card is needed to start. Cloudflare sets its own limits and can change them, so look at Cloudflare's current free plan page if you plan a very busy server.
