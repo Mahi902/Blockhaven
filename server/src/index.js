@@ -156,7 +156,8 @@ async function adminApi(request, env, host) {
   }
   const rooms = await R.all(), out = [];
   for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
-  return json({ rooms: out });
+  const an = await R.announceInfo(), T2 = 2 * 60 * 60 * 1000, nowT = Date.now();   // the cron runs on every even hour (UTC)
+  return json({ rooms: out, announce: { next: (Math.floor(nowT / T2) + 1) * T2, last: an.last || 0, on: String(env.ANNOUNCE) !== 'false', now: nowT } });
 }
 
 async function ownerCheck(env, b) {

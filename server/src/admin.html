@@ -118,7 +118,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', ann: null, fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -130,12 +130,26 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     return fetch('/api/admin', { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) { if (j.error === 'denied' && /admin key/i.test(j.msg || '')) lock(); throw new Error(j.msg || j.error); } return j; });
   }
   function badge(r) { return '<span class="badge ' + esc(r) + '">' + esc(r) + '</span>'; }
+  // time until the next public announcement (every 2 hours, on the even hour UTC), per world
+  function leftText(ms) { if (ms <= 0) return 'now'; var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s = s % 60; return (h ? h + 'h ' : '') + (h || m ? two(m) + 'm ' : '') + two(s) + 's'; }
+  function annHtml(r) {
+    if (!r.public) return '<span class="mut">Private, never announced</span>';
+    if (!S.ann) return '';
+    if (!S.ann.on) return '<span class="mut">Announcing is off on this server</span>';
+    var pend = r.created > S.ann.last;
+    return '<span class="mut">' + (pend ? 'Not announced yet. Announces in ' : 'Announced ' + ago(S.ann.last) + '. Next in ') + '<b class="cd" data-cd="' + S.ann.next + '">' + leftText(S.ann.next - S.ann.skew - Date.now()) + '</b></span>';
+  }
+  function tickCd() {
+    var els = document.querySelectorAll('[data-cd]'), late = false;
+    els.forEach(function (e) { var l = +e.getAttribute('data-cd') - (S.ann ? S.ann.skew : 0) - Date.now(); e.textContent = leftText(l); if (l < -3000) late = true; });
+    if (late && !tickCd.busy) { tickCd.busy = true; setTimeout(function () { tickCd.busy = false; loadList().catch(function () {}); }, 4000); }
+  }
   function cur() { for (var i = 0; i < S.worlds.length; i++) if (S.worlds[i].id === S.sel) return S.worlds[i]; return null; }
 
   // ---------- loading ----------
   function loadList() {
     return api({ action: 'list' }).then(function (j) {
-      S.worlds = j.rooms; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
+      S.worlds = j.rooms; S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
       drawList(); if (!S.sel) drawOverview();
     });
@@ -151,7 +165,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   function drawList() {
     var q = S.q.toLowerCase(), l = S.worlds.filter(function (r) { return !q || (r.name + ' ' + r.id + ' ' + r.owner).toLowerCase().indexOf(q) >= 0; });
     $('wlist').innerHTML = l.length ? l.map(function (r) {
-      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
+      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span><span style="display:block;font-size:11px">' + annHtml(r) + '</span></button>';
     }).join('') : '<div class="empty">No worlds found.</div>';
   }
 
@@ -160,8 +174,8 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
     $('main').innerHTML = '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
       '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
-      '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
-        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
+      '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
+        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
   }
 
   // ---------- create a world ----------
@@ -206,7 +220,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
       setTools();
     }
     $('whead').innerHTML = '<h2>' + esc(i.name) + '</h2><div class="row"><span class="badge">' + (i.public ? 'Public' : 'Private') + '</span>' + (i.locked ? '<span class="badge warn">Locked</span>' : '') + (i.frozen ? '<span class="badge warn">Building frozen</span>' : '') + (i.wl ? '<span class="badge">Player list on</span>' : '') +
-      '<span class="mut">ID <code>' + esc(i.id) + '</code> &middot; owner ' + esc(i.owner) + ' &middot; ' + i.players + '/' + i.max + ' online &middot; ' + (i.night ? 'night' : 'day') + ', ' + esc(i.weather) + ' &middot; created ' + new Date(i.created).toLocaleDateString() + '</span></div>' +
+      '<span class="mut">' + annHtml(cur() || { public: i.public, created: i.created }) + '</span><span class="mut">ID <code>' + esc(i.id) + '</code> &middot; owner ' + esc(i.owner) + ' &middot; ' + i.players + '/' + i.max + ' online &middot; ' + (i.night ? 'night' : 'day') + ', ' + esc(i.weather) + ' &middot; created ' + new Date(i.created).toLocaleDateString() + '</span></div>' +
       '<div class="row" style="margin-top:10px"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
       '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>';
     var tabs = [['players', 'Players'], ['chat', 'Chat & emotes'], ['logs', 'Logs'], ['world', 'World'], ['furniture', 'Furniture'], ['map', 'Live map'], ['settings', 'Keys & danger']];
@@ -483,7 +497,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   $('main').addEventListener('keyup', function (e) { if (e.target.id === 'holdbtn' && HD.t0) holdStop(); });
   $('main').addEventListener('click', function (e) { if (e.target.id === 'cmake') makeWorld(); if (e.target.id === 'ccancel') select(null); if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { drawTab(); } });
   loadList().catch(function (e) { toast(e.message, false); });
-  setInterval(refresh, 4000);
+  setInterval(refresh, 4000); setInterval(tickCd, 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();
 </script>
