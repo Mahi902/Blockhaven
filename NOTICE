@@ -1,8 +1,13 @@
 Blockhaven
-Copyright (c) 2026 Mohtadi Azad Mahi. All rights reserved.
+Copyright (c) 2026 Mohtadi Azad Mahi (GitHub: mahi902). All rights reserved.
 
-The vanilla Blockhaven game at its core, and everything in it, belongs to Mohtadi Azad Mahi: the game client, the Blockhaven Server Software (BSS), the admin panel, and all code, artwork, characters, furniture, emotes, music, names and design.
+The vanilla Blockhaven game at its core, and everything in it, belongs to Mohtadi Azad Mahi: the gameplay, worlds, building, furniture, characters, emotes, music, artwork and code of the game, and the server software that hosts its online worlds.
 
-Used under the Blockhaven Personal Use License (see the file LICENSE). Personal, non-commercial, unpublished and educational use only. This notice and the full license MUST stay with every copy and every modified version.
+Used under the Blockhaven Personal Use License (see the file LICENSE). Personal, non-commercial, unpublished and educational use only. This file and the full LICENSE MUST stay with every copy and every modified version.
+
+OWNERSHIP PARAGRAPH
+Put this exact paragraph, as a comment, at the top of EVERY code file you copy or change (use // or /* */ or # or <!-- --> or whatever comment marks the language supports):
+
+BLOCKHAVEN: THE VANILLA BLOCKHAVEN GAME AT ITS CORE, AND EVERYTHING IN IT, INCLUDING ITS GAMEPLAY, WORLDS, BUILDING, FURNITURE, CHARACTERS, EMOTES, MUSIC, ARTWORK, CODE AND THE SERVER SOFTWARE THAT HOSTS ITS ONLINE WORLDS, BELONGS TO MOHTADI AZAD MAHI (GITHUB: MAHI902, HTTPS://GITHUB.COM/MAHI902). COPYRIGHT (C) 2026 MOHTADI AZAD MAHI. ALL RIGHTS RESERVED. PERMISSION IS GRANTED ONLY FOR PERSONAL, NON-COMMERCIAL, UNPUBLISHED, EDUCATIONAL USE UNDER THE BLOCKHAVEN PERSONAL USE LICENSE (SEE THE FILE NAMED LICENSE). PUBLISHING, SHARING, HOSTING FOR OTHERS, OR ANY COMMERCIAL USE IS NOT ALLOWED WITHOUT WRITTEN PERMISSION FROM THE OWNER. THIS NOTICE AND THE ORIGINAL LICENSE MUST STAY IN EVERY FILE YOU COPY OR CHANGE, AND MUST NEVER BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 
 Original: https://github.com/mahi902/Blockhaven

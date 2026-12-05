@@ -121,4 +121,4 @@ Read the full guide: **[docs/MODERATION.md](docs/MODERATION.md)**
 
 ## License
 
-Blockhaven and everything in it belongs to **Mohtadi Azad Mahi**. Free for personal, non-commercial, unpublished, educational use only, with this notice and the full license kept with every copy. Not open source. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [LICENSING.md](LICENSING.md).
+Blockhaven, the whole game and everything in it, belongs to **Mohtadi Azad Mahi** ([@mahi902](https://github.com/mahi902)). Free for personal, non-commercial, unpublished, educational use only. The license, the notice and the ownership paragraph must stay with every copy and in every code file. Not open source. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [LICENSING.md](LICENSING.md).
