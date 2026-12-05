@@ -122,6 +122,16 @@ async function adminApi(request, env, host) {
   }
   if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
   if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{CV}}', esc(CV)) });
+  if (b.action === 'search') {   // global admin search across every world
+    const q = String(b.q == null ? '' : b.q).trim().toLowerCase().slice(0, 60); if (q.length < 2) return json({ results: [] });
+    const rooms = await R.all(), has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0;
+    const results = (await Promise.all(rooms.map(async r => {
+      const hits = []; if (has(r.name)) hits.push({ kind: 'World', tab: 'players', text: r.name, sub: r.id }); if (has(r.desc)) hits.push({ kind: 'Description', tab: 'settings', text: r.desc }); if (has(r.owner)) hits.push({ kind: 'Owner', tab: 'players', text: r.owner }); if (has(r.id) && !has(r.name)) hits.push({ kind: 'World id', tab: 'players', text: r.id });
+      try { for (const h of await room(r.id).adminSearch(q)) hits.push(h); } catch (e) { /* skip */ }
+      return hits.length ? { id: r.id, name: r.name, players: r.players, max: r.max, hits } : null;
+    }))).filter(Boolean);
+    return json({ results });
+  }
   if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     if (b.action === 'world') { const d = await room(id).adminDetail(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }

@@ -94,7 +94,7 @@ input[type=file].drag{border-color:var(--yellow);background-color:rgba(253,224,7
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:#0f172a;border:3px solid var(--green);color:#fff;font:600 15px Fredoka,sans-serif;display:none;z-index:9}
 #toast.bad{border-color:var(--red)}
 .empty{padding:14px;color:var(--mut)}
-code{color:var(--blue);user-select:all;word-break:break-all}
+mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color:var(--blue);user-select:all;word-break:break-all}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}body{overflow:auto}.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:0;border-bottom:3px solid var(--line)}}
 </style>
 </head>
@@ -108,7 +108,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 </div>
 <div class="body">
   <aside>
-    <div class="tools"><input class="inp" id="q" placeholder="Search worlds" autocomplete="off"><button class="btn blue" id="home" type="button">Server overview</button><button class="btn" id="mkw" type="button">+ Create world</button></div>
+    <div class="tools"><input class="inp" id="q" placeholder="Search players, chat, worlds, anything" autocomplete="off"><button class="btn blue" id="home" type="button">Server overview</button><button class="btn" id="mkw" type="button">+ Create world</button></div>
     <div id="wlist"></div>
   </aside>
   <main id="main"><div class="empty">Loading...</div></main>
@@ -118,7 +118,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { worlds: [], sel: null, tab: 'players', d: null, q: '', ann: null, fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'players', d: null, q: '', ann: null, fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -151,7 +151,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
     return api({ action: 'list' }).then(function (j) {
       S.worlds = j.rooms; S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
-      drawList(); if (!S.sel && !S.creating) drawOverview();
+      drawList(); if (!S.sel && !S.creating && !S.searching) drawOverview();
     });
   }
   function loadWorld() {
@@ -163,7 +163,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 
   // ---------- sidebar ----------
   function drawList() {
-    var q = S.q.toLowerCase(), l = S.worlds.filter(function (r) { return !q || (r.name + ' ' + r.id + ' ' + r.owner).toLowerCase().indexOf(q) >= 0; });
+    var l = S.worlds;
     $('wlist').innerHTML = l.length ? l.map(function (r) {
       return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" type="button"><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
     }).join('') : '<div class="empty">No worlds found.</div>';
@@ -180,7 +180,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 
   // ---------- create a world ----------
   function drawCreate() {
-    stopMap(); S.sel = null; S.creating = true; S.gate = ''; drawList();
+    stopMap(); S.sel = null; S.creating = true; S.searching = false; S.gate = ''; drawList();
     $('main').innerHTML = '<h2>Create a world</h2><div class="panel"><div class="mut" style="margin-bottom:10px">Needs the world creation key. The new world has no owner player yet. Make a World Owner recovery key for it (Keys &amp; danger) and use that in the game to claim it.</div><div class="grid2">' +
       '<label>World name<input class="inp" id="cname" maxlength="40" autocomplete="off"></label>' +
       '<label>Description<input class="inp" id="cdesc" maxlength="140" autocomplete="off"></label>' +
@@ -211,7 +211,7 @@ code{color:var(--blue);user-select:all;word-break:break-all}
   var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
   function stopMap() { M.tp = null; clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
-  function select(id) { stopMap(); S.creating = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
+  function select(id) { stopMap(); S.creating = false; S.searching = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'players'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = '<div class="empty">Loading...</div>'; loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
     var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
@@ -401,7 +401,24 @@ code{color:var(--blue);user-select:all;word-break:break-all}
 
   $('wlist').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (b) select(b.getAttribute('data-w')); });
   $('home').addEventListener('click', function () { select(null); });
-  $('q').addEventListener('input', function (e) { S.q = e.target.value; drawList(); });
+  function hl(t, q) { var s = String(t), i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); }
+  function drawSearch(q, res) {
+    var n = 0; res.forEach(function (w) { n += w.hits.length; });
+    $('main').innerHTML = '<h2>Search: ' + esc(q) + '</h2><div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
+      return '<div class="panel" style="margin-bottom:10px"><button class="btn sm blue" data-sr="' + esc(w.id) + '" data-st="players" type="button">' + esc(w.name) + '</button> <span class="mut">' + w.players + '/' + w.max + ' online</span>' + w.hits.map(function (h) {
+        return '<button class="w" data-sr="' + esc(w.id) + '" data-st="' + esc(h.tab) + '" type="button" style="margin-top:6px"><span class="badge">' + esc(h.kind) + '</span> <b style="display:inline">' + hl(h.text, q) + '</b>' + (h.sub ? ' <span>' + hl(h.sub, q) + '</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('') : '<div class="empty">Nothing matches.</div>');
+  }
+  function runSearch(q) {
+    var id = ++S.sq; S.searching = true; stopMap(); S.sel = null; S.creating = false; drawList();
+    $('main').innerHTML = '<div class="empty">Searching...</div>';
+    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && S.searching) drawSearch(q, j.results || []); }).catch(function (er) { if (id === S.sq) toast(er.message, false); });
+  }
+  $('q').addEventListener('input', function (e) {
+    S.q = e.target.value.trim().toLowerCase(); clearTimeout(S.qt);
+    if (S.q.length < 2) { S.sq++; if (S.searching) { S.searching = false; drawOverview(); } return; }
+    S.qt = setTimeout(function () { runSearch(S.q); }, 250);
+  });
+  $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; });
   $('bLock').addEventListener('click', lock);
   function tFlip() { if (!window.matchMedia('(max-width:760px)').matches) return; document.body.classList.toggle('tc'); }
   $('tName').addEventListener('click', tFlip);

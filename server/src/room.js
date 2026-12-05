@@ -133,6 +133,19 @@ export class Room extends DurableObject {
         itemList: [...W.items.values()].slice(0, 3000).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
     };
   }
+  /** Global admin search: everything in this world that matches q (already lowercase). */
+  async adminSearch(q) {
+    if (!this.meta) return [];
+    const hits = [], has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0, add = (kind, tab, text, sub) => { if (hits.length < 30) hits.push({ kind, tab, text: String(text).slice(0, 120), sub: sub ? String(sub).slice(0, 120) : '' }); };
+    for (const r of this.sql.exec('SELECT name, role, kh FROM members ORDER BY seen DESC LIMIT 500')) if (has(r.name)) add('Player', 'players', r.name, r.kh === this.meta.owner ? 'owner' : r.role);
+    for (const r of this.sql.exec('SELECT name, why FROM bans LIMIT 200')) if (has(r.name) || has(r.why)) add('Ban', 'players', r.name, r.why);
+    for (const c of this.chat) if (has(c.name) || has(c.text)) add('Chat', 'chat', c.name + ': ' + c.text);
+    for (const l of this.log) if (has(l.by) || has(l.a) || has(l.to) || has(l.why)) add('Log', 'logs', l.by + ' ' + l.a + (l.to ? ' ' + l.to : ''), l.why);
+    for (const rm of this.world.rooms.values()) if (has(rm.name)) add('Room', 'world', rm.name);
+    const seen = {}; for (const it of this.world.items.values()) if (has(it.type)) seen[it.type] = (seen[it.type] || 0) + 1;
+    for (const t in seen) add('Furniture', 'furniture', t, seen[t] + ' placed');
+    return hits;
+  }
   /** One action from the server admin: say, lock, freeze, kick, ban, unban, mute, role. */
   async adminAct(m) {
     const r = (ok, msg) => ({ ok, msg });
