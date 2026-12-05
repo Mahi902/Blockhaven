@@ -36,6 +36,16 @@ aside .tools{padding:10px;display:flex;flex-direction:column;gap:8px}
 .w i{float:right;font:700 13px Fredoka,sans-serif;font-style:normal;color:var(--green)}
 main{flex:1;min-width:0;overflow:auto;padding:16px}
 .work{flex:1;display:flex;min-width:0;min-height:0}
+#lockui{display:none;flex:1;min-height:0;gap:6px;padding:10px 10px 12px}
+body.lk .tools,body.lk #wlist{display:none}body.lk #lockui{display:flex}
+.lsol{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#soldier{display:block;width:100%;height:100%;max-height:100%}
+#ltrack{position:relative;flex:none;width:54px;border-radius:27px;background:linear-gradient(#0b1220,#1e293b);border:3px solid var(--line);box-shadow:inset 0 3px 8px rgba(0,0,0,.6)}
+#hdl{position:absolute;left:1px;top:1px;width:44px;height:44px;border:3px solid #0f172a;border-radius:50%;background:linear-gradient(#f87171,#dc2626);box-shadow:0 4px 0 #7f1d1d,inset 0 2px 0 rgba(255,255,255,.3);color:#fff;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;padding:0;z-index:2}
+#hdl.drag{cursor:grabbing}#hdl:not(.drag){transition:transform .2s}#hdl:focus-visible{outline:3px solid var(--yellow)}
+#hdl .ic{width:20px;height:20px}
+.lhint{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;color:#64748b;animation:nudge 1.4s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
 kbd{margin-left:auto;font:600 11px 'Plus Jakarta Sans',sans-serif;color:var(--mut);border:1px solid #334155;border-radius:6px;padding:0 6px}
 .ltr{display:none}
 .nb,#wnav button{display:flex;align-items:center;gap:8px;width:100%;border:2px solid transparent;border-radius:8px;background:none;color:#cbd5e1;font:600 13px Fredoka,sans-serif;padding:5px 8px;cursor:pointer;text-align:left;white-space:nowrap}
@@ -124,7 +134,7 @@ input[type=file].drag{border-color:var(--yellow);background-color:rgba(253,224,7
 #toast.bad{border-color:var(--red)}
 .empty{padding:14px;color:var(--mut)}
 mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color:var(--blue);user-select:all;word-break:break-all}
-@media (max-width:900px){aside{width:60px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .nb{justify-content:center;padding:7px 0}
+@media (max-width:900px){aside{width:60px}body.lk aside{width:148px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .nb{justify-content:center;padding:7px 0}
 .w{padding:6px 0;display:flex;justify-content:center;border-top:0}.w b,.w span,.w i{display:none}.w .ltr{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#334155;color:#f1f5f9}.w.sel{box-shadow:none;background:none}.w.sel .ltr{background:var(--blue);color:#06293d;outline:3px solid var(--yellow)}.w:hover .ltr{background:#475569}.w.sel:hover .ltr{background:var(--blue)}
 #wnav{width:54px;padding:8px 5px}#wnav button{justify-content:center;padding:10px 0}#wnav .lb{display:none}}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
@@ -141,6 +151,19 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   <aside>
     <div class="tools"><button class="nb" id="bLock" type="button" title="Lock panel" aria-label="Lock panel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lb">Lock panel</span></button><button class="nb" id="qbtn" type="button" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lb">Search</span><kbd class="lb">Ctrl K</kbd></button><button class="nb" id="home" type="button" title="Server overview" aria-label="Server overview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span class="lb">Server overview</span></button><button class="nb" id="mkw" type="button" title="Create world" aria-label="Create world"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Create world</span></button></div>
     <div id="wlist"></div>
+    <div id="lockui"><div class="lsol"><svg id="soldier" viewBox="0 0 120 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Guard. Tap to cancel locking"><title>Tap to cancel</title>
+<ellipse cx="60" cy="291" rx="40" ry="6" fill="#000" opacity=".3"/>
+<rect x="98" y="72" width="6" height="196" rx="3" fill="#374151"/><rect x="95" y="196" width="12" height="38" rx="4" fill="#78350f"/><rect x="99" y="62" width="4" height="12" rx="2" fill="#9ca3af"/>
+<rect x="32" y="182" width="25" height="88" rx="6" fill="#3f5a2c"/><rect x="63" y="182" width="25" height="88" rx="6" fill="#3f5a2c"/>
+<rect x="27" y="264" width="32" height="22" rx="7" fill="#1f2937"/><rect x="61" y="264" width="32" height="22" rx="7" fill="#1f2937"/>
+<path d="M30 102h60l8 82H22z" fill="#556b2f"/><rect x="22" y="168" width="76" height="12" rx="3" fill="#78350f"/><rect x="54" y="167" width="12" height="14" rx="2" fill="#fde047"/>
+<rect x="68" y="118" width="16" height="14" rx="2" fill="#3f5a2c"/><rect x="36" y="118" width="16" height="14" rx="2" fill="#3f5a2c"/><path d="M56 104l4 14 4-14z" fill="#3f5a2c"/>
+<rect x="12" y="106" width="18" height="70" rx="9" fill="#4d6b3a"/><rect x="90" y="106" width="18" height="70" rx="9" fill="#4d6b3a"/>
+<circle cx="21" cy="180" r="8" fill="#f1c9a0"/><circle cx="101" cy="180" r="8" fill="#f1c9a0"/>
+<rect x="48" y="92" width="24" height="14" rx="5" fill="#e2b48a"/>
+<rect x="40" y="60" width="40" height="38" rx="14" fill="#f1c9a0"/><circle cx="52" cy="78" r="3" fill="#1f2937"/><circle cx="68" cy="78" r="3" fill="#1f2937"/><path d="M52 90q8 5 16 0" fill="none" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M32 62a28 28 0 0 1 56 0v6H32z" fill="#4d6b3a"/><rect x="26" y="62" width="68" height="8" rx="4" fill="#3b5229"/><circle cx="60" cy="46" r="5" fill="#fde047"/>
+</svg></div><div id="ltrack"><button id="hdl" type="button" aria-label="Slide down to lock the panel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button><div class="lhint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6 6-6M6 13l6 6 6-6"/></svg></div></div></div>
   </aside>
   <div class="work"><main id="main"><div class="empty">Loading...</div></main><nav id="wnav" aria-label="World sections"></nav></div>
 </div>
@@ -581,7 +604,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('qbtn').addEventListener('click', openSearch);
   $('sx').addEventListener('click', closeSearch);
   $('sm').addEventListener('mousedown', function (e) { if (!$('sbox').contains(e.target)) closeSearch(); });
-  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } else if (e.key === 'Escape' && $('sm').style.display === 'flex') closeSearch(); });
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } else if (e.key === 'Escape' && $('sm').style.display === 'flex') closeSearch(); else if (e.key === 'Escape' && document.body.classList.contains('lk')) lockMode(false); });
   $('sres').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; var id = b.getAttribute('data-sr'), tb = b.getAttribute('data-st') || 'players'; closeSearch(); select(id); S.tab = tb; drawNav(); });
   $('q').addEventListener('input', function (e) {
     S.q = e.target.value.trim().toLowerCase(); clearTimeout(S.qt);
@@ -590,7 +613,18 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   });
   $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; drawNav(); });
   $('wnav').addEventListener('click', function (e) { var t = e.target.closest('[data-tab]'); if (!t || !S.sel) return; stopMap(); S.tab = t.getAttribute('data-tab'); if (S.tab !== 'settings') S.gate = ''; drawNav(); setTools(); if (S.d) drawWorld(); var m = $('main'); if (m) m.scrollTop = 0; });
-  $('bLock').addEventListener('click', lock);
+  function lockMode(on) { document.body.classList.toggle('lk', on); var hd = $('hdl'); if (hd) hd.style.transform = ''; if (on) setTimeout(function () { var x = $('hdl'); if (x) x.focus({ preventScroll: true }); }, 30); }
+  $('bLock').addEventListener('click', function () { lockMode(true); });
+  $('soldier').addEventListener('click', function () { lockMode(false); });
+  (function () {
+    var hd = $('hdl'), tr = $('ltrack'), y0 = 0, dy = 0, drag = false;
+    function mx() { return Math.max(1, tr.clientHeight - 6 - hd.offsetHeight); }
+    hd.addEventListener('pointerdown', function (e) { drag = true; y0 = e.clientY - dy; try { hd.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } hd.classList.add('drag'); e.preventDefault(); });
+    hd.addEventListener('pointermove', function (e) { if (!drag) return; dy = Math.max(0, Math.min(mx(), e.clientY - y0)); hd.style.transform = 'translateY(' + dy + 'px)'; });
+    function end() { if (!drag) return; drag = false; hd.classList.remove('drag'); if (dy >= mx() * 0.92) { lock(); return; } dy = 0; hd.style.transform = ''; }
+    hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+    hd.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lock(); } });
+  })();
   function tFlip() { if (!window.matchMedia('(max-width:760px)').matches) return; document.body.classList.toggle('tc'); }
   $('tName').addEventListener('click', tFlip);
   $('cWorlds').addEventListener('click', tFlip); $('cPlayers').addEventListener('click', tFlip);
