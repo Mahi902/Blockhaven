@@ -40,7 +40,7 @@ export class Room extends DurableObject {
     q('CREATE TABLE IF NOT EXISTS music (n INTEGER PRIMARY KEY, b BLOB NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
-    this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || [];
+    this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || []; this.act = kv('act') || [];
     if (!this.meta) return;
     this.world = this.mk(this.meta.w || 40, this.meta.h || 30);
     for (const r of this.sql.exec('SELECT k, id, v FROM ent')) { const o = JSON.parse(r.v); if (r.k === 'i') this.world.putItem(o); else if (r.k === 'e') this.world.putEdge(o); else this.world.rooms.set(r.id, o); }
@@ -49,7 +49,7 @@ export class Room extends DurableObject {
   }
   persist() {
     if (!this.meta) return;
-    const any = this.metaDirty || this.logDirty || this.chatDirty || Object.values(this.dirty).some(s => s.size);
+    const any = this.metaDirty || this.logDirty || this.chatDirty || this.actDirty || Object.values(this.dirty).some(s => s.size);
     if (!any) return;
     this.ctx.storage.transactionSync(() => {
       const put = (k, id, o) => this.sql.exec('INSERT OR REPLACE INTO ent (k, id, v) VALUES (?, ?, ?)', k, id, JSON.stringify(o));
@@ -57,6 +57,7 @@ export class Room extends DurableObject {
       for (const c of this.dirty.f) { const v = this.world.floors.get(c); if (v) this.sql.exec('INSERT OR REPLACE INTO flr (c, v) VALUES (?, ?)', c, v); else this.sql.exec('DELETE FROM flr WHERE c=?', c); }
       this.dirty.f.clear();
       if (this.metaDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'meta', JSON.stringify(this.meta)); this.metaDirty = false; }
+      if (this.actDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'act', JSON.stringify(this.act)); this.actDirty = false; }
       if (this.chatDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'chat', JSON.stringify(this.chat)); this.chatDirty = false; }
       if (this.logDirty) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'log', JSON.stringify(this.log)); this.logDirty = false; }
     });
@@ -383,7 +384,7 @@ export class Room extends DurableObject {
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
   addChat(id, name, role, text) { this.chat.push({ t: Date.now(), id, name, role, text }); if (this.chat.length > 150) this.chat.shift(); this.chatDirty = true; }
-  addAct(e, name) { this.act.push({ t: Date.now(), e, name }); if (this.act.length > 100) this.act.shift(); }
+  addAct(e, name) { this.act.push({ t: Date.now(), e, name }); if (this.act.length > 100) this.act.shift(); this.actDirty = true; this.schedule(); }
   addLog(by, a, to, why) { this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true; }
 
   deny(ws, code, msg) { this.send(ws, { t: 'err', code, msg }); setTimeout(() => { try { ws.close(4002, code); } catch (e) { /* gone */ } }, 80); }

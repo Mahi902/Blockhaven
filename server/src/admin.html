@@ -280,7 +280,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function tLogs(d) {
     return '<div class="row" style="align-items:flex-start"><div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Moderation log</h3>' + (d.log.length ? d.log.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.by) + '</b> ' + esc(l.a) + (l.to ? ' <b>' + esc(l.to) + '</b>' : '') + (l.why ? ' <span class="mut">(' + esc(l.why) + ')</span>' : '') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div>' +
-      '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Joins and leaves (since the world last woke up)</h3>' + (d.activity.length ? d.activity.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.name) + '</b> ' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div>';
+      '<div class="panel" style="flex:1;min-width:280px"><h3 style="margin-top:0">Joins and leaves (last 100)</h3>' + (d.activity.length ? d.activity.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.name) + '</b> ' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div>';
   }
   function okBox() { return '<input class="inp" id="okey" type="password" autocomplete="off" placeholder="Server owner key" value="' + esc(S.ok) + '" style="min-width:200px">'; }
   function tWorld(d) {
