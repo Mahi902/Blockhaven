@@ -23,8 +23,26 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="shortcut icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:image" content="/logo.png"><meta property="og:title" content="{{NAME}} - Blockhaven server">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <style>
+/* footer copied from the game landing page */
+.bh-btn{font-family:Fredoka,sans-serif;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45);border:4px solid #0f172a;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;
+ background:linear-gradient(#4ade80,#16a34a);box-shadow:0 6px 0 #0f5a2a,0 9px 12px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.45);transition:transform .06s,box-shadow .06s}
+.bh-btn:hover{filter:brightness(1.1)}.bh-btn:disabled{opacity:.55;filter:grayscale(.5);cursor:default}
+.bh-btn:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #0f5a2a,inset 0 3px 0 rgba(255,255,255,.3)}
+.big{font-size:clamp(22px,3.6vw,30px);letter-spacing:.07em;padding:12px 26px}
+.bh-gold{color:#3b2300;text-shadow:0 1px 0 rgba(255,255,255,.5);background:linear-gradient(#fde047,#f59e0b);box-shadow:0 6px 0 #8a5400,0 9px 12px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.6)}
+.bh-gold:active:not(:disabled){box-shadow:0 1px 0 #8a5400}
+.bh-blue{background:linear-gradient(#38bdf8,#0284c7);box-shadow:0 6px 0 #0a4a73,0 9px 12px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.45)}.bh-blue:active:not(:disabled){box-shadow:0 1px 0 #0a4a73}
+.bh-dark{background:linear-gradient(#64748b,#334155);box-shadow:0 5px 0 #0f172a,0 8px 10px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.25)}.bh-dark:active:not(:disabled){box-shadow:0 1px 0 #0f172a}
+.sm{font-size:15px;padding:6px 14px;border-width:3px;border-radius:10px}
+.fin{background:#020617;padding:34px 18px 26px;text-align:center;border-top:5px solid #0f172a}
+.links{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-bottom:22px}
+.fin small{display:block;color:#fcd34d;font:800 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.reaction-counter{display:inline-block}.reaction-counter form{display:flex;gap:12px;justify-content:center}.reaction-counter button{font:700 16px Fredoka,sans-serif;color:#fff;background:#1e293b;border:3px solid #0f172a;border-radius:12px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 0 #0f172a}.reaction-counter button:hover{filter:brightness(1.15)}.reaction-counter button:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button[value$="-a"]{background:#16a34a}.reaction-counter button[value$="-b"]{background:#dc2626}.reaction-counter button.on{filter:brightness(.5);transform:translateY(3px);box-shadow:0 1px 0 #0f172a}.reaction-counter button:disabled{cursor:default}.reaction-counter button:disabled:not(.on){filter:brightness(.75)}.reaction-counter button:disabled:hover{filter:none}.reaction-counter button.on:hover{filter:brightness(.5)}.reaction-counter svg{width:22px;height:22px}#rcdc-745179-b-count{visibility:hidden!important;position:absolute!important}
+.fin .rate{margin-bottom:22px}.fin .rate p{margin:0 0 10px;color:#cbd5e1;font:700 15px Fredoka,sans-serif}
+footer.fin{margin-top:40px;font-size:16px;color:#f1f5f9}
+
 *{box-sizing:border-box}
 :root{--bg:#0b0f19;--p1:#1e293b;--p2:#0f172a;--line:#020617;--mut:#94a3b8;--txt:#f1f5f9;--green:#4ade80;--yellow:#fde047;--blue:#38bdf8;--purple:#c084fc;--red:#f87171}
 body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh}
@@ -79,6 +97,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 @media (max-width:520px){h1{-webkit-text-stroke:4px #0f172a}.stat b{font-size:19px}}
 #boot{position:fixed;inset:0;z-index:99;background:#0b0f19;display:flex;align-items:center;justify-content:center}.bootlogo{width:clamp(84px,18vw,128px);height:auto;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}
 </style>
+<link id="rcCss" rel="stylesheet" href="https://api.reactioncount.com/api/counts.css?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179">
 </head>
 <body>
 <div class="hero"><div class="in">
@@ -134,6 +153,39 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   <footer>Blockhaven server &middot; game version {{CV}} &middot; this page updates by itself<br><a href="https://github.com/Mahi902/Blockhaven" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Blockhaven</a> is copyright &copy; 2026 <a href="https://github.com/Mahi902" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Mohtadi Azad Mahi</a>. All rights reserved. Used under the <a href="https://github.com/Mahi902/Blockhaven/blob/main/LICENSE" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Blockhaven Personal Use License</a>: personal, non-commercial, educational use only. This is not an open-source license.</footer>
   <p class="legal">This server and every world on it run BSS (Blockhaven Server Software). The BSS server code, the Blockhaven name and the Blockhaven game are created and owned by Mahi902, and all rights are reserved. Whoever hosts this server runs it on their own Cloudflare account and is solely responsible for it: its security, its uptime and availability, its data and backups, its players, its moderation and everything that happens on it. Self-hosted servers and worlds are provided as is, with no warranty of any kind, and Blockhaven and Mahi902 do not operate, control, monitor or take responsibility for them, for any content or behaviour on them, or for any loss, downtime or damage that comes from using or hosting one. Join and host at your own risk.</p>
 </div>
+
+<footer class="fin">
+  <div class="rate"><p class="rate-title">Leave a rating (⁠◍⁠•⁠ᴗ⁠•⁠◍⁠)♥️</p><div class="reaction-counter"><form id="rcdc-745179" action="https://api.reactioncount.com/api/reaction?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179" method="post"><button type="submit" name="reaction" value="rcdc-745179-a" aria-label="Like" title="Like"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.03-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-a-count"></span></button><button type="submit" name="reaction" value="rcdc-745179-b" aria-label="Dislike" title="Dislike"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" fill="currentColor" d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.03-7.05c.09-.23.14-.47.14-.73v-2z"/></svg><span class="rcdc-count" id="rcdc-745179-b-count"></span></button></form></div></div>
+  <div class="links">
+    <a class="bh-btn bh-dark sm" href="https://github.com/mahi902" target="_blank" rel="noopener">Profile: mahi902</a>
+    <a class="bh-btn bh-dark sm" href="https://github.com/mahi902/Blockhaven" target="_blank" rel="noopener">GitHub repo</a>
+    <a class="bh-btn bh-blue sm" href="https://mahi902.github.io/Blockhaven/#about" target="_blank" rel="noopener">About</a>
+  </div>
+  <small>Blockhaven &middot; made by mahi902</small>
+</footer>
+<script>
+(function(){var f=document.getElementById('rcdc-745179');if(!f)return;
+ var KEY='bh_rating2',busy=false,btns=f.querySelectorAll('button');
+ function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
+ function put(v){try{localStorage.setItem(KEY,v)}catch(e){}}
+ function clr(){try{localStorage.removeItem(KEY)}catch(e){}}
+ var root=f;while(root.parentNode&&!root.querySelector('.rate-title'))root=root.parentNode;var ttl=root.querySelector('.rate-title'),ttl0=ttl?ttl.textContent:'';
+ function mark(){var v=get();if(ttl)ttl.textContent=v==='a'?'Thanks for liking!':ttl0;btns.forEach(function(b){var a=b.value.slice(-1)===v;b.classList.toggle('on',a);b.disabled=v==='a'||a;});}
+ function num(side){var s=document.getElementById('rcdc-745179-'+side+'-count');if(!s)return null;var t='';try{t=getComputedStyle(s,'::after').content+' '+getComputedStyle(s,'::before').content+' '+s.textContent}catch(e){}var m=t.match(/\d+/);return m?+m[0]:0;}
+ function reload(){return new Promise(function(res){var o=document.getElementById('rcCss');if(!o)return res();var n=document.createElement('link'),d=false;n.rel='stylesheet';n.href=o.href.replace(/&t=\d+$/,'')+'&t='+Date.now();
+  function fin(){if(d)return;d=true;o.remove();n.id='rcCss';res();}
+  n.onload=fin;n.onerror=function(){if(d)return;d=true;n.remove();res();};setTimeout(fin,4000);document.head.appendChild(n);});}
+ function settle(side,before,i){return reload().then(function(){var after=num(side);if(after!==before||i>=2)return after;return new Promise(function(r){setTimeout(r,800)}).then(function(){return settle(side,before,i+1)});});}
+ var seen=false;function vis(){if(root.isConnected)seen=true;else if(seen){removeEventListener('online',vis);removeEventListener('offline',vis);return;}root.style.display=navigator.onLine===false?'none':'';}
+ vis();addEventListener('online',vis);addEventListener('offline',vis);
+ mark();
+ f.addEventListener('submit',function(e){e.preventDefault();var b=e.submitter;if(!b||busy)return;var side=b.value.slice(-1),cur=get();if(cur==='a'||cur===side)return;busy=true;var before=num(side);
+  fetch(f.action,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({reaction:b.value}).toString()})
+  .then(function(){return settle(side,before,0);})
+  .then(function(after){if(before!==null&&after!==null&&(after<before||(after===before&&before>0))){clr();}else{put(side);}})
+  .catch(function(){}).then(function(){busy=false;mark();});});
+})();
+</script>
 
 <script>
 (function () {
