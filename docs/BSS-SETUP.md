@@ -286,15 +286,38 @@ npx wrangler deploy
 
 This is the lazy path. You give an AI agent (like Claude) a ready-made **master prompt** and the right access, and it sets the server up for you. You only have to make a free Cloudflare account, create a token or connect a plugin, and read the result.
 
-### What kind of AI works
+There are two ways to use an AI here. You can mix them.
 
-The AI must be able to **do things**, not only chat. It needs one of these:
+| | What the AI does | What you do |
+|---|---|---|
+| **Guide mode** (the fastest start) | Reads this guide and **walks you through every step**, one at a time, adapting to your device | Do each small step it tells you, and say "done" or ask if you are stuck |
+| **Agent mode** | Does the work **for you** (deploys, sets keys, tests) | Make a Cloudflare account, give it a token or connect a plugin, then read the result |
+
+### Fastest way: just give the AI the link to this guide
+
+You do not need anything else to start. Open your AI (Claude or any other chatbot that can open web links) and send it this:
+
+````text
+Please open this guide and help me set up my own free Blockhaven server (BSS), step by step:
+https://github.com/Mahi902/Blockhaven/blob/main/docs/BSS-SETUP.md
+(If you can't open that link, try the raw version: https://raw.githubusercontent.com/Mahi902/Blockhaven/main/docs/BSS-SETUP.md)
+
+I am not technical. First ask me which device I am using (phone, tablet or PC), whether I have a terminal, and whether I have a Cloudflare and a GitHub account. Then pick the best path from the guide for me and take me through it ONE small step at a time. Wait for me to say "done" before the next step. If I get an error, ask me what I see and help me fix it. Do not skip the keys step, and do not ask me for my passwords.
+````
+
+If your AI **cannot open links**, open the guide yourself, copy the whole text (or the path you need), and paste it into the chat with the same message.
+
+Because the AI knows you, your device and what you already did in the chat, it can adapt the steps to you and answer questions on the spot. This works even with a plain chat AI that cannot run anything. If it also has a terminal or connectors, it can do the work itself (agent mode, below).
+
+### What kind of AI works (agent mode)
+
+For the AI to do the work itself, it must be able to **do things**, not only chat. It needs one of these:
 
 | The AI has | Works? | Notes |
 |---|---|---|
 | A **shell or terminal** and internet (for example Claude Code, Claude Cowork, Codex or another coding agent on your PC, phone or in the cloud) | Yes, best | It runs the same commands as Path B or C. Needs a Cloudflare API token |
 | **Connectors / plugins / MCP tools** for Cloudflare and GitHub (a "log in and allow" button) | Yes | No tokens to copy. It uses the tools to deploy |
-| Only a chat box that cannot run anything | No | It can only explain. Use the manual paths instead |
+| Only a chat box that cannot run anything | **Guide mode only** | It cannot deploy for you, but it can open this guide and walk you through every step. See the fastest way above |
 
 If your AI's sandbox blocks `cloudflare.com`, it will say so. Then use a coding agent on your own machine, a Cloudflare connector, or a manual path.
 
@@ -346,7 +369,7 @@ You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so 
 - When the server is working, **delete the tokens** (Cloudflare: My Profile, API Tokens, three dots, **Delete**; GitHub: Settings, Developer settings, Fine-grained tokens, **Delete**). The server keeps running without them.
 - Giving full control of your accounts is a risk. That is why the tokens are narrow and short-lived.
 
-### Step F3: paste the master prompt
+### Step F3: paste the master prompt (agent mode)
 
 Copy **everything** in the box below and paste it into your AI. Then add the access it needs (connector already on, or paste the token and Account ID when it asks).
 
@@ -375,6 +398,13 @@ YOUR JOB, IN ORDER
 9. Report back in plain language: my server address WITHOUT https:// (this is what players type in the game under Always-online world), the three keys (once), and the next steps: open Blockhaven, Multiplayer, Always-online world, paste the address, type the creation key, make a world and share the invite link.
 10. Tell me how to open the admin panel: open the server address, tap the "Operational" bar 10 times quickly, then enter the admin key.
 11. Finish by reminding me to delete the Cloudflare API token (and GitHub token if used), because the server keeps working without them.
+
+HOW TO TALK TO ME
+- Take me through it. Work as a patient guide, not a lecture. Tell me what you are about to do, do it, and tell me the result in one or two sentences.
+- Anything only I can do (making the Cloudflare account, creating a token, approving a sign-in, tapping a button in a dashboard) you must explain ONE small step at a time, with the exact words on the buttons, and wait for me to say "done" before the next step. Adapt to my device (phone, tablet or PC) and to what I tell you I already did.
+- Ask me at the start which device I use and whether I already have a Cloudflare account. Do not ask for more than you need.
+- If something fails or I seem stuck, ask what I see on my screen, then fix it with me.
+- Never ask for my account passwords. Only a token or a connector sign-in.
 
 RULES
 - Do not do anything destructive or change anything outside this one Worker and the secrets above without asking me first.
