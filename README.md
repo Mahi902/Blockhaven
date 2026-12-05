@@ -121,4 +121,4 @@ Read the full guide: **[docs/MODERATION.md](docs/MODERATION.md)**
 
 ## License
 
-Multi-licensed: **BSS (`server/`) is AGPL-3.0-or-later**, the **game client is MIT**, and the **artwork is CC BY 4.0**. See [LICENSING.md](LICENSING.md).
+Blockhaven and everything in it belongs to **Mohtadi Azad Mahi**. Free for personal, non-commercial, unpublished, educational use only, with this notice and the full license kept with every copy. Not open source. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [LICENSING.md](LICENSING.md).

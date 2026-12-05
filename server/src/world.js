@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// Blockhaven (c) 2026 Mohtadi Azad Mahi. Personal-use license: see LICENSE and NOTICE.
 // The server's copy of a world, and the rules every change has to pass before anybody else sees it.
 // The rules mirror the game's own (js/world.js canPlace and friends) but are never stricter than the game, so an honest player is never refused.
 import { isInt } from './util.js';

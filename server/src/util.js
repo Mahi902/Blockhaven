@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// Blockhaven (c) 2026 Mohtadi Azad Mahi. Personal-use license: see LICENSE and NOTICE.
 // Shared helpers for the Blockhaven cloud server.
 export const PROTO = 1;
 export const RANKS = { visitor: 0, builder: 1, mod: 2, admin: 3, owner: 4 };

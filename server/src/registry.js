@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// Blockhaven (c) 2026 Mohtadi Azad Mahi. Personal-use license: see LICENSE and NOTICE.
 // The registry is a small index of every world on this server (id, name, players...). The worlds themselves live in their own Room objects;
 // this only answers "which worlds exist and which are public", so the server browser is one cheap lookup.
 import { DurableObject } from 'cloudflare:workers';

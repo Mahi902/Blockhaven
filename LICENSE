@@ -1,21 +1,42 @@
-MIT License
+BLOCKHAVEN PERSONAL USE LICENSE
+Version 1.0
 
-Copyright (c) 2026 Mohtadi Azad Mahi
+Copyright (c) 2026 Mohtadi Azad Mahi. All rights reserved, except for the limited permission written below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. OWNERSHIP
+Blockhaven belongs to Mohtadi Azad Mahi ("the Owner"). This means the vanilla game at its core and everything in this repository and everything built from it: the game client, the Blockhaven Server Software (BSS), the admin panel, all code, artwork, characters, furniture, emotes, music, text, names, design and other material made by the Owner (together, "Blockhaven"). Nothing in this license transfers ownership of any part of Blockhaven. A copy, a modified version or anything derived from Blockhaven still contains the Owner's work and still belongs, in its original parts, to the Owner.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. WHAT YOU MAY DO
+You may copy, run, study and modify Blockhaven for your own personal, non-commercial and educational use, as long as it stays unpublished (see section 4) and you follow every condition in this license. Showing your copy privately to a teacher or instructor so they can assess your learning is educational use. You may also play the official game and use the official servers exactly as the Owner offers them to the public; this license is about the source code and assets, not about playing.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. CONDITIONS THAT ALWAYS APPLY
+Every copy of Blockhaven, every part of it, and every modified version you make, must keep ALL of the following, clearly visible and unchanged:
+  (a) the copyright line "Copyright (c) 2026 Mohtadi Azad Mahi";
+  (b) the complete text of this license, in the file named LICENSE;
+  (c) the notice in the file named NOTICE, which states that the vanilla Blockhaven game and everything in it belongs to Mohtadi Azad Mahi.
+You must not remove, hide, shorten or change these. If you modify anything, you must mark clearly that it was modified and that the original is Blockhaven by Mohtadi Azad Mahi. You must not claim that you wrote Blockhaven, or suggest that the Owner made, approved or endorses your copy or changes.
+
+4. WHAT YOU MAY NOT DO
+Without the Owner's written permission, you may not:
+  (a) publish, post, upload, host, share, sell, rent, lend or distribute Blockhaven or any part of it or any modified version, in any way that anyone other than you (or an instructor under section 2) can get it. This includes public or shared repositories and forks, websites, file hosts, app stores, packages, videos or streams that show or give away the source, and servers or games that other people can use or join;
+  (b) use Blockhaven or any part of it commercially: no selling, no paid services, no ads, no donations or other income tied to it, no use in a business;
+  (c) use Blockhaven to train, fine-tune or build a competing or similar game or service for release;
+  (d) use the name "Blockhaven", the Owner's name or logos for anything of your own, other than the credit required by section 3.
+
+5. NO OTHER RIGHTS
+No license is granted under patent or trademark law, and no right is granted except as written here. Anything not clearly allowed is not allowed. To ask for permission for any other use, contact the Owner through https://github.com/mahi902.
+
+6. YOUR OWN CONTENT AND THIRD-PARTY PARTS
+Content that you create yourself (for example, a world you build, or textures you upload to your own world) stays yours. Third-party code and fonts included in this repository (for example PixiJS, jsQR, the QR code generator and the fonts in /fonts) are not covered by this license and stay under their own licenses.
+
+7. ENDING OF THIS LICENSE
+If you break any condition, your permission under this license ends automatically and you must delete all copies of Blockhaven you hold. Sections 1, 5, 8 and 9 keep applying after that.
+
+8. NO WARRANTY
+Blockhaven is provided "as is", without any warranty of any kind, express or implied, including fitness for a particular purpose and non-infringement.
+
+9. NO LIABILITY
+To the fullest extent the law allows, the Owner is not liable for any claim, damage or loss that comes from Blockhaven or from using it.
+
+10. EARLIER VERSIONS
+This license applies to versions of Blockhaven published under it. It does not take away any rights that the Owner already gave to a person for an earlier version under an earlier license.

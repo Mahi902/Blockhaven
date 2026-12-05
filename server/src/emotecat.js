@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// Blockhaven (c) 2026 Mohtadi Azad Mahi. Personal-use license: see LICENSE and NOTICE.
 // The list of emotes comes from the game itself every time (emotes/index.json plus each emote's info.txt), so a new emote
 // shows up in the admin panel without updating the server software. It is cached for a couple of minutes, and the last good
 // copy is kept if the game site is briefly unreachable.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// Blockhaven (c) 2026 Mohtadi Azad Mahi. Personal-use license: see LICENSE and NOTICE.
 // End-to-end test of the cloud server: starts `wrangler dev` (or uses SERVER_URL), then plays through joining, building, validation, moderation and persistence.
 // Run:  cd server && npm install && npm test
 import { spawn } from 'node:child_process';
