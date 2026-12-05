@@ -20,9 +20,9 @@
 <circle cx="56" cy="112.5" r="2.6" fill="#4ade80"/><circle cx="64" cy="116.5" r="2.6" fill="#fbbf24"/><polygon points="74,120.5 86,126.5 86,128.5 74,122.5" fill="#475569"/>
 <circle cx="56" cy="130.5" r="2.6" fill="#4ade80"/><circle cx="64" cy="134.5" r="2.6" fill="#fbbf24"/><polygon points="74,138.5 86,144.5 86,146.5 74,140.5" fill="#475569"/>
 <g transform="matrix(1 -.5 0 1 0 0)" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round">
-<rect x="114" y="160" width="32" height="11" rx="5.500" fill="#0f5a2a"/><rect x="114" y="157" width="32" height="11" rx="5.500" fill="url(#pg)"/><path d="M120 160 H140" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
-<rect x="114" y="178" width="32" height="11" rx="5.500" fill="#8a5400"/><rect x="114" y="175" width="32" height="11" rx="5.500" fill="url(#py)"/><path d="M120 178 H140" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
-<rect x="114" y="196" width="32" height="11" rx="5.500" fill="#7f1d1d"/><rect x="114" y="193" width="32" height="11" rx="5.500" fill="url(#pr2)"/><path d="M120 196 H140" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
+<rect x="113" y="158" width="34" height="12" rx="3.500" fill="#0f5a2a"/><rect x="113" y="155" width="34" height="12" rx="3.500" fill="url(#pg)"/><path d="M118 158.5 H142" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
+<rect x="113" y="175" width="34" height="12" rx="3.500" fill="#8a5400"/><rect x="113" y="172" width="34" height="12" rx="3.500" fill="url(#py)"/><path d="M118 175.5 H142" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
+<rect x="113" y="192" width="34" height="12" rx="3.500" fill="#7f1d1d"/><rect x="113" y="189" width="34" height="12" rx="3.500" fill="url(#pr2)"/><path d="M118 192.5 H142" stroke="#fff" stroke-width="2" opacity=".45" stroke-linecap="round"/>
 </g>
 <path d="M48 76l44 22" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
 </svg>
