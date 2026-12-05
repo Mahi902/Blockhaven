@@ -95,7 +95,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     <div class="panel stat"><small>Running for</small><b id="uptime">-</b><span id="since">&nbsp;</span></div>
     <div class="panel stat"><small>Players online</small><b id="players">-</b><span id="peakNow">&nbsp;</span></div>
     <div class="panel stat"><small>Worlds</small><b id="worlds">-</b><span id="worldsSub">&nbsp;</span></div>
-    <div class="panel stat"><small>Game version</small><b>{{CV}}</b><span>Server and game must match</span></div>
+    <div class="panel stat"><small>Version</small><b id="verLine" style="font-size:17px">Server {{CV}} &middot; Latest ...</b><span id="verSub">Server and game must match</span></div>
   </div>
 
   <h2>Live connection</h2>
@@ -213,6 +213,15 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   function push(v) { lat.push(v); if (lat.length > 60) lat.shift(); drawLive(); }
 
   // ---------- status ----------
+  (function () {
+    var CVN = '{{CV}}';
+    function newer(a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); }
+    try { fetch('https://mahi902.github.io/Blockhaven/assets.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var L = String(j.v || ''); if (!L) return;
+      $('verLine').textContent = 'Server ' + CVN + ' \u00b7 Latest ' + L;
+      $('verSub').textContent = newer(L, CVN) ? 'Out of date: the server owner needs to update it' : 'Up to date';
+    }).catch(function () {}); } catch (e) { /* offline */ }
+  })();
   function render() {
     var d = data; if (!d) return;
     $('name').textContent = d.name; document.title = d.name + ' - Blockhaven server';
