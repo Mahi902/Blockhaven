@@ -206,6 +206,12 @@ export class Room extends DurableObject {
     }
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
+    if (a === 'bannames') {   // exact, case-insensitive usernames that cannot join
+      const list = [...new Set(String(m.list || '').split(/[\n,]+/).map(x => cleanText(x, 16).trim().toLowerCase()).filter(Boolean))].slice(0, 300);
+      meta.bnames = list; this.saveMeta(); this.addLog(by, 'banned usernames', '', list.length + ' names');
+      for (const o of this.online()) if (this.badName(o.name, o.kh)) { this.send(o.ws, { t: 'closed', why: 'You were kicked: inappropriate username' }); this.drop(o.ws); try { o.ws.close(4002, 'badname'); } catch (e) { /* gone */ } }
+      return r(true, list.length ? list.length + ' banned username' + (list.length === 1 ? '' : 's') + ' saved' : 'Banned usernames cleared');
+    }
     if (a === 'welcomemsg') {   // join messages: the new-player one beats the returning-player one when both would fire
       if (typeof m.nwelcome === 'string') meta.nwelcome = cleanText(m.nwelcome, 200, '');
       if (typeof m.welcome === 'string') meta.welcome = cleanText(m.welcome, 200, '');
@@ -385,7 +391,7 @@ export class Room extends DurableObject {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
     o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
-    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; }
+    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; }
     return o;
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
@@ -393,6 +399,7 @@ export class Room extends DurableObject {
   addAct(e, name) { this.act.push({ t: Date.now(), e, name }); if (this.act.length > 100) this.act.shift(); this.actDirty = true; this.schedule(); }
   addLog(by, a, to, why) { this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true; }
 
+  badName(name, kh) { const l = this.meta && this.meta.bnames; return !!(Array.isArray(l) && l.length && kh !== this.meta.owner && l.includes(String(name || '').trim().toLowerCase())); }
   deny(ws, code, msg) { this.send(ws, { t: 'err', code, msg }); setTimeout(() => { try { ws.close(4002, code); } catch (e) { /* gone */ } }, 80); }
 
   async webSocketMessage(ws, data) {
@@ -418,6 +425,7 @@ export class Room extends DurableObject {
     const kh = await sha256hex(m.key);
     if (!this.meta || !this.sess.has(ws)) return;
     const name = cleanText(m.name, 16, 'Guest'), look = cleanLook(m.look), now = Date.now();
+    if (this.badName(name, kh)) return this.deny(ws, 'badname', 'You were kicked: inappropriate username. Pick a different name and try again.');
     const ban = [...this.sql.exec('SELECT * FROM bans WHERE kh=?', kh)][0];
     if (ban) { this.send(ws, { t: 'ban', why: ban.why || '' }); setTimeout(() => { try { ws.close(4003, 'banned'); } catch (e) { /* gone */ } }, 80); return; }
     let mem = this.member(kh); const isOwner = kh === meta.owner;
@@ -557,6 +565,7 @@ export class Room extends DurableObject {
     if (!s.bk.prof.take()) return;
     const name = cleanText(m.name, 16, s.name), look = cleanLook(m.look) || s.look;
     if (name === s.name && JSON.stringify(look) === JSON.stringify(s.look)) return;
+    if (this.badName(name, s.kh)) { this.send(s.ws, { t: 'closed', why: 'You were kicked: inappropriate username' }); this.addAct('kick', name); this.drop(s.ws); try { s.ws.close(4002, 'badname'); } catch (e) { /* gone */ } return; }
     s.name = name; s.look = look; this.keep(s);
     this.sql.exec('UPDATE members SET name=? WHERE kh=?', name, s.kh);
     this.bcast({ t: 'prof', id: s.id, name, look }, s.ws); this.syncStaff();
