@@ -7,6 +7,7 @@ Blockhaven uses three licenses, each matched to what it covers. Copyright (c) 20
 | **Blockhaven Server Software (BSS)**: the Cloudflare worker, world rooms, admin panel and server tests | `server/` | **AGPL-3.0-or-later**, see [`server/LICENSE`](server/LICENSE) |
 | **The game client**: the code that runs in the player's browser | `index.html`, `play.html`, `invite.html`, `js/`, `css/`, `sw.js`, `tools/` and everything not listed in another row | **MIT**, see [`LICENSE`](LICENSE) |
 | **Artwork and media**: furniture, characters, emotes, images, music and trailer material | `furniture/`, `characters/`, `emotes/`, `img/`, `vid/`, `docs/readme/` | **CC BY 4.0**, see [`LICENSE-ASSETS`](LICENSE-ASSETS) |
+| **Third-party libraries** (PixiJS, jsQR, QR code generator) | `js/vendor/` | Their own licenses; they are not relicensed here |
 | **Fonts** | `fonts/` | Their own licenses, see [`fonts/LICENSE-fonts.txt`](fonts/LICENSE-fonts.txt) |
 
 ## In plain words
