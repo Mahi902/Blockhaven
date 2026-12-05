@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Blockhaven cloud server - the front door. Deployed to Cloudflare Workers; every world is a Durable Object (room.js).
 //   GET  /               the server's status page (name, players, graphs, how to join)
 //   GET  /api/status     the numbers behind that page

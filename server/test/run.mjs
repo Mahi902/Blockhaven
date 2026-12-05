@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // End-to-end test of the cloud server: starts `wrangler dev` (or uses SERVER_URL), then plays through joining, building, validation, moderation and persistence.
 // Run:  cd server && npm install && npm test
 import { spawn } from 'node:child_process';

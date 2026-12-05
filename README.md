@@ -116,3 +116,9 @@ Read the full guide: **[docs/MODERATION.md](docs/MODERATION.md)**
   <a href="https://github.com/mahi902"><img src="docs/readme/pill1.svg" alt="mahi902" height="56"></a>
   <a href="https://mahi902.github.io/Blockhaven/"><img src="docs/readme/pill3.svg" alt="Play now" height="56"></a>
 </div>
+
+---
+
+## License
+
+Multi-licensed: **BSS (`server/`) is AGPL-3.0-or-later**, the **game client is MIT**, and the **artwork is CC BY 4.0**. See [LICENSING.md](LICENSING.md).

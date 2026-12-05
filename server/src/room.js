@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // One Blockhaven world = one Durable Object. It owns the world: it keeps it in memory, saves it to its own SQLite storage,
 // checks every change a player sends, and relays what is allowed to everybody else in the room.
 import { DurableObject } from 'cloudflare:workers';

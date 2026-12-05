@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Banned words and phrases for a world's chat. Matching ignores upper and lower case.
 // If the banned parts are less than 40% of the message, only those characters turn into #.
 // From 40% up, the whole message becomes #.
