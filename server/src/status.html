@@ -89,7 +89,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 </div></div>
 
 <div class="wrap">
-  <div class="panel stat" id="verCard" style="margin-bottom:14px"><small>Blockhaven version</small><b id="verLine" style="font-size:20px">Server {{CV}} &middot; Latest ...</b><span id="verSub">Checking for the latest version...</span></div>
+  <div class="panel stat" id="verCard" style="margin-bottom:14px"><small>Blockhaven version</small><b id="verLine" style="font-size:20px">{{CV}}</b><span id="verSub">&nbsp;</span></div>
   <div class="grid stats">
     <div class="panel stat"><small>Created by</small><b id="creator">-</b><span>The person who runs this server</span></div>
     <div class="panel stat"><small>Server admins</small><b id="admins">-</b><span>Can manage this server</span></div>
@@ -218,8 +218,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     function newer(a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); }
     try { fetch('https://mahi902.github.io/Blockhaven/assets.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       var L = String(j.v || ''); if (!L) return;
-      $('verLine').textContent = 'Server ' + CVN + ' \u00b7 Latest ' + L;
-      $('verSub').textContent = newer(L, CVN) ? 'Out of date: the server owner needs to update it' : 'Up to date';
+      $('verSub').textContent = newer(L, CVN) ? 'Outdated (latest version ' + L + ')' : 'Up to date';
     }).catch(function () {}); } catch (e) { /* offline */ }
   })();
   function render() {
