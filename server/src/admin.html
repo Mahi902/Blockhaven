@@ -47,6 +47,22 @@ body.lk .tools,body.lk #wlist{display:none}body.lk #lockui{display:flex}
 .lhint{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;color:#64748b;animation:nudge 1.4s ease-in-out infinite}
 @keyframes nudge{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
 #boot{position:fixed;inset:0;z-index:99;background:#0b0f19;display:flex;align-items:center;justify-content:center}.bootlogo{width:clamp(84px,18vw,128px);height:auto;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}
+@keyframes shk{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.gate2{display:flex;justify-content:center;padding:7vh 0 4vh;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.gate2 input{-webkit-user-select:text;user-select:text}
+.gcard2{width:100%;max-width:380px;padding:30px 28px 26px;text-align:center;background:linear-gradient(var(--p1),var(--p2));border:3px solid var(--line);border-radius:14px;box-shadow:0 4px 0 var(--line),inset 0 2px 0 rgba(255,255,255,.08)}
+.gcard2.shake{animation:shk .3s}
+.gico{width:52px;height:52px;margin:0 auto 14px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#0b1220;border:2px solid #334155;color:var(--yellow)}.gico svg{width:26px;height:26px}
+.gcard2 h3{margin:0 0 6px;font:700 20px Fredoka,sans-serif;color:var(--txt)}
+.gsub{margin:0 0 20px;font-size:13px;line-height:1.5;color:var(--mut)}
+.hold2{position:relative;display:block;width:100%;height:50px;border:2px solid #334155;border-radius:12px;background:#0b1220;color:#cbd5e1;font:600 15px Fredoka,sans-serif;cursor:pointer;overflow:hidden;touch-action:none;padding:0;transition:border-color .15s}
+.hold2:hover,.hold2.holding{border-color:#64748b}.hold2:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.hold2 .hfill{position:absolute;left:0;top:0;bottom:0;width:calc(var(--p,0)*100%);background:linear-gradient(90deg,rgba(248,113,113,.35),rgba(248,113,113,.6))}
+.hold2 .hlab{position:relative;pointer-events:none}.hold2.holding .hlab{color:#fff}
+.ghint{margin-top:10px;font-size:12px;color:#64748b}
+.glab{display:block;margin:0 0 6px;text-align:left;font:600 12px Fredoka,sans-serif;color:var(--mut)}
+.gcard2 .inp{width:100%;margin-bottom:14px}
+.grow{display:flex;gap:8px;justify-content:center}
 .sk{display:block;border-radius:6px;color:transparent;background:linear-gradient(90deg,#1e293b 25%,#2e3d57 50%,#1e293b 75%);background-size:220% 100%;animation:shim 1.3s linear infinite}
 @keyframes shim{to{background-position:-220% 0}}
 .skrow{display:grid;grid-template-columns:1.4fr 1fr 1fr .6fr .8fr 1.2fr .8fr;gap:14px;align-items:center;padding:9px 8px;border-bottom:1px solid #1e293b}.skrow:last-child{border-bottom:0}
@@ -103,22 +119,6 @@ tr.off td:first-child b{color:var(--mut)}
 #mpick{margin-top:10px}
 aside>*{min-width:270px}body.sc aside{width:0;border-right-color:transparent}
 #bSide{min-width:34px}
-.gate{position:relative;min-height:460px;border-radius:14px;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.gate *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.gate .blurred{filter:blur(16px) brightness(.55) saturate(.7);pointer-events:none;max-height:640px;overflow:hidden}
-.gate .veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(127,29,29,.28),rgba(15,23,42,.72));backdrop-filter:blur(4px);padding:16px}
-.gcard{background:linear-gradient(var(--p1),var(--p2));color:var(--txt);border:3px solid #7f1d1d;border-radius:16px;box-shadow:0 5px 0 var(--line),0 0 0 1px rgba(248,113,113,.25),inset 0 2px 0 rgba(255,255,255,.08);padding:20px 26px;text-align:center;max-width:380px;width:100%}
-.gcard h3{margin:0 0 6px;color:var(--red);font:700 20px Fredoka,sans-serif}.gcard p{margin:0 0 14px;font-size:13px;color:var(--mut)}
-.hold{--p:0;position:relative;width:132px;height:132px;border-radius:50%;margin:0 auto 12px;border:0;padding:0;cursor:pointer;background:conic-gradient(#ef4444 calc(var(--p)*360deg),#334155 0);box-shadow:0 5px 0 var(--line);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s;outline:none}
-.hold::before{content:"";position:absolute;inset:11px;border-radius:50%;background:linear-gradient(#1e293b,#0f172a);box-shadow:inset 0 3px 0 rgba(255,255,255,.07)}
-.hold span{position:relative;font:700 20px Fredoka,sans-serif;color:var(--mut);letter-spacing:.5px;pointer-events:none}
-.hold:focus-visible{box-shadow:0 0 0 3px var(--yellow),0 5px 0 var(--line)}
-.hold.holding{transform:scale(.94);animation:throb .45s ease-in-out infinite}
-.hold.holding span{color:var(--red)}
-@keyframes throb{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.55),0 3px 0 var(--line)}50%{box-shadow:0 0 0 14px rgba(239,68,68,0),0 3px 0 var(--line)}}
-.gbar{height:8px;border-radius:5px;background:#334155;overflow:hidden;margin-bottom:6px}.gbar i{display:block;height:100%;width:calc(var(--p,0)*100%);background:#ef4444}
-.gcard .inp{width:100%;margin-bottom:10px;text-align:center;-webkit-user-select:text;user-select:text}
-.gcard.shake{animation:shk .35s}@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 input[type=file]{flex:1;min-width:230px;max-width:100%;padding:8px 10px;border:2px dashed #475569;border-radius:12px;background:repeating-linear-gradient(135deg,rgba(56,189,248,.05) 0 10px,transparent 10px 20px),#020617;color:var(--mut);font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
 input[type=file]:hover,input[type=file]:focus-visible{border-color:var(--blue);color:var(--txt);outline:none}
 input[type=file]:valid{border-style:solid}
@@ -517,7 +517,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
   }
   function tGate(d) {
-    return '<div class="gate"><div class="blurred" inert aria-hidden="true">' + tSettings(d) + '</div><div class="veil"><div class="gcard" id="gcard"><h3>Owner area</h3><div id="gstep"><p>This area is hidden. Press and hold the button for three seconds to continue.</p><button class="hold" id="holdbtn" type="button"><span>HOLD</span></button><div class="gbar"><i id="gbar"></i></div></div></div></div></div>';
+    return '<div class="gate2"><div class="gcard2" id="gcard"><div class="gico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div><h3>Owner area</h3><p class="gsub">Recovery keys, world size and other destructive actions live here.</p><div id="gstep"><button class="hold2" id="holdbtn" type="button"><span class="hfill"></span><span class="hlab">Hold to continue</span></button><div class="ghint">Keep holding for 3 seconds</div></div></div></div>';
   }
   function tSettings(d) {
     var i = d.info, cands = d.members.filter(function (x) { return x.role !== 'owner'; });
@@ -731,7 +731,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function keyStep() {
     var st = $('gstep'); if (!st) return;
-    st.innerHTML = '<p>Type the server owner key to open this area.</p><input class="inp" id="gkey" type="password" autocomplete="off" placeholder="Server owner key"><div class="row" style="justify-content:center"><button class="btn" id="gok" type="button">Unlock</button><button class="btn sm" id="gcancel" type="button">Cancel</button></div>';
+    st.innerHTML = '<label class="glab" for="gkey">Server owner key</label><input class="inp" id="gkey" type="password" autocomplete="off" placeholder="Enter the key"><div class="grow"><button class="btn" id="gok" type="button">Unlock</button><button class="btn sm" id="gcancel" type="button">Cancel</button></div>';
     $('gkey').focus();
   }
   function tryUnlock() {
@@ -741,7 +741,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }).catch(function (e) { btn.disabled = false; toast(e.message, false); var c = $('gcard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } $('gkey').select(); });
   }
   $('main').addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#holdbtn')) { e.preventDefault(); holdStart(); } });
-  ['selectstart', 'dragstart', 'contextmenu'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('.gate') && e.target.id !== 'gkey') e.preventDefault(); }); });
+  ['selectstart', 'dragstart', 'contextmenu'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('.gate2') && e.target.id !== 'gkey' && e.target.id !== 'gcard') e.preventDefault(); }); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (HD.t0 && (ev !== 'pointerleave' || (e.target.closest && e.target.closest('#holdbtn')))) holdStop(); }, true); });
   document.addEventListener('pointerup', function () { if (HD.t0) holdStop(); });
   $('main').addEventListener('keydown', function (e) { if (e.target.id === 'holdbtn' && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } if (e.target.id === 'gkey' && e.key === 'Enter') tryUnlock(); });
