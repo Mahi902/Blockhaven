@@ -206,6 +206,11 @@ export class Room extends DurableObject {
     }
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
+    if (a === 'welcomemsg') {   // join messages: the new-player one beats the returning-player one when both would fire
+      if (typeof m.nwelcome === 'string') meta.nwelcome = cleanText(m.nwelcome, 200, '');
+      if (typeof m.welcome === 'string') meta.welcome = cleanText(m.welcome, 200, '');
+      this.saveMeta(); this.addLog(by, 'welcome messages'); return r(true, 'Welcome messages saved');
+    }
     if (a === 'musicvol') { const v = Math.min(0.4, Math.max(0.1, Number(m.v))); if (!Number.isFinite(v)) return r(false, 'Pick a volume between 10% and 40%'); meta.musicVol = Math.round(v * 100) / 100; this.saveMeta(); this.addLog(by, 'music volume ' + Math.round(v * 100) + '%'); this.pushSettings(); return r(true, 'Default music volume is ' + Math.round(v * 100) + '%'); }
     if (a === 'musicdel') { this.sql.exec('DELETE FROM music'); meta.music = null; this.saveMeta(); this.addLog(by, 'remove music'); this.pushSettings(); return r(true, 'Background music removed'); }
     if (a === 'music') {
@@ -380,7 +385,7 @@ export class Room extends DurableObject {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
     o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
-    if (admin) o.invite = m.invite;
+    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; }
     return o;
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
@@ -416,6 +421,7 @@ export class Room extends DurableObject {
     const ban = [...this.sql.exec('SELECT * FROM bans WHERE kh=?', kh)][0];
     if (ban) { this.send(ws, { t: 'ban', why: ban.why || '' }); setTimeout(() => { try { ws.close(4003, 'banned'); } catch (e) { /* gone */ } }, 80); return; }
     let mem = this.member(kh); const isOwner = kh === meta.owner;
+    const firstJoin = !mem || !!mem.pend;   // never actually been inside before
     const role = isOwner ? 'owner' : (mem && !mem.pend ? mem.role : null), rank = rankOf(role || 'visitor');
     if (rank < 2) {
       const noteAttempt = () => { if (mem) this.sql.exec('UPDATE members SET name=?, seen=? WHERE kh=?', name, now, kh); else this.sql.exec('INSERT INTO members (kh, name, role, seen, first, pend) VALUES (?, ?, ?, ?, ?, 1)', kh, name, 'visitor', now, now); this.syncStaff(); };
@@ -433,6 +439,7 @@ export class Room extends DurableObject {
     Object.assign(s, { state: 'in', id: 'p' + (this.seq++).toString(36), kh, kid: kidOf(kh), name, look, role: finalRole, muted: !!(mem && mem.muted), joined: now, np: true, x: 0, y: 0, dir: 'down', mv: false, seat: null, lock: null, emote: null });
     this.keep(s); this.elect();
     this.send(ws, { t: 'welcome', id: s.id, role: s.role, room: this.infoOf(rankOf(s.role) >= 3), leader: this.leaderId, players: this.online().filter(o => o !== s).map(o => this.pub(o)), world: this.world.snapshot(this.meta.nextId), night: !!meta.night, weather: meta.weather, wind: this.wind, npc: this.npc, ids: this.grant(), cv: CV });
+    { const wm = (firstJoin && meta.nwelcome) ? meta.nwelcome : meta.welcome; if (wm) this.send(ws, { t: 'sys', text: 'Server: ' + wm }); }   // New Player Welcome Message > Welcome Message: only one is ever sent
     this.addAct('join', name);
     this.bcast({ t: 'join', p: this.pub(s) }, ws);
     this.syncStaff(); this.touchRegistry(); this.schedule(); this.timers();
