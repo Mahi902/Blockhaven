@@ -454,7 +454,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     h += '<h3>Banned players (' + d.bans.length + ')</h3><div class="panel">' + (d.bans.length ? '<table><tr><th>Player</th><th>Reason</th><th>By</th><th>When</th><th></th></tr>' + d.bans.map(function (b) {
       return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table><div style="margin-top:8px"><button class="btn sm red" data-a="unbanall" type="button">Lift every ban</button></div>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
     h += '<h3>Banned usernames</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Usernames that are not allowed in this world. If a player\'s username is exactly one of these (capital letters do not matter), they are kicked straight away with an inappropriate username notice and cannot join. One per line.</div>' +
-       '<textarea class="inp" id="bnmsg" rows="5" maxlength="6000" placeholder="One username per line" style="width:100%;resize:vertical">' + esc((i.bnames || []).join('\n')) + '</textarea>' +
+       '<textarea class="inp" id="bnmsg" rows="5" maxlength="6000" placeholder="One username per line" style="width:100%;resize:vertical">' + esc((d.info.bnames || []).join('\n')) + '</textarea>' +
        '<div class="row" style="margin-top:10px"><button class="btn" data-a="bannames" type="button">Save banned usernames</button></div></div>';
     return h;
   }
