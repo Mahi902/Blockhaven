@@ -121,6 +121,7 @@ table{width:100%;border-collapse:collapse}
 th{text-align:left;font:600 12px Fredoka,sans-serif;color:var(--mut);padding:6px 8px;border-bottom:2px solid #334155}
 td{padding:7px 8px;border-bottom:1px solid #1e293b;vertical-align:middle}
 tr.off td:first-child b{color:var(--mut)}
+.oldv{border-color:var(--yellow);margin-bottom:12px}.oldv b{color:var(--yellow)}.oldv ol{margin:6px 0 0 20px;padding:0}.oldv code{background:#020617;padding:1px 6px;border-radius:5px}
 .badge{display:inline-block;border-radius:6px;padding:0 8px;font:700 12px Fredoka,sans-serif;background:#334155;color:#e2e8f0}
 .badge.owner{background:#f59e0b;color:#3b2300}.badge.admin{background:#c084fc;color:#2e1065}.badge.mod{background:#38bdf8;color:#06293d}.badge.builder{background:#4ade80;color:#052e16}
 .badge.warn{background:#f87171;color:#450a0a}
@@ -182,6 +183,13 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
+  var CV = '{{CV}}', LATEST = '';
+  function vNewer(a, b) { a = String(a).split('.').map(Number); b = String(b).split('.').map(Number); return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) > (b[1] || 0)); }
+  function oldBanner() {
+    if (!LATEST || !vNewer(LATEST, CV)) return '';
+    return '<div class="panel oldv"><b>This server is out of date</b><div>It runs Blockhaven ' + CV + ' but the game is now ' + LATEST + '. Players see a warning when they join, and newer furniture cannot be placed until you update.</div><ol><li>On your computer, open the Blockhaven folder and run <code>git pull</code>.</li><li>Run <code>cd server</code>, then <code>npm install</code>.</li><li>Run <code>npx wrangler deploy</code> (same Cloudflare account as before, so it replaces this server).</li><li>Reload this page. Your worlds and secrets stay as they are.</li></ol></div>';
+  }
+  try { fetch('https://mahi902.github.io/Blockhaven/assets.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { LATEST = String(j.v || ''); if (oldBanner() && !S.sel && !S.creating && !S.searching && S.d === null && $('main')) drawOverview(); }).catch(function () {}); } catch (e) { /* offline */ }
   var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -271,7 +279,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function drawOverviewRaw() {
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
-    $('main').innerHTML = '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
+    $('main').innerHTML = oldBanner() + '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
       '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
       '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
         return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
@@ -428,7 +436,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tOverview(d) {
     var i = d.info, b = d.build, pa = perfAvg(d.perf || { players: [] });
     var flagsHtml = (i.locked ? '<span class="badge warn">Locked</span>' : '') + (i.frozen ? '<span class="badge warn">Building frozen</span>' : '') + (i.wl ? '<span class="badge">Player list on</span>' : '');
-    return '<div class="row acts"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
+    return oldBanner() + '<div class="row acts"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
       '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>' + (flagsHtml ? '<div class="row" style="margin-bottom:10px">' + flagsHtml + '</div>' : '') +
       '<div class="cards"><div class="panel"><small>Online</small><b>' + i.players + ' / ' + i.max + '</b></div><div class="panel"><small>Known players</small><b>' + d.members.length + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + '</b></div><div class="panel"><small>Furniture</small><b>' + nf(b.items) + '</b></div><div class="panel"><small>Average fps</small><b' + (pa ? ' style="color:' + fpsCol(pa.avg) + '"' : '') + '>' + (pa ? pa.avg : '-') + '</b></div><div class="panel"><small>Banned</small><b>' + d.bans.length + '</b></div>' + annCards(cur() || { public: i.public, created: i.created }) + '</div>' + storyHtml(story(d));
   }
