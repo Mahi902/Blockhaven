@@ -123,7 +123,7 @@ export class Room extends DurableObject {
     const m = this.meta, W = this.world, on = new Map(this.online().map(o => [o.kh, o]));
     const members = [...this.sql.exec('SELECT kh, name, role, seen, first, muted, wl, pend FROM members ORDER BY seen DESC LIMIT 500')].map(r => {
       const o = on.get(r.kh);
-      return { k: kidOf(r.kh), name: r.name, role: r.kh === m.owner ? 'owner' : r.role, seen: r.seen, first: r.first, muted: !!r.muted, wl: !!r.wl, pend: !!r.pend, online: !!o, x: o ? Math.floor(o.x / TILE) : null, y: o ? Math.floor(o.y / TILE) : null, joined: o ? o.joined : null, emote: o && o.emote ? o.emote.id : null, emoteWith: o && o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null };
+      return { k: kidOf(r.kh), name: r.name, role: r.kh === m.owner ? 'owner' : r.role, seen: r.seen, first: r.first, muted: !!r.muted, wl: !!r.wl, pend: !!r.pend, frozen: !!(((m.restr || {})[r.kh] || {}).fz), bound: ((m.restr || {})[r.kh] || {}).bd || null, online: !!o, x: o ? Math.floor(o.x / TILE) : null, y: o ? Math.floor(o.y / TILE) : null, joined: o ? o.joined : null, emote: o && o.emote ? o.emote.id : null, emoteWith: o && o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null };
     });
     const bans = [...this.sql.exec('SELECT kh, name, why, at, by FROM bans ORDER BY at DESC LIMIT 200')].map(r => ({ k: kidOf(r.kh), name: r.name, why: r.why, at: r.at, by: r.by }));
     const types = {}; for (const it of W.items.values()) types[it.type] = (types[it.type] || 0) + 1;
@@ -310,6 +310,28 @@ export class Room extends DurableObject {
         const on = !!m.on; this.sql.exec('UPDATE members SET muted=? WHERE kh=?', on ? 1 : 0, mem.kh);
         if (s) { s.muted = on; this.keep(s); this.bcast({ t: 'mute', id: s.id, on }); this.send(s.ws, { t: 'sys', text: on ? 'You were muted' : 'You can chat again' }); }
         this.addLog(by, on ? 'mute' : 'unmute', name); this.syncStaff(); return r(true, name + (on ? ' was muted' : ' can chat again'));
+      }
+      case 'pfreeze': {   // freeze a player on the exact spot they stand on now
+        const on = !!m.on; this.meta.restr = this.meta.restr || {}; const cur = this.meta.restr[mem.kh] || {};
+        if (on) { if (!s) return r(false, name + ' is not online'); cur.fz = { x: s.x, y: s.y }; s.mv = false; this.posDirty.add(s); this.flushPositions(); this.send(s.ws, { t: 'snap', x: s.x, y: s.y }); this.send(s.ws, { t: 'sys', text: 'You were frozen by the server' }); }
+        else { delete cur.fz; if (s) this.send(s.ws, { t: 'sys', text: 'You can move again' }); }
+        if (cur.fz || cur.bd) this.meta.restr[mem.kh] = cur; else delete this.meta.restr[mem.kh];
+        this.saveMeta(); this.addLog(by, on ? 'freeze' : 'unfreeze', name); this.syncStaff(); return r(true, name + (on ? ' was frozen where they stand' : ' can move again'));
+      }
+      case 'pbound': {   // keep a player inside a box of tiles: left, top, right, bottom
+        this.meta.restr = this.meta.restr || {}; const cur = this.meta.restr[mem.kh] || {};
+        if (m.clear) { delete cur.bd; if (s) this.send(s.ws, { t: 'sys', text: 'Your movement area was removed' }); }
+        else {
+          const W0 = this.world, v = [m.x1, m.y1, m.x2, m.y2].map(n => Math.floor(Number(n)));
+          if (v.some(n => !Number.isFinite(n))) return r(false, 'Give four numbers: left, top, right, bottom');
+          const x1 = Math.min(v[0], v[2]), x2 = Math.max(v[0], v[2]), y1 = Math.min(v[1], v[3]), y2 = Math.max(v[1], v[3]);
+          if (!W0.inBounds(x1, y1) || !W0.inBounds(x2, y2)) return r(false, 'The box must be on the map (0 to ' + (W0.w - 1) + ' across, 0 to ' + (W0.h - 1) + ' down)');
+          cur.bd = { x1, y1, x2, y2 };
+          if (s) { s.x = Math.min(Math.max(s.x, x1 * TILE), (x2 + 1) * TILE - 1); s.y = Math.min(Math.max(s.y, y1 * TILE), (y2 + 1) * TILE - 1); this.send(s.ws, { t: 'snap', x: s.x, y: s.y }); this.posDirty.add(s); this.flushPositions(); this.send(s.ws, { t: 'sys', text: 'You can only move inside a limited area' }); }
+        }
+        if (cur.fz || cur.bd) this.meta.restr[mem.kh] = cur; else delete this.meta.restr[mem.kh];
+        this.saveMeta(); this.addLog(by, m.clear ? 'remove boundary' : 'boundary', name, m.clear ? '' : [cur.bd.x1, cur.bd.y1, cur.bd.x2, cur.bd.y2].join(',')); this.syncStaff();
+        return r(true, m.clear ? name + ' is free to roam again' : name + ' is kept inside ' + cur.bd.x1 + ', ' + cur.bd.y1 + ' to ' + cur.bd.x2 + ', ' + cur.bd.y2);
       }
       case 'tell': { const text = cleanText(m.text, 200); if (!text) return r(false, 'Write a message first'); if (!s) return r(false, name + ' is not online'); this.send(s.ws, { t: 'sys', text: 'Server: ' + text }); this.addLog(by, 'message', name, text); return r(true, 'Sent to ' + name); }
       case 'rename': {
@@ -534,6 +556,13 @@ export class Room extends DurableObject {
     const W = this.world.w * TILE, H = this.world.h * TILE;
     s.x = num(m.x, 0, W, s.x); s.y = num(m.y, 0, H, s.y);
     s.dir = DIRS.includes(m.dir) ? m.dir : 'down'; s.mv = !!m.mv; s.np = false;
+    const rs = this.meta && this.meta.restr && this.meta.restr[s.kh];   // admin freeze / boundary box
+    if (rs && (rs.fz || rs.bd)) {
+      const ox = s.x, oy = s.y;
+      if (rs.fz) { s.x = rs.fz.x; s.y = rs.fz.y; }
+      else { s.x = Math.min(Math.max(s.x, rs.bd.x1 * TILE), (rs.bd.x2 + 1) * TILE - 1); s.y = Math.min(Math.max(s.y, rs.bd.y1 * TILE), (rs.bd.y2 + 1) * TILE - 1); }
+      if (s.x !== ox || s.y !== oy) { if (rs.fz) s.mv = false; const nw = Date.now(); if (!s.snapAt || nw - s.snapAt > 100) { s.snapAt = nw; this.send(s.ws, { t: 'snap', x: s.x, y: s.y }); } }
+    }
     s.seat = this.small(m.seat, 400); s.lock = m.lock && typeof m.lock === 'object' && typeof m.lock.anim === 'string' ? { anim: cleanText(m.lock.anim, 30) } : null;
     const e = m.emote, prevE = s.emote; s.emote = null;
     if (e && typeof e.id === 'string' && this.emoteBanned(e.id)) { if (!s.emoNote || Date.now() - s.emoNote > 3000) { s.emoNote = Date.now(); this.send(s.ws, { t: 'sys', text: 'That emote is banned in this world' }); } }

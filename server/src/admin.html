@@ -143,6 +143,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 .w{padding:6px 0;display:flex;justify-content:center;border-top:0}.w b,.w span,.w i{display:none}.w .ltr{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#334155;color:#f1f5f9}.w.sel{box-shadow:none;background:none}.w.sel .ltr{background:var(--blue);color:#06293d;outline:3px solid var(--yellow)}.w:hover .ltr{background:#475569}.w.sel:hover .ltr{background:var(--blue)}
 #wnav{width:54px;padding:8px 5px}#wnav button{justify-content:center;padding:10px 0}#wnav .lb{display:none}}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
+.pact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
 </style>
 </head>
 <body>
@@ -165,7 +166,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 (function () {
   var HOST = '{{HOST}}', KEY = ''; try { KEY = sessionStorage.getItem('bhk') || ''; } catch (e) {}
   var $ = function (i) { return document.getElementById(i); };
-  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -434,13 +435,17 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function tPlayers(d) {
     var m = d.members.slice().sort(function (a, b) { return (b.online - a.online) || (b.seen - a.seen); }), on = m.filter(function (x) { return x.online; }).length;
-    var h = '<div class="panel scroll"><div class="mut" style="margin-bottom:6px">' + on + ' online, ' + m.length + ' known players. Server admin can set roles up to World Admin.</div><table><tr><th>Player</th><th>Role</th><th>Status</th><th>Actions</th></tr>' + m.map(function (x) {
+    var h = '<div class="panel scroll"><div class="mut" style="margin-bottom:6px">' + on + ' online, ' + m.length + ' known players. Server admin can set roles up to World Admin. Press Manage to open a player\'s actions.</div><table><tr><th>Player</th><th>Role</th><th>Status</th><th></th></tr>' + m.map(function (x) {
       var own = x.role === 'owner', st = x.online ? '<span class="dot on"></span>Online &middot; tile ' + x.x + ', ' + x.y + ' &middot; joined ' + ago(x.joined) + (x.emote ? ' &middot; <span class="badge ' + (x.emoteWith ? 'duo' : 'emo') + '">' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : '') + '</span>' : '') : '<span class="dot"></span>Seen ' + ago(x.seen);
-      var k = esc(x.k), acts = own ? '<span class="mut">World owner</span>' : '<select class="inp" data-role="' + k + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select> ' +
-        '<button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button> ' +
-        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button> <button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button> <button class="btn sm blue" data-a="tp" data-k="' + k + '" type="button">TP</button> ' : '') +
-        '<button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button> <button class="btn sm" data-a="rename" data-k="' + k + '" type="button">Rename</button> <button class="btn sm" data-a="' + (x.wl ? 'wlrem' : 'wladd') + '" data-k="' + k + '" type="button">' + (x.wl ? 'Unallow' : 'Allow') + '</button> <button class="btn sm red" data-a="forget" data-k="' + k + '" type="button">Forget</button>';
-      return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + (x.wl ? ' <span class="badge">allowed</span>' : '') + '<br><span class="mut" style="font-size:11px">' + k + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td>' + acts + '</td></tr>';
+      var k = esc(x.k), open = !!S.po[x.k], bd = x.bound;
+      var acts = own ? '<span class="mut">World owner</span>' : '<div class="pact"><select class="inp" data-role="' + k + '" style="padding:2px 6px">' + ROLES.map(function (r) { return '<option' + (r === x.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
+        '<button class="btn sm blue" data-a="mute" data-k="' + k + '" data-on="' + (x.muted ? 0 : 1) + '" type="button">' + (x.muted ? 'Unmute' : 'Mute') + '</button>' +
+        (x.online ? '<button class="btn sm gold" data-a="kick" data-k="' + k + '" type="button">Kick</button><button class="btn sm blue" data-a="tell" data-k="' + k + '" type="button">Tell</button><button class="btn sm blue" data-a="tp" data-k="' + k + '" type="button">TP</button>' : '') +
+        (x.online || x.frozen ? '<button class="btn sm ' + (x.frozen ? 'gold' : 'blue') + '" data-a="pfreeze" data-k="' + k + '" data-on="' + (x.frozen ? 0 : 1) + '" type="button">' + (x.frozen ? 'Unfreeze' : 'Freeze here') + '</button>' : '') +
+        '<button class="btn sm blue" data-a="pbound" data-k="' + k + '" type="button">' + (bd ? 'Change boundary' : 'Set boundary') + '</button>' + (bd ? '<button class="btn sm" data-a="pboundclear" data-k="' + k + '" type="button">Remove boundary</button>' : '') +
+        '<button class="btn sm red" data-a="ban" data-k="' + k + '" type="button">Ban</button><button class="btn sm" data-a="rename" data-k="' + k + '" type="button">Rename</button><button class="btn sm" data-a="' + (x.wl ? 'wlrem' : 'wladd') + '" data-k="' + k + '" type="button">' + (x.wl ? 'Unallow' : 'Allow') + '</button><button class="btn sm red" data-a="forget" data-k="' + k + '" type="button">Forget</button></div>';
+      return '<tr class="' + (x.online ? '' : 'off') + '"><td><b>' + esc(x.name) + '</b>' + (x.muted ? ' <span class="badge warn">muted</span>' : '') + (x.frozen ? ' <span class="badge warn">frozen</span>' : '') + (bd ? ' <span class="badge">boxed ' + bd.x1 + ',' + bd.y1 + ' to ' + bd.x2 + ',' + bd.y2 + '</span>' : '') + (x.pend ? ' <span class="badge">waiting</span>' : '') + (x.wl ? ' <span class="badge">allowed</span>' : '') + '<br><span class="mut" style="font-size:11px">' + k + '</span></td><td>' + badge(x.role) + '</td><td>' + st + '</td><td style="text-align:right"><button class="btn sm' + (open ? ' gold' : '') + '" data-a="ptoggle" data-k="' + k + '" type="button" aria-expanded="' + open + '">Manage ' + (open ? '&#9652;' : '&#9662;') + '</button></td></tr>' +
+        (open ? '<tr class="' + (x.online ? '' : 'off') + '"><td colspan="4" style="background:#0f172a">' + acts + '</td></tr>' : '');
     }).join('') + '</table></div>';
     h += '<h3>Banned players (' + d.bans.length + ')</h3><div class="panel">' + (d.bans.length ? '<table><tr><th>Player</th><th>Reason</th><th>By</th><th>When</th><th></th></tr>' + d.bans.map(function (b) {
       return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table><div style="margin-top:8px"><button class="btn sm red" data-a="unbanall" type="button">Lift every ban</button></div>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
@@ -730,6 +735,10 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), k = b.getAttribute('data-k'), on = b.getAttribute('data-on') === '1', ty = b.getAttribute('data-t');
     if (a === 'wsay') { var m = $('wmsg'); say(S.sel, m.value); m.value = ''; return; }
     if (a === 'lock' || a === 'freeze' || a === 'wl' || a === 'night') return act({ a: a, on: on });
+    if (a === 'ptoggle') { S.po[k] = !S.po[k]; if (!S.po[k]) delete S.po[k]; return drawTab(); }
+    if (a === 'pfreeze') return act({ a: 'pfreeze', k: k, on: on });
+    if (a === 'pboundclear') return act({ a: 'pbound', k: k, clear: true });
+    if (a === 'pbound') { var bv2 = window.prompt('Keep this player inside a box. Type four tile numbers: left, top, right, bottom (for example 10, 10, 30, 25)', ''); if (!bv2) return; var bm = bv2.match(/-?\d+/g); if (!bm || bm.length !== 4) { toast('Type four numbers: left, top, right, bottom', false); return; } return act({ a: 'pbound', k: k, x1: +bm[0], y1: +bm[1], x2: +bm[2], y2: +bm[3] }); }
     if (a === 'mute') return act({ a: 'mute', k: k, on: on });
     if (a === 'unban' || a === 'wladd' || a === 'wlrem' || a === 'invite' || a === 'save') return act({ a: a, k: k });
     if (a === 'kick') { var why = window.prompt('Reason (optional)', ''); if (why === null) return; return act({ a: 'kick', k: k, why: why }); }
