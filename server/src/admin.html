@@ -64,7 +64,7 @@ body.hasw #wnav{display:flex}
 #wnav button.on{background:var(--blue);color:#06293d;border-color:var(--line);box-shadow:0 3px 0 var(--line)}
 #wnav button.sep{margin-top:10px}
 #wnav .ic{flex:none;width:20px;height:20px}
-.whead h2{margin:0 0 6px}.whead .meta{font-size:12px;color:var(--mut);margin-top:6px}
+.whead h2{margin:0 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wid{font:600 15px 'Plus Jakarta Sans',sans-serif;color:var(--mut)}.vis{width:20px;height:20px;color:var(--mut);flex:none}.whead .meta{font-size:12px;color:var(--mut);margin-top:6px}
 .acts{margin:10px 0 14px}
 .story h3{margin:16px 0 4px;font-size:13px;color:var(--blue);text-transform:uppercase;letter-spacing:.06em}.story h3:first-child{margin-top:0}
 .story p{margin:0;font-size:15px;line-height:1.65;color:#e2e8f0}
@@ -299,10 +299,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       $('main').innerHTML = '<div id="wshell" data-id="' + esc(S.sel) + '"><div class="whead" id="whead"></div><div id="tabtools"></div><div id="tabbody"></div></div>';
       setTools();
     }
-    $('whead').innerHTML = '<h2>' + esc(i.name) + '</h2><div class="row"><span class="badge">' + (i.public ? 'Public' : 'Private') + '</span>' + (i.locked ? '<span class="badge warn">Locked</span>' : '') + (i.frozen ? '<span class="badge warn">Building frozen</span>' : '') + (i.wl ? '<span class="badge">Player list on</span>' : '') +
-      '</div><div class="meta">ID <code>' + esc(i.id) + '</code> &middot; owner ' + esc(i.owner) + ' &middot; ' + i.players + '/' + i.max + ' online &middot; ' + (i.night ? 'night' : 'day') + ', ' + esc(i.weather) + ' &middot; created ' + new Date(i.created).toLocaleDateString() + ' &middot; ' + annHtml(cur() || { public: i.public, created: i.created }) + '</div>' +
-      '<div class="row acts"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
-      '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>';
+    var vis = i.public ? '<svg class="vis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Public world"><title>Public</title><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>' : '<svg class="vis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Private world"><title>Private</title><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    $('whead').innerHTML = '<h2>' + esc(i.name) + ' <span class="wid">#' + esc(i.id) + '</span> ' + vis + '</h2>';
     drawNav(); drawTab();
     var b = $('tabbody'); if (b && S.tab !== 'chat' && S.tab !== 'map') b.scrollTop = keep; var c = document.querySelector('.chat'); if (c && stick) c.scrollTop = c.scrollHeight;
   }
@@ -314,7 +312,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (t === 'map') { if (!$('mapcv')) { $('tabbody').innerHTML = tMap(); startMap(); } return; }
     if (t === 'overview') h = tOverview(d); else if (t === 'performance') h = tPerf(d); else if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = S.gate === S.sel ? tSettings(d) : tGate(d);
     var wi = $('wordin'), wv = wi ? { v: wi.value, f: document.activeElement === wi, s: wi.selectionStart } : null;
+    var mi = $('wmsg'), mv = mi ? { v: mi.value, f: document.activeElement === mi, s: mi.selectionStart } : null;
     $('tabbody').innerHTML = h;
+    if (mv && t === 'overview') { var m2 = $('wmsg'); if (m2) { m2.value = mv.v; if (mv.f) { m2.focus(); try { m2.setSelectionRange(mv.s, mv.s); } catch (e) { /* ignore */ } } } }
     if (wv && t === 'chat') { var w2 = $('wordin'); if (w2) { w2.value = wv.v; if (wv.f) { w2.focus(); try { w2.setSelectionRange(wv.s, wv.s); } catch (e) { /* ignore */ } } } }
   }
   // ---------- overview: a paragraph written by rules from live data (no AI). Each sentence has a few wordings; the pick is steady for an hour ----------
@@ -390,9 +390,20 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return sec;
   }
   function storyHtml(sec) { return '<div class="panel story">' + sec.map(function (x) { return '<h3>' + esc(x.h) + '</h3><p>' + x.t + '</p>'; }).join('') + '</div>'; }
+  function annCards(r) {
+    var last = '-', lsub = '', next = '-', nsub = '';
+    if (!r.public) { last = 'Never'; lsub = 'Private world'; next = 'Never'; nsub = 'Private world'; }
+    else if (!S.ann) { last = '-'; next = '-'; }
+    else if (!S.ann.on) { last = 'Off'; lsub = 'Announcing is off on this server'; next = 'Off'; }
+    else { var pend = r.created > S.ann.last; last = pend ? 'Not yet' : ago(S.ann.last); next = '<span class="cd" data-cd="' + S.ann.next + '">' + leftText(S.ann.next - S.ann.skew - Date.now()) + '</span>'; nsub = pend ? 'First announcement' : ''; }
+    return '<div class="panel"><small>Last announced</small><b>' + last + '</b>' + (lsub ? '<span class="mut" style="font-size:12px">' + lsub + '</span>' : '') + '</div><div class="panel"><small>Next announcement</small><b>' + next + '</b>' + (nsub ? '<span class="mut" style="font-size:12px">' + nsub + '</span>' : '') + '</div>';
+  }
   function tOverview(d) {
     var i = d.info, b = d.build, pa = perfAvg(d.perf || { players: [] });
-    return '<div class="cards"><div class="panel"><small>Online</small><b>' + i.players + ' / ' + i.max + '</b></div><div class="panel"><small>Known players</small><b>' + d.members.length + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + '</b></div><div class="panel"><small>Furniture</small><b>' + nf(b.items) + '</b></div><div class="panel"><small>Average fps</small><b' + (pa ? ' style="color:' + fpsCol(pa.avg) + '"' : '') + '>' + (pa ? pa.avg : '-') + '</b></div><div class="panel"><small>Banned</small><b>' + d.bans.length + '</b></div></div>' + storyHtml(story(d));
+    var flagsHtml = (i.locked ? '<span class="badge warn">Locked</span>' : '') + (i.frozen ? '<span class="badge warn">Building frozen</span>' : '') + (i.wl ? '<span class="badge">Player list on</span>' : '');
+    return '<div class="row acts"><input class="inp" id="wmsg" maxlength="200" placeholder="Message this world" style="flex:1;min-width:180px"><button class="btn gold" data-a="wsay" type="button">Send</button>' +
+      '<button class="btn blue" data-a="lock" data-on="' + (i.locked ? 0 : 1) + '" type="button">' + (i.locked ? 'Unlock world' : 'Lock world') + '</button><button class="btn blue" data-a="freeze" data-on="' + (i.frozen ? 0 : 1) + '" type="button">' + (i.frozen ? 'Unfreeze building' : 'Freeze building') + '</button></div>' + (flagsHtml ? '<div class="row" style="margin-bottom:10px">' + flagsHtml + '</div>' : '') +
+      '<div class="cards"><div class="panel"><small>Online</small><b>' + i.players + ' / ' + i.max + '</b></div><div class="panel"><small>Known players</small><b>' + d.members.length + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + '</b></div><div class="panel"><small>Furniture</small><b>' + nf(b.items) + '</b></div><div class="panel"><small>Average fps</small><b' + (pa ? ' style="color:' + fpsCol(pa.avg) + '"' : '') + '>' + (pa ? pa.avg : '-') + '</b></div><div class="panel"><small>Banned</small><b>' + d.bans.length + '</b></div>' + annCards(cur() || { public: i.public, created: i.created }) + '</div>' + storyHtml(story(d));
   }
   function chartSvg(hist) {
     if (hist.length < 2) return '<div class="mut">The chart appears after two minutes of reports.</div>';
