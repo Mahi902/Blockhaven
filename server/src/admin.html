@@ -38,9 +38,11 @@ main{flex:1;min-width:0;overflow:auto;padding:16px}
 .work{flex:1;display:flex;min-width:0;min-height:0}
 kbd{margin-left:auto;font:600 11px 'Plus Jakarta Sans',sans-serif;color:var(--mut);border:1px solid #334155;border-radius:6px;padding:0 6px}
 .ltr{display:none}
-.nb,#wnav button{display:flex;align-items:center;gap:10px;width:100%;border:2px solid transparent;border-radius:10px;background:none;color:#cbd5e1;font:600 14px Fredoka,sans-serif;padding:8px 10px;cursor:pointer;text-align:left;white-space:nowrap}
+.nb,#wnav button{display:flex;align-items:center;gap:8px;width:100%;border:2px solid transparent;border-radius:8px;background:none;color:#cbd5e1;font:600 13px Fredoka,sans-serif;padding:5px 8px;cursor:pointer;text-align:left;white-space:nowrap}
 .nb:hover,#wnav button:hover{background:#1e293b}
-.nb .ic,aside .tools{gap:4px}
+.nb .ic,#wnav .ic{flex:none;width:17px;height:17px}
+aside .tools{gap:2px;padding:8px}
+#bLock{color:#fca5a5}#bLock:hover{background:#3b1d1d}
 #sm{display:none;position:fixed;inset:0;z-index:50;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(71,85,105,.55);backdrop-filter:grayscale(1) blur(3px);-webkit-backdrop-filter:grayscale(1) blur(3px)}
 .sbox{width:min(640px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--p2);border:3px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
 .srow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--mut)}.srow .ic{flex:none;width:22px;height:22px}
@@ -122,7 +124,7 @@ input[type=file].drag{border-color:var(--yellow);background-color:rgba(253,224,7
 #toast.bad{border-color:var(--red)}
 .empty{padding:14px;color:var(--mut)}
 mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color:var(--blue);user-select:all;word-break:break-all}
-@media (max-width:900px){aside{width:60px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .nb{justify-content:center;padding:10px 0}
+@media (max-width:900px){aside{width:60px}aside>*{min-width:0!important}aside .tools{padding:8px 6px;align-items:center}aside .tools .lb{display:none}aside .tools .nb{justify-content:center;padding:7px 0}
 .w{padding:6px 0;display:flex;justify-content:center;border-top:0}.w b,.w span,.w i{display:none}.w .ltr{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#334155;color:#f1f5f9}.w.sel{box-shadow:none;background:none}.w.sel .ltr{background:var(--blue);color:#06293d;outline:3px solid var(--yellow)}.w:hover .ltr{background:#475569}.w.sel:hover .ltr{background:var(--blue)}
 #wnav{width:54px;padding:8px 5px}#wnav button{justify-content:center;padding:10px 0}#wnav .lb{display:none}}
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
@@ -132,15 +134,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 <body>
 <div id="boot">{{LOGO}}</div>
 <div class="top">
-  <button class="btn sm blue" id="bSide" type="button" title="Hide or show the worlds list" aria-label="Hide or show the worlds list"><span class="dsk" id="bSideT">&laquo; Worlds</span><svg class="mob up" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><svg class="mob down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <h1 id="tName">{{NAME}} <span class="sub" style="opacity:.75;font-size:15px">Admin panel</span></h1>
   <span class="chip" id="cWorlds">-</span><span class="chip" id="cPlayers">-</span>
-  <button class="btn gold" id="bAll" type="button">Message everyone</button>
-  <button class="btn red" id="bLock" type="button" title="Lock panel" aria-label="Lock panel"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lbl"> Lock panel</span></button>
 </div>
 <div class="body">
   <aside>
-    <div class="tools"><button class="nb" id="qbtn" type="button" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lb">Search</span><kbd class="lb">Ctrl K</kbd></button><button class="nb" id="home" type="button" title="Server overview" aria-label="Server overview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span class="lb">Server overview</span></button><button class="nb" id="mkw" type="button" title="Create world" aria-label="Create world"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Create world</span></button></div>
+    <div class="tools"><button class="nb" id="bLock" type="button" title="Lock panel" aria-label="Lock panel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lb">Lock panel</span></button><button class="nb" id="qbtn" type="button" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lb">Search</span><kbd class="lb">Ctrl K</kbd></button><button class="nb" id="home" type="button" title="Server overview" aria-label="Server overview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg><span class="lb">Server overview</span></button><button class="nb" id="mkw" type="button" title="Create world" aria-label="Create world"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Create world</span></button></div>
     <div id="wlist"></div>
   </aside>
   <div class="work"><main id="main"><div class="empty">Loading...</div></main><nav id="wnav" aria-label="World sections"></nav></div>
@@ -265,8 +264,6 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (fl) { var rd = new FileReader(); rd.onload = function () { go(String(rd.result)); }; rd.onerror = function () { btn.disabled = false; toast('Could not read that file', false); }; rd.readAsText(fl); } else go();
   }
   $('mkw').addEventListener('click', drawCreate);
-  $('bSide').addEventListener('click', function () { var c = document.body.classList.toggle('sc'); $('bSideT').innerHTML = c ? '&raquo; Worlds' : '&laquo; Worlds'; try { sessionStorage.setItem('bhsc', c ? '1' : ''); } catch (e) {} });
-  try { if (sessionStorage.getItem('bhsc')) { document.body.classList.add('sc'); $('bSideT').innerHTML = '&raquo; Worlds'; } } catch (e) {}
   // ---------- one world ----------
   var HEX = { white: '#f8fafc', 'light gray': '#cbd5e1', gray: '#64748b', black: '#1e293b', brown: '#92400e', red: '#ef4444', orange: '#f97316', yellow: '#facc15', lime: '#a3e635', green: '#22c55e', cyan: '#22d3ee', 'light blue': '#7dd3fc', blue: '#3b82f6', purple: '#a855f7', magenta: '#d946ef', pink: '#f9a8d4', water: '#0ea5e9' };
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
@@ -597,7 +594,6 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tFlip() { if (!window.matchMedia('(max-width:760px)').matches) return; document.body.classList.toggle('tc'); }
   $('tName').addEventListener('click', tFlip);
   $('cWorlds').addEventListener('click', tFlip); $('cPlayers').addEventListener('click', tFlip);
-  $('bAll').addEventListener('click', function () { select(null); setTimeout(function () { var g = $('gmsg'); if (g) g.focus(); }, 0); });
   $('main').addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; if (e.target.id === 'wordin') act({ a: 'addword', word: e.target.value }); if (e.target.id === 'gmsg') say('*', e.target.value); if (e.target.id === 'wmsg') { say(S.sel, e.target.value); e.target.value = ''; } });
   $('main').addEventListener('input', function (e) {
     if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); }
