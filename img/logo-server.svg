@@ -17,7 +17,8 @@
 <circle cx="56" cy="94.5" r="2.6" fill="#4ade80"/><circle cx="64" cy="98.5" r="2.6" fill="#fbbf24"/><polygon points="74,102.5 86,108.5 86,110.5 74,104.5" fill="#475569"/>
 <circle cx="56" cy="112.5" r="2.6" fill="#4ade80"/><circle cx="64" cy="116.5" r="2.6" fill="#fbbf24"/><polygon points="74,120.5 86,126.5 86,128.5 74,122.5" fill="#475569"/>
 <circle cx="56" cy="130.5" r="2.6" fill="#4ade80"/><circle cx="64" cy="134.5" r="2.6" fill="#fbbf24"/><polygon points="74,138.5 86,144.5 86,146.5 74,140.5" fill="#475569"/>
-<g stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"><polygon points="115,106 145,91 145,119 115,134" fill="#bae6fd"/></g>
-<path d="M130 98.500V126.500M115 120L145 105" stroke="#0f172a" stroke-width="3" fill="none"/>
+<g transform="matrix(1 -.5 0 1 0 0)"><rect x="108" y="162" width="44" height="34" rx="4" fill="#0f172a"/>
+<circle cx="118" cy="179" r="5.5" fill="#f87171" stroke="#7f1d1d" stroke-width="1.5"/><circle cx="130" cy="179" r="5.5" fill="#fbbf24" stroke="#92400e" stroke-width="1.5"/><circle cx="142" cy="179" r="5.5" fill="#4ade80" stroke="#166534" stroke-width="1.5"/>
+<circle cx="116.500" cy="177.500" r="1.600" fill="#fff" opacity=".6"/><circle cx="128.500" cy="177.500" r="1.600" fill="#fff" opacity=".6"/><circle cx="140.500" cy="177.500" r="1.600" fill="#fff" opacity=".6"/></g>
 <path d="M48 76l44 22" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
 </svg>
