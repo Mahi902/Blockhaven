@@ -332,7 +332,7 @@ Do [Step 0](#5-step-0-everyone-make-your-free-cloudflare-account) yourself. An A
 1. In your AI app, open its **connectors / plugins / integrations** settings.
 2. Add the **Cloudflare** connector (or Cloudflare MCP server) and sign in when it asks. Allow access to **Workers**.
 3. Optional: add the **GitHub** connector too, if you want the AI to make a fork for you.
-4. Skip to [Step F3](#step-f3-paste-the-master-prompt).
+4. Skip to [Step F3](#step-f3-paste-the-master-prompt-agent-mode).
 
 Connector names and screens differ between AI apps. If you cannot find a Cloudflare one, use Way 2.
 
