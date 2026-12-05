@@ -314,6 +314,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (t === 'map') { if (!$('mapcv')) { $('tabbody').innerHTML = tMap(); startMap(); } return; }
     if (t === 'overview') h = tOverview(d); else if (t === 'performance') h = tPerf(d); else if (t === 'players') h = tPlayers(d); else if (t === 'chat') h = tChat(d); else if (t === 'logs') h = tLogs(d); else if (t === 'world') h = tWorld(d); else if (t === 'furniture') h = tFurniture(d); else h = S.gate === S.sel ? tSettings(d) : tGate(d);
     var wi = $('wordin'), wv = wi ? { v: wi.value, f: document.activeElement === wi, s: wi.selectionStart } : null;
+    var bi = $('bnmsg'), bv = bi ? { v: bi.value, f: document.activeElement === bi, s: bi.selectionStart, e: bi.selectionEnd } : null;
     var mi = $('wmsg'), mv = mi ? { v: mi.value, f: document.activeElement === mi, s: mi.selectionStart } : null;
     var tb = $('tabbody'), mainEl = $('main'), keepTop = mainEl ? mainEl.scrollTop : 0, tbTop = tb.scrollTop;
     var scs = Array.prototype.map.call(tb.querySelectorAll('.scroll'), function (x) { return x.scrollTop; });
@@ -323,6 +324,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (mainEl) mainEl.scrollTop = keepTop; tb.scrollTop = tbTop;
     Array.prototype.forEach.call(tb.querySelectorAll('.scroll'), function (x, i) { if (scs[i]) x.scrollTop = scs[i]; });
     if (mv && t === 'overview') { var m2 = $('wmsg'); if (m2) { m2.value = mv.v; if (mv.f) { m2.focus(); try { m2.setSelectionRange(mv.s, mv.s); } catch (e) { /* ignore */ } } } }
+    if (bv && t === 'players') { var b2 = $('bnmsg'); if (b2) { b2.value = bv.v; if (bv.f) { b2.focus(); try { b2.setSelectionRange(bv.s, bv.e); } catch (e) { /* ignore */ } } } }
     if (wv && t === 'chat') { var w2 = $('wordin'); if (w2) { w2.value = wv.v; if (wv.f) { w2.focus(); try { w2.setSelectionRange(wv.s, wv.s); } catch (e) { /* ignore */ } } } }
   }
   // ---------- overview: a paragraph written by rules from live data (no AI). Each sentence has a few wordings; the pick is steady for an hour ----------
@@ -442,6 +444,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }).join('') + '</table></div>';
     h += '<h3>Banned players (' + d.bans.length + ')</h3><div class="panel">' + (d.bans.length ? '<table><tr><th>Player</th><th>Reason</th><th>By</th><th>When</th><th></th></tr>' + d.bans.map(function (b) {
       return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(b.why || '-') + '</td><td>' + esc(b.by) + '</td><td class="mut">' + ago(b.at) + '</td><td><button class="btn sm" data-a="unban" data-k="' + esc(b.k) + '" type="button">Unban</button></td></tr>'; }).join('') + '</table><div style="margin-top:8px"><button class="btn sm red" data-a="unbanall" type="button">Lift every ban</button></div>' : '<div class="mut">Nobody is banned.</div>') + '</div>';
+    h += '<h3>Banned usernames</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Usernames that are not allowed in this world. If a player\'s username is exactly one of these (capital letters do not matter), they are kicked straight away with an inappropriate username notice and cannot join. One per line.</div>' +
+       '<textarea class="inp" id="bnmsg" rows="5" maxlength="6000" placeholder="One username per line" style="width:100%;resize:vertical">' + esc((i.bnames || []).join('\n')) + '</textarea>' +
+       '<div class="row" style="margin-top:10px"><button class="btn" data-a="bannames" type="button">Save banned usernames</button></div></div>';
     return h;
   }
   function tFilters(d) {
@@ -495,9 +500,6 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
        '<label>New Player Welcome Message <span class="mut">(first time they ever join)</span><input class="inp" id="nwmsg" maxlength="200" placeholder="For example: Welcome to our world! Read the rules at the sign." value="' + esc(i.nwelcome || '') + '" style="width:100%"></label>' +
        '<label style="display:block;margin-top:8px">Welcome Message <span class="mut">(every later join)</span><input class="inp" id="wlmsg" maxlength="200" placeholder="For example: Welcome back!" value="' + esc(i.welcome || '') + '" style="width:100%"></label>' +
        '<div class="row" style="margin-top:10px"><button class="btn" data-a="welcomemsg" type="button">Save welcome messages</button></div></div>' +
-       '<h3>Banned usernames</h3><div class="panel"><div class="mut" style="margin-bottom:8px">Usernames that are not allowed in this world. If a player\'s username is exactly one of these (capital letters do not matter), they are kicked straight away with an inappropriate username notice and cannot join. One per line.</div>' +
-       '<textarea class="inp" id="bnmsg" rows="5" maxlength="6000" placeholder="One username per line" style="width:100%;resize:vertical">' + esc((i.bnames || []).join('\n')) + '</textarea>' +
-       '<div class="row" style="margin-top:10px"><button class="btn" data-a="bannames" type="button">Save banned usernames</button></div></div>' +
       '<h3>World size</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">Currently <b>' + i.w + ' x ' + i.h + '</b> tiles. Making the world bigger or smaller needs the server owner key, so it lives in Keys &amp; danger.</div><div class="row"><button class="btn tint" data-go="size" type="button">Change world size (owner key)</button></div></div>' +
       '<h3>Default spawn point</h3><div class="panel"><div class="mut" style="margin-bottom:8px">' + (i.spawn ? 'New players appear on tile <b>' + i.spawn.x + ', ' + i.spawn.y + '</b>.' : 'No spawn set. Players start where the game puts them.') + ' It must be on the map, on dry ground, with no furniture on it. If furniture is built on it later, it stops being used until you set a new one. You can also click an empty tile on the Live map.</div>' +
       '<div class="row"><label class="mut">Across (0 to ' + (i.w - 1) + ') <input class="inp" id="spx" type="number" min="0" max="' + (i.w - 1) + '" value="' + (i.spawn ? i.spawn.x : '') + '" style="width:110px"></label><label class="mut">Down (0 to ' + (i.h - 1) + ') <input class="inp" id="spy" type="number" min="0" max="' + (i.h - 1) + '" value="' + (i.spawn ? i.spawn.y : '') + '" style="width:110px"></label><button class="btn" data-a="spawn" type="button">Set spawn</button><button class="btn blue" data-a="spawnauto" type="button">Pick a free spot near the centre</button>' + (i.spawn ? '<button class="btn red" data-a="spawnclear" type="button">Clear</button>' : '') + '</div></div>' +
