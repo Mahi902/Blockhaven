@@ -885,7 +885,11 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tOwnerArea(c) {
     var lo = Math.max(1, S.worlds.length);
     return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
-      '<div class="panel tintbox"><h3 style="margin-top:0">Server settings</h3><div class="mut" style="margin-bottom:10px">The Owner Area is the only place for these settings: wrangler.jsonc does not hold them. The name, description, creator and admins show on the landing page. Use defaults goes back to the built-in ones (\'' + esc(c.def.name) + '\', no description, ' + c.def.maxWorlds + ' worlds, ' + c.def.maxPerPlayer + ' per player, announcements on, no creator, no admins).</div><div class="grid2">' +
+      '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
+      (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
+        : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
+      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' +
+      '<h3>Server settings</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">The Owner Area is the only place for these settings: wrangler.jsonc does not hold them. The name, description, creator and admins show on the landing page. Use defaults goes back to the built-in ones (\'' + esc(c.def.name) + '\', no description, ' + c.def.maxWorlds + ' worlds, ' + c.def.maxPerPlayer + ' per player, announcements on, no creator, no admins).</div><div class="grid2">' +
       '<label>Server name<input class="inp" id="oname" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
       '<label>Server description<input class="inp" id="odesc" maxlength="140" autocomplete="off" value="' + esc(c.desc) + '"></label>' +
       '<label>Created by (optional, shown on the landing page)<input class="inp" id="ocre" maxlength="40" autocomplete="off" placeholder="Left empty, the owner of the oldest world is shown" value="' + esc(c.creator || '') + '"></label>' +
@@ -895,11 +899,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
       '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
       '<div class="mut" style="margin-top:8px">This server has ' + S.worlds.length + ' world' + (S.worlds.length === 1 ? '' : 's') + ' now, so the most worlds cannot go below that.</div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div></div>' +
-      '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
-      (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
-        : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
-      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' + tGh(S.gh);
+      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div></div>' + tGh(S.gh);
   }
   function tGh(g) {
     g = g || { repo: '', branch: 'main', path: 'server/bss-settings.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
