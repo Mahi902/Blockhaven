@@ -526,6 +526,26 @@ Recovery keys also need your `OWNER_KEY`. The full list of what each key can do 
 
 ## 16. Change your server's name and limits
 
+### The easy way: the Owner Area (no files, no redeploy)
+
+The server owner can change the main settings while the server is running:
+
+1. Open the Server Admin panel (see [section 15](#15-open-the-server-admin-panel)) and unlock it with your `ADMIN_KEY`.
+2. On the **Server overview**, scroll down under **Every world** to **Owner area**.
+3. **Hold the button for 3 seconds**, then type your `OWNER_KEY` and tap **Unlock**.
+4. You can now change:
+   - **Server name** and **Server description** (both show on the landing page).
+   - **Announcements** on or off (whether public worlds are listed in the game).
+   - **Most worlds on this server** (it cannot go below the number of worlds that exist now) and **Most worlds per player**.
+5. Tap **Save settings**. It applies at once.
+6. **Use defaults** goes back to the values in `wrangler.jsonc`.
+
+**Mega switch:** the big button under the settings turns the **whole server off or on**. When it is off, every world is closed for everybody, nobody can join or make worlds, and the landing page says the server is switched off. Nothing is deleted, and the Server Admin panel keeps working so you can turn the server back on.
+
+Settings saved in the Owner Area win over the values in `wrangler.jsonc`, until you press **Use defaults**.
+
+### The file way
+
 These are plain settings in `server/wrangler.jsonc`, in the `vars` part:
 
 | Setting | What it does | Default |

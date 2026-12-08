@@ -426,6 +426,9 @@ export class Room extends DurableObject {
     if (!this.meta) return null;
     return { t: Date.now(), players: this.online().map(o => ({ k: o.kid, name: o.name, role: o.role, x: o.x / TILE, y: o.y / TILE, dir: o.dir, mv: !!o.mv, np: !!o.np, muted: !!o.muted, emote: o.emote ? o.emote.id : null, emoteWith: o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null })) };
   }
+  async shutdown() {   // the server owner switched the whole server off: tell everyone and close their connections
+    for (const o of this.online()) { this.send(o.ws, { t: 'closed', why: 'This server was switched off by its owner. Try again later.' }); const w = o.ws; this.drop(w); setTimeout(() => { try { w.close(4011, 'off'); } catch (e) { /* gone */ } }, 100); }
+  }
   async destroy() {
     if (!this.meta) return;
     for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'This world was deleted by its owner' }); try { ws.close(4010, 'deleted'); } catch (e) { /* gone */ } }

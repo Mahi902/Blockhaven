@@ -35,14 +35,26 @@ const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
+// The settings in force: what the owner saved in the Owner Area wins, otherwise the values in wrangler.jsonc.
+const effCfg = async env => {
+  let o = {}; try { o = await reg(env).getCfg(); } catch (e) { /* use the Worker values */ }
+  return {
+    name: cleanText(o.name != null ? o.name : env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(o.desc != null ? o.desc : env.SERVER_DESC, 140, ''),
+    announce: o.announce != null ? !!o.announce : String(env.ANNOUNCE) !== 'false', maxWorlds: o.maxWorlds != null ? o.maxWorlds : num(env.MAX_WORLDS, 25),
+    maxPerPlayer: o.maxPerPlayer != null ? o.maxPerPlayer : num(env.MAX_PER_PLAYER, 5), on: o.enabled !== false, set: o,
+  };
+};
+const nameDesc = async env => { const c = await effCfg(env); return [c.name, c.desc]; };
+const OFF_MSG = 'This server is switched off right now. Try again later.';
 
 async function announce(env, host, force) {
-  if (String(env.ANNOUNCE) === 'false' || !host || /^(localhost|127\.)/.test(host)) return false;
+  const c = await effCfg(env);
+  if (!c.announce || !c.on || !host || /^(localhost|127\.)/.test(host)) return false;
   const r = reg(env), a = await r.announceInfo();
   if (!a.public) return false;
   if (!force && Date.now() - a.last < 90 * 60 * 1000) return false;
   try {
-    const res = await fetch(TOPIC, { method: 'POST', body: JSON.stringify({ k: 'bhs', h: host, n: cleanText(env.SERVER_NAME, 40, host) }) });
+    const res = await fetch(TOPIC, { method: 'POST', body: JSON.stringify({ k: 'bhs', h: host, n: cleanText(c.name, 40, host) }) });
     if (res.ok) { await r.markAnnounced(); return true; }
   } catch (e) { /* the browser still works with saved servers */ }
   return false;
@@ -59,6 +71,11 @@ export default {
       if (path === '/ws' || path.startsWith('/ws/')) {
         const id = (path.split('/')[2] || '').toUpperCase();
         if (request.headers.get('Upgrade') !== 'websocket') return fail('ws', 'Expected a WebSocket connection', 426);
+        if (!(await effCfg(env)).on) {   // the owner switched the server off: answer inside the socket so the game can show why
+          const pair = new WebSocketPair(), [c, s] = Object.values(pair); s.accept();
+          s.send(JSON.stringify({ t: 'err', code: 'off', msg: OFF_MSG })); s.close(4011, 'off');
+          return new Response(null, { status: 101, webSocket: c });
+        }
         if (!ROOM_RE.test(id) || !(await reg(env).get(id))) {            // a pretend world: answer inside the socket so the game can show why
           const pair = new WebSocketPair(), [c, s] = Object.values(pair); s.accept();
           s.send(JSON.stringify({ t: 'err', code: 'gone', msg: 'That world does not exist on this server' })); s.close(4010, 'gone');
@@ -68,7 +85,7 @@ export default {
       }
       if (path === '/favicon.svg' || path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', ...cors() } });
       if (path === '/apple-touch-icon.png' || path === '/logo.png') { const b = atob(path === '/logo.png' ? OG_PNG_B64 : APPLE_PNG_B64); return new Response(Uint8Array.from(b, c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', ...cors() } }); }
-      if (path === '/') return new Response(page(host, cleanText(env.SERVER_NAME, 40, 'Blockhaven'), cleanText(env.SERVER_DESC, 140, '')), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
+      if (path === '/') return new Response(page(host, ...(await nameDesc(env))), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
       if (path === '/api/mine' && request.method === 'POST') {   // the worlds this player made here, private ones too (their key proves it)
         let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
         if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
@@ -94,18 +111,18 @@ export default {
       if (path === '/api/ping') return json({ t: Date.now() });
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
-        const t0 = Date.now(), o = await reg(env).overview(url.searchParams.get('range') === '7d' ? 168 : 24), db = Date.now() - t0;
+        const c = await effCfg(env), t0 = Date.now(), o = await reg(env).overview(url.searchParams.get('range') === '7d' ? 168 : 24), db = Date.now() - t0;
         const creator = cleanText(env.SERVER_CREATOR, 40, o.creator || ''), admins = String(env.SERVER_ADMINS || '').split(',').map(x => cleanText(x, 40)).filter(Boolean).slice(0, 8);
-        return json({ name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(env.SERVER_DESC, 140, ''), cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
-          now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: num(env.MAX_WORLDS, 25), peak: o.peak, ev: o.ev, db,
+        return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
+          now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
           rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })) });
       }
       if (path === '/api/info') {
         ctx.waitUntil(reg(env).seenHost(host));
-        const st = await reg(env).stats();
-        return json({ blockhaven: 1, proto: PROTO, cv: CV, name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), worlds: st.worlds, players: st.players, maxWorlds: num(env.MAX_WORLDS, 25), needsKey: !!env.CREATE_KEY });
+        const st = await reg(env).stats(), c = await effCfg(env);
+        return json({ blockhaven: 1, proto: PROTO, cv: CV, name: c.name, off: !c.on, worlds: st.worlds, players: st.players, maxWorlds: c.maxWorlds, needsKey: !!env.CREATE_KEY });
       }
-      if (path === '/api/rooms' && request.method === 'GET') { ctx.waitUntil(reg(env).seenHost(host)); return json({ rooms: await reg(env).list() }); }
+      if (path === '/api/rooms' && request.method === 'GET') { ctx.waitUntil(reg(env).seenHost(host)); const c = await effCfg(env); return json({ rooms: c.on ? await reg(env).list() : [], off: !c.on }); }
       if (path === '/api/rooms' && request.method === 'POST') return await createRoom(request, env, ctx, host);
       const m = /^\/api\/room\/([A-Za-z0-9]+)$/.exec(path);
       if (m && request.method === 'GET') {
@@ -127,9 +144,11 @@ async function adminApi(request, env, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
   if (!env.ADMIN_KEY) return fail('denied', 'Wrong admin key', 403)   // same answer as a wrong key, so visitors learn nothing about the setup;
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
-  const R = reg(env);
+  const R = reg(env), c = await effCfg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
-  if (b.action === 'create') {   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
+  if (b.action === 'srvcfg' || b.action === 'srvset') return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
+  if (b.action === 'create') {
+    if (!c.on) return fail('off', OFF_MSG, 503);   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
     if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the secret CREATE_KEY.', 403);
     if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'Wrong world creation key', 403);
     const name = cleanText(b.name, 40), desc = cleanText(b.desc, 140); if (name.length < 2) return fail('name', 'Give the world a name (at least 2 letters)');
@@ -138,14 +157,14 @@ async function adminApi(request, env, host) {
     let id = ''; for (let i = 0; i < 6; i++) { id = randomId(); if (!(await R.get(id))) break; id = ''; }
     if (!id) return fail('server', 'Could not pick a world id. Try again.', 500);
     const okh = await sha256hex('server-made:' + id + ':' + crypto.randomUUID());   // nobody holds this key, so the world is unclaimed until a recovery key is used
-    const rs = await R.reserve({ id, name, desc, pub: !!b.public, max, owner: ownerName, okh, defaultRole }, num(env.MAX_WORLDS, 25), num(env.MAX_PER_PLAYER, 5));
+    const rs = await R.reserve({ id, name, desc, pub: !!b.public, max, owner: ownerName, okh, defaultRole }, c.maxWorlds, c.maxPerPlayer);
     if (!rs.ok) return fail(rs.error, rs.msg, 409);
     let res; try { res = await room(id).create({ id, name, desc, public: !!b.public, max, defaultRole, ownerKh: okh, ownerName, world: typeof b.world === 'string' ? b.world : null }); } catch (e) { await R.remove(id); throw e; }
     if (!res.ok) { await R.remove(id); return fail('server', 'Could not make the world', 500); }
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
   }
   if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
-  if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(cleanText(env.SERVER_NAME, 40, 'Blockhaven server'))).replaceAll('{{LOGO}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV)) });
+  if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(c.name)).replaceAll('{{LOGO}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV)) });
   if (b.action === 'search') {   // global admin search across every world
     const q = String(b.q == null ? '' : b.q).trim().toLowerCase().slice(0, 60); if (q.length < 2) return json({ results: [] });
     const rooms = await R.all(), has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0;
@@ -191,7 +210,33 @@ async function adminApi(request, env, host) {
   const rooms = await R.all(), out = [];
   for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
   const an = await R.announceInfo(), T2 = 2 * 60 * 60 * 1000, nowT = Date.now();   // the cron runs on every even hour (UTC)
-  return json({ rooms: out, announce: { next: (Math.floor(nowT / T2) + 1) * T2, last: an.last || 0, on: String(env.ANNOUNCE) !== 'false', now: nowT } });
+  return json({ rooms: out, announce: { next: (Math.floor(nowT / T2) + 1) * T2, last: an.last || 0, on: c.announce && c.on, now: nowT } });
+}
+
+// The Owner Area (needs the server owner key on top of the admin key). Reads or changes the settings the server owner may change while it runs.
+async function ownerArea(env, b, R, room, c) {
+  const bad = await ownerCheck(env, b); if (bad) return bad;
+  const rooms = await R.all(), cnt = rooms.length;
+  const view = cf => ({ name: cf.name, desc: cf.desc, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt,
+    def: { name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(env.SERVER_DESC, 140, ''), announce: String(env.ANNOUNCE) !== 'false', maxWorlds: num(env.MAX_WORLDS, 25), maxPerPlayer: num(env.MAX_PER_PLAYER, 5) } });
+  if (b.action === 'srvcfg') return json(view(c));
+  let o = { ...c.set };
+  if (b.reset === true) { const en = o.enabled; o = {}; if (en !== undefined) o.enabled = en; }   // back to the Worker's own values (the mega switch is left alone)
+  else {
+    if (b.name !== undefined) { const v = cleanText(b.name, 40); if (v.length < 2) return fail('name', 'Give the server a name (at least 2 letters)'); o.name = v; }
+    if (b.desc !== undefined) o.desc = cleanText(b.desc, 140);
+    if (b.announce !== undefined) { if (typeof b.announce !== 'boolean') return fail('bad', 'That request was not understood'); o.announce = b.announce; }
+    if (b.maxWorlds !== undefined) {
+      const lo = Math.max(1, cnt);
+      if (!Number.isInteger(b.maxWorlds) || b.maxWorlds < lo || b.maxWorlds > 1000) return fail('maxworlds', 'Most worlds must be a number from ' + lo + ' to 1000. This server has ' + cnt + ' world' + (cnt === 1 ? '' : 's') + ' right now.');
+      o.maxWorlds = b.maxWorlds;
+    }
+    if (b.maxPerPlayer !== undefined) { if (!Number.isInteger(b.maxPerPlayer) || b.maxPerPlayer < 1 || b.maxPerPlayer > 100) return fail('maxper', 'Most worlds per player must be a number from 1 to 100'); o.maxPerPlayer = b.maxPerPlayer; }
+    if (b.enabled !== undefined) { if (typeof b.enabled !== 'boolean') return fail('bad', 'That request was not understood'); o.enabled = b.enabled; }
+  }
+  await R.setCfg(o);
+  if (c.on && o.enabled === false) for (const r of rooms) { try { await room(r.id).shutdown(); } catch (e) { /* that world is already quiet */ } }   // the mega switch: everybody out
+  return json(view(await effCfg(env)));
 }
 
 async function ownerCheck(env, b) {
@@ -219,6 +264,8 @@ async function recover(request, env, host) {
 async function createRoom(request, env, ctx, host) {
   let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
   if (!b || typeof b !== 'object') return fail('bad', 'That request was not understood');
+  const c = await effCfg(env);
+  if (!c.on) return fail('off', OFF_MSG, 503);
   // Always gated: a world can only be made with the creation key. No CREATE_KEY set on the server means nobody can make one.
   if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the world creation key (secret named CREATE_KEY).', 403);
   if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'This server needs the world creation key to make a world. Ask the server owner or a server admin.', 403);
@@ -230,7 +277,7 @@ async function createRoom(request, env, ctx, host) {
   const okh = await sha256hex(b.key), ownerName = cleanText(b.ownerName, 16, 'Owner');
   let id = ''; for (let i = 0; i < 6; i++) { id = randomId(); if (!(await reg(env).get(id))) break; id = ''; }
   if (!id) return fail('server', 'Could not pick a world id. Try again.', 500);
-  const r = await reg(env).reserve({ id, name, desc, pub: !!b.public, max, owner: ownerName, okh, defaultRole }, num(env.MAX_WORLDS, 25), num(env.MAX_PER_PLAYER, 5));
+  const r = await reg(env).reserve({ id, name, desc, pub: !!b.public, max, owner: ownerName, okh, defaultRole }, c.maxWorlds, c.maxPerPlayer);
   if (!r.ok) return fail(r.error, r.msg, 409);
   let res;
   try { res = await env.ROOM.get(env.ROOM.idFromName(id)).create({ id, name, desc, public: !!b.public, max, defaultRole, ownerKh: okh, ownerName, world: typeof b.world === 'string' ? b.world : null }); }

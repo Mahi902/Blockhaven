@@ -190,7 +190,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return '<div class="panel oldv"><b>This server is out of date</b><div>It runs Blockhaven ' + CV + ' but the game is now ' + LATEST + '. Players see a warning when they join, and newer furniture cannot be placed until you update.</div><ol><li>On your computer, open the Blockhaven folder and run <code>git pull</code>.</li><li>Run <code>cd server</code>, then <code>npm install</code>.</li><li>Run <code>npx wrangler deploy</code> (same Cloudflare account as before, so it replaces this server).</li><li>Reload this page. Your worlds and secrets stay as they are.</li></ol><div style="margin-top:10px"><b>No PC? Update from your phone</b></div><ol><li>One time only: on github.com, open the Blockhaven repository and tap Fork to make your own copy. Cloudflare can only deploy repositories you own, so it cannot use the original directly.</li><li>One time only: in the Cloudflare dashboard go to Workers &amp; Pages, tap this server, then Settings, then Build, and connect your copy. Set the root directory to <code>server</code> and the deploy command to <code>npx wrangler deploy</code>.</li><li>To update: open your copy on github.com and tap Sync fork, then Update branch. Your copy does not update by itself, so this step is what pulls in the new version.</li><li>Cloudflare then rebuilds and deploys the server automatically. If it does not, open Deployments in Cloudflare and start a new build. Reload this page when it finishes.</li></ol><div style="margin-top:6px;opacity:.8">Cloudflare sometimes renames menus. If you cannot find a step, search the dashboard for Workers Builds.</div></div>';
   }
   try { fetch('https://mahi902.github.io/Blockhaven/assets.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { LATEST = String(j.v || ''); if (oldBanner() && !S.sel && !S.creating && !S.searching && S.d === null && $('main')) drawOverview(); }).catch(function () {}); } catch (e) { /* offline */ }
-  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '' }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '', sgate: false, cfg: null }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -272,7 +272,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function drawOverview() {
     var mainEl = $('main'), gi = $('gmsg'), gv = gi ? { v: gi.value, f: document.activeElement === gi, s: gi.selectionStart, e: gi.selectionEnd } : null, keepTop = mainEl ? mainEl.scrollTop : 0;
     var scs = Array.prototype.map.call(mainEl.querySelectorAll('.scroll'), function (x) { return x.scrollTop; });
+    var oa0 = $('oa');
     drawOverviewRaw();
+    var oa1 = $('oa'); if (oa0 && oa1) oa1.parentNode.replaceChild(oa0, oa1); else drawOA();   // the owner area keeps what you typed while the page refreshes
     var g2 = $('gmsg'); if (gv && g2) { g2.value = gv.v; if (gv.f) { g2.focus(); try { g2.setSelectionRange(gv.s, gv.e); } catch (e) { /* ignore */ } } }
     mainEl.scrollTop = keepTop;
     Array.prototype.forEach.call(mainEl.querySelectorAll('.scroll'), function (x, i) { if (scs[i]) x.scrollTop = scs[i]; });
@@ -282,7 +284,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     $('main').innerHTML = oldBanner() + '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
       '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
       '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
-        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div>';
+        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div><h3>Owner area</h3><div id="oa"></div>';
   }
 
   // ---------- create a world ----------
@@ -858,6 +860,40 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }
     if (a === 'delete') { if (!sure(b, 'Really delete?')) return; api({ action: 'delete', id: S.sel }).then(function () { toast('World deleted', true); select(null); loadList(); }).catch(function (er) { toast(er.message, false); }); }
   });
+  // ---------- the server Owner Area (server overview): same gate as the owner area inside a world ----------
+  function drawOA() {
+    var el = $('oa'); if (!el) return;
+    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'Server name, limits and the mega switch live here.'); return; }
+    if (!S.cfg) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
+    el.innerHTML = tOwnerArea(S.cfg);
+  }
+  function loadCfg() { api({ action: 'srvcfg' }).then(function (j) { S.cfg = j; drawOA(); }).catch(function (e) { toast(e.message, false); S.sgate = false; S.ok = ''; drawOA(); }); }
+  function tOwnerArea(c) {
+    var lo = Math.max(1, S.worlds.length);
+    return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
+      '<div class="panel tintbox"><h3 style="margin-top:0">Server settings</h3><div class="mut" style="margin-bottom:10px">The name and description show on the landing page. These win over the values in wrangler.jsonc until you press Use defaults.</div><div class="grid2">' +
+      '<label>Server name<input class="inp" id="oname" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
+      '<label>Server description<input class="inp" id="odesc" maxlength="140" autocomplete="off" value="' + esc(c.desc) + '"></label>' +
+      '<label>Announcements<select class="inp" id="oann"><option value="1"' + (c.announce ? ' selected' : '') + '>On (public worlds are listed in the game)</option><option value="0"' + (c.announce ? '' : ' selected') + '>Off (not listed)</option></select></label>' +
+      '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
+      '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
+      '<div class="mut" style="margin-top:8px">This server has ' + S.worlds.length + ' world' + (S.worlds.length === 1 ? '' : 's') + ' now, so the most worlds cannot go below that.</div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div></div>' +
+      '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
+      (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
+        : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
+      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>';
+  }
+  function saveOA(body, ok) {
+    api(body).then(function (j) { S.cfg = j; toast(ok, true); drawOA(); return loadList(); }).catch(function (e) { toast(e.message, false); });
+  }
+  $('main').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#oa [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
+    if (a === 'lock') { S.sgate = false; S.cfg = null; drawOA(); return; }
+    if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
+    if (a === 'reset') { if (!sure(b, 'Really reset?')) return; saveOA({ action: 'srvset', reset: true }, 'Back to the default settings'); return; }
+    if (a === 'switch') { var on = b.getAttribute('data-on') === '1'; if (!on && !sure(b, 'Really turn it off?')) return; saveOA({ action: 'srvset', enabled: on }, on ? 'Server is on' : 'Server is off'); }
+  });
   // ---------- the owner area gate: hold for 3 seconds, then type the owner key ----------
   var HD = { raf: 0, t0: 0 };
   function holdSet(p) { var b = $('holdbtn'), g = $('gbar'); if (b) b.style.setProperty('--p', p); if (g) g.parentNode.style.setProperty('--p', p); }
@@ -874,7 +910,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tryUnlock() {
     var k = $('gkey') ? $('gkey').value : ''; if (!k) { toast('Type the server owner key', false); return; } var btn = $('gok'); btn.disabled = true;
     api({ action: 'ownercheck', ownerKey: k }).then(function () {
-      S.ok = k; S.gate = S.sel; drawTab(); var item = S.pend, pre = S.prefill; S.pend = ''; S.prefill = null; if (item) goTo(item, pre);
+      S.ok = k; if (!S.sel) { S.sgate = true; S.cfg = null; drawOA(); return; }   // unlocked from the server overview
+      S.gate = S.sel; drawTab(); var item = S.pend, pre = S.prefill; S.pend = ''; S.prefill = null; if (item) goTo(item, pre);
     }).catch(function (e) { btn.disabled = false; toast(e.message, false); var c = $('gcard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } $('gkey').select(); });
   }
   $('main').addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#holdbtn')) { e.preventDefault(); holdStart(); } });
@@ -883,7 +920,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   document.addEventListener('pointerup', function () { if (HD.t0) holdStop(); });
   $('main').addEventListener('keydown', function (e) { if (e.target.id === 'holdbtn' && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdStart(); } if (e.target.id === 'gkey' && e.key === 'Enter') tryUnlock(); });
   $('main').addEventListener('keyup', function (e) { if (e.target.id === 'holdbtn' && HD.t0) holdStop(); });
-  $('main').addEventListener('click', function (e) { if (e.target.id === 'cmake') makeWorld(); if (e.target.id === 'ccancel') select(null); if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { drawTab(); } });
+  $('main').addEventListener('click', function (e) { if (e.target.id === 'cmake') makeWorld(); if (e.target.id === 'ccancel') select(null); if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { if (S.sel) drawTab(); else drawOA(); } });
   loadList().catch(function (e) { toast(e.message, false); }).then(function () { var b = $('boot'); if (b) b.remove(); });
   setInterval(refresh, 4000); setInterval(tickCd, 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });

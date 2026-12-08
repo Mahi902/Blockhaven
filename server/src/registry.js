@@ -92,5 +92,8 @@ export class Registry extends DurableObject {
   // announcing: the address this server is reachable at, remembered from the requests it receives
   seenHost(host) { const r = this.one('SELECT v FROM kv WHERE k=?', 'host'); if (!r || r.v !== host) this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'host', host); }
   announceInfo() { const h = this.one('SELECT v FROM kv WHERE k=?', 'host'), a = this.one('SELECT v FROM kv WHERE k=?', 'ann'); return { host: h ? h.v : null, last: a ? +a.v : 0, public: this.one('SELECT COUNT(*) AS n FROM rooms WHERE pub=1').n }; }
+  // settings the server owner changes from the Owner Area (they win over the values in wrangler.jsonc until reset)
+  getCfg() { const r = this.one('SELECT v FROM kv WHERE k=?', 'cfg'); try { const o = r ? JSON.parse(r.v) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  setCfg(o) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'cfg', JSON.stringify(o)); }
   markAnnounced() { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'ann', String(Date.now())); }
 }

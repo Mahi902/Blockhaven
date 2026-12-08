@@ -12,4 +12,4 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Written by tools/build_server_catalog.py: the game version this server's furniture list was built for.
-export const CV = '3.21';
+export const CV = '3.22';
