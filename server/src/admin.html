@@ -161,6 +161,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 @media (max-width:760px){.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.top h1{min-width:0;font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .sub,.top #bAll,.top .lbl,.top .dsk{display:none}.top #bSide{display:inline-flex;align-items:center;order:5;padding:4px 9px}.top #bLock{order:6}.top .mob.up{display:block}.top .mob.down{display:none}body.sc .top .mob.up{display:none}body.sc .top .mob.down{display:block}.top .chip{display:none}body.tc .top h1{display:none}body.tc .top .chip{display:inline-block;flex:none}body.tc .top #cPlayers{flex:1;text-align:left}.top #tName{flex:1}body.tc .top #tName{display:none}body:not(.tc) .top .chip{display:none}body.sc aside{display:none}}
 .pact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.tcell{background:#0f172a;border:2px solid #334155;border-radius:10px;padding:6px}.tprev{height:70px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:4px}.tprev img{max-width:100%;max-height:100%}
+
+.md h3,.md h4,.md h5,.md h6{margin:8px 0 4px}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}.md code{background:rgba(2,6,23,.55);color:#fde68a;padding:1px 5px;border-radius:5px}.md pre{background:#020617;color:#e2e8f0;padding:8px 10px;border-radius:8px;overflow:auto}.md pre code{background:none;padding:0}.md blockquote{margin:6px 0;padding:2px 10px;border-left:4px solid #facc15;opacity:.9}.md hr{border:0;border-top:2px solid #475569}.md a{color:#7dd3fc}
+.edt{display:grid;gap:10px;grid-template-columns:1fr 1fr}.edt textarea{width:100%;min-height:340px;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical;box-sizing:border-box}.edt .pv{min-height:340px;overflow:auto}.tb{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}@media (max-width:900px){.edt{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -224,10 +227,10 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       S.worlds = j.rooms; S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
       // The page refreshes every few seconds, but it only redraws when something it shows changed, and never while you type or scroll (it catches up right after).
-      var sig = JSON.stringify([j.rooms.map(function (r) { var o = {}; for (var k in r) if (k !== 'active') o[k] = r[k]; return o; }), j.announce && [j.announce.next, j.announce.last, j.announce.on], S.sel, S.creating, S.searching, S.notes]);
+      var sig = JSON.stringify([j.rooms.map(function (r) { var o = {}; for (var k in r) if (k !== 'active') o[k] = r[k]; return o; }), j.announce && [j.announce.next, j.announce.last, j.announce.on], S.sel, S.creating, S.searching, S.notes, S.ned, S.sn]);
       var changed = sig !== S.sig || S.dirty;
       if (changed) { var wl = $('wlist'), wt = wl ? wl.scrollTop : 0; drawList(); if (wl) wl.scrollTop = wt; }
-      if (!S.sel && !S.creating && !S.searching && !S.notes && (changed || !$('main').firstChild)) {
+      if (!S.sel && !S.creating && !S.searching && !S.notes && !S.ned && (changed || !$('main').firstChild)) {
         if (busyNow()) S.dirty = true; else { S.dirty = false; drawOverview(); }
       }
       if (!S.dirty) S.sig = sig;
@@ -295,7 +298,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function drawOverviewRaw() {
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
-    $('main').innerHTML = oldBanner() + '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
+    $('main').innerHTML = oldBanner() + '<h2>Server overview</h2>' + snoteHtml() + '<div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
       '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
       '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
         return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div><h3>Owner area</h3><div id="oa"></div>';
@@ -303,7 +306,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 
   // ---------- create a world ----------
   function drawCreate() {
-    stopMap(); S.sel = null; S.notes = false; S.creating = true; S.searching = false; S.gate = ''; drawList();
+    stopMap(); S.sel = null; S.notes = false; S.ned = false; S.creating = true; S.searching = false; S.gate = ''; drawList();
     $('main').innerHTML = '<h2>Create a world</h2><div class="panel"><div class="mut" style="margin-bottom:10px">Needs the world creation key. The new world has no owner player yet. Make a World Owner recovery key for it (Keys &amp; danger) and use that in the game to claim it.</div><div class="grid2">' +
       '<label>World name<input class="inp" id="cname" maxlength="40" autocomplete="off"></label>' +
       '<label>Description<input class="inp" id="cdesc" maxlength="140" autocomplete="off"></label>' +
@@ -333,7 +336,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
   function stopMap() { M.tp = null; clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
   function skWorld() { return '<div class="whead"><h2><span class="sk" style="width:260px;height:22px;margin:3px 0"></span></h2></div><div class="row acts"><span class="sk" style="width:100%;height:36px;flex:1;min-width:180px"></span><span class="sk" style="width:64px;height:36px;"></span><span class="sk" style="width:120px;height:36px;"></span><span class="sk" style="width:150px;height:36px;"></span></div><div class="cards"><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div></div><div class="panel"><span class="sk" style="width:140px;height:13px;margin:4px 0 12px"></span><span class="sk" style="width:100%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:92%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:96%;height:16px;margin:0 0 22px"></span><span class="sk" style="width:160px;height:13px;margin:0 0 12px"></span><span class="sk" style="width:100%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:88%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:94%;height:16px;"></span></div>'; }
-  function select(id) { stopMap(); S.notes = false; S.creating = false; S.searching = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'overview'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = skWorld(); loadWorld(); }
+  function select(id) { stopMap(); S.notes = false; S.ned = false; S.creating = false; S.searching = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'overview'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = skWorld(); loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
     var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
@@ -966,6 +969,69 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('main').addEventListener('click', function (e) { if (e.target.id === 'cmake') makeWorld(); if (e.target.id === 'ccancel') select(null); if (e.target.id === 'gok') tryUnlock(); if (e.target.id === 'gcancel') { if (S.sel) drawTab(); else drawOA(); } });
   loadList().catch(function (e) { toast(e.message, false); }).then(function () { var b = $('boot'); if (b) b.remove(); });
 
+  function mdHtml(src) {
+    var e = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var inl = function (t) {
+      t = e(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+      return t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    };
+    var lines = String(src || '').replace(/\r/g, '').split('\n'), out = [], list = '', code = null, para = [];
+    var endP = function () { if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } };
+    var endL = function () { if (list) { out.push('</' + list + '>'); list = ''; } };
+    lines.forEach(function (ln) {
+      if (/^```/.test(ln)) { if (code === null) { endP(); endL(); code = []; } else { out.push('<pre><code>' + e(code.join('\n')) + '</code></pre>'); code = null; } return; }
+      if (code !== null) { code.push(ln); return; }
+      var m;
+      if (!ln.trim()) { endP(); endL(); return; }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(ln))) { endP(); endL(); out.push('<h' + (m[1].length + 2) + '>' + inl(m[2]) + '</h' + (m[1].length + 2) + '>'); return; }
+      if (/^(-{3,}|\*{3,})\s*$/.test(ln)) { endP(); endL(); out.push('<hr>'); return; }
+      if ((m = /^>\s?(.*)$/.exec(ln))) { endP(); endL(); out.push('<blockquote>' + inl(m[1]) + '</blockquote>'); return; }
+      if ((m = /^\s*[-*+]\s+(.*)$/.exec(ln))) { endP(); if (list !== 'ul') { endL(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inl(m[1]) + '</li>'); return; }
+      if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(ln))) { endP(); if (list !== 'ol') { endL(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inl(m[1]) + '</li>'); return; }
+      endL(); para.push(inl(ln));
+    });
+    if (code !== null) out.push('<pre><code>' + e(code.join('\n')) + '</code></pre>'); endP(); endL();
+    return out.join('');
+  }
+  // ---------- server note ----------
+  function loadSn() { return api({ action: 'snote' }).then(function (j) { var a = JSON.stringify(S.sn || null), b = JSON.stringify(j.note || null); S.sn = j.note || null; if (a !== b && !S.sel && !S.creating && !S.searching && !S.notes && !S.ned) { if (busyNow()) S.dirty = true; else drawOverview(); } }).catch(function () {}); }
+  function snoteHtml() {
+    var n = S.sn;
+    return '<h3>Server note</h3><div class="panel">' + (n ? '<div class="md">' + mdHtml(n.md) + '</div><div class="mut" style="margin-top:8px">Posted by ' + esc(n.by) + ' ' + esc(stamp(n.t)) + ' &middot; ' + (n.until ? 'goes away ' + esc(stamp(n.until)) : 'stays until deleted') + '</div><div class="row" style="margin-top:8px"><button class="btn gold" id="snedit" type="button">Edit</button><button class="btn red" id="sndel" type="button">Delete</button></div>'
+      : '<div class="mut">No note is posted. A note is shown to everyone on the server status page and here.</div><div class="row" style="margin-top:8px"><button class="btn gold" id="snedit" type="button">Write a note</button></div>') + '</div>';
+  }
+  var DUR = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '1 week'], [720, '30 days'], [0, 'Until deleted']];
+  function drawEditor() {
+    stopMap(); S.sel = null; S.creating = false; S.searching = false; S.notes = false; S.ned = true; S.gate = ''; drawList();
+    var n = S.sn, tools = [['H', '# ', ''], ['B', '**', '**'], ['I', '*', '*'], ['S', '~~', '~~'], ['Code', '`', '`'], ['List', '- ', ''], ['1.', '1. ', ''], ['Quote', '> ', ''], ['Link', '[', '](https://)'], ['Block', '\n```\n', '\n```\n'], ['Line', '\n---\n', '']];
+    $('main').innerHTML = '<h2>Server note editor</h2><div class="panel"><div class="tb">' + tools.map(function (t, i) { return '<button class="btn sm" type="button" data-md="' + i + '">' + esc(t[0]) + '</button>'; }).join('') + '</div>' +
+      '<div class="edt"><div><textarea class="inp" id="snmd" maxlength="8000" placeholder="Write in Markdown. # Heading, **bold**, *italic*, - lists, > quotes, [link](https://...)">' + esc(n ? n.md : '') + '</textarea></div><div class="panel pv md" id="snpv"></div></div>' +
+      '<div class="row" style="margin-top:10px"><span>Show it for:</span><select class="inp" id="sndur">' + DUR.map(function (d) { return '<option value="' + d[0] + '">' + d[1] + '</option>'; }).join('') + '</select><button class="btn gold" id="snpost" type="button">Post note</button><button class="btn" id="sncancel" type="button">Back</button><span class="mut" id="snct"></span></div><div id="snask"></div></div>';
+    S.edTools = tools; snPreview();
+  }
+  function snPreview() { var t = $('snmd'); if (!t) return; $('snpv').innerHTML = t.value.trim() ? mdHtml(t.value) : '<span class="mut">The preview shows here.</span>'; $('snct').textContent = t.value.length + ' / 8000'; }
+  function snPost(replace) {
+    var md = $('snmd').value, hrs = +$('sndur').value;
+    api({ action: 'snoteset', md: md, hours: hrs, replace: !!replace, by: 'Server admin' }).then(function (j) { S.sn = j.note; toast('Note posted'); S.ned = false; return loadNotes(false).then(function () { select(null); }); }).catch(function (e) { toast(e.message, false); });
+  }
+  $('main').addEventListener('input', function (e) { if (e.target.id === 'snmd') snPreview(); });
+  $('main').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'snedit') drawEditor();
+    else if (t.id === 'sncancel') { S.ned = false; select(null); }
+    else if (t.id === 'sndel') { if (t.getAttribute('data-ok')) api({ action: 'snotedel' }).then(function () { S.sn = null; toast('Note deleted'); drawOverview(); }).catch(function (x) { toast(x.message, false); }); else { t.setAttribute('data-ok', '1'); t.textContent = 'Really delete it?'; setTimeout(function () { t.removeAttribute('data-ok'); t.textContent = 'Delete'; }, 4000); } }
+    else if (t.hasAttribute('data-md') && S.edTools) {
+      var d = S.edTools[+t.getAttribute('data-md')], a = $('snmd'), s0 = a.selectionStart, s1 = a.selectionEnd, sel = a.value.slice(s0, s1);
+      a.value = a.value.slice(0, s0) + d[1] + sel + d[2] + a.value.slice(s1); a.focus(); a.setSelectionRange(s0 + d[1].length, s0 + d[1].length + sel.length); snPreview();
+    }
+    else if (t.id === 'snpost') {
+      if (!$('snmd').value.trim()) return toast('Write something first', false);
+      if (S.sn) $('snask').innerHTML = '<div class="panel" style="margin-top:10px;border-color:#ef4444"><b>A note is already posted.</b><div class="mut">Only one note can be up at a time. Posting this deletes the current one.</div><div class="row" style="margin-top:8px"><button class="btn red" id="snyes" type="button">Delete the old note and post this one</button><button class="btn" id="snno" type="button">Keep the old note</button></div></div>';
+      else snPost(false);
+    }
+    else if (t.id === 'snyes') snPost(true);
+    else if (t.id === 'snno') $('snask').innerHTML = '';
+  });
   // ---------- notifications ----------
   var NK = { notes: [], seen: 0, latest: 0, period: 6, periods: [], next: null, open: {} };
   try { NK.seen = +sessionStorage.getItem('bhseen') || 0; } catch (e) {}
@@ -1020,7 +1086,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (t.id === 'nnow') api({ action: 'notereport' }).then(function () { toast('Report made'); return loadNotes(true); }).catch(function (x) { toast(x.message, false); });
     if (t.id === 'nread') { NK.seenAtOpen = NK.latest; markRead(); drawNotes(); }
   });
-  loadNotes(true); setInterval(function () { if (!document.hidden) { loadNotes(false).then(function () { if (S.notes) markRead(); }); } }, 5000);
+  loadSn(); setInterval(loadSn, 15000); loadNotes(true); setInterval(function () { if (!document.hidden) { loadNotes(false).then(function () { if (S.notes) markRead(); }); } }, 5000);
   setInterval(refresh, 4000); setInterval(tickCd, 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();

@@ -36,6 +36,13 @@ const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const PERIODS = [0, 2, 4, 6, 12, 24, 48];   // hours between full reports (0 = off). The cron runs every 2 hours, so these are its steps.
+const SNOTE_MAX = 8000;
+async function getSnote(env) {   // the one pinned server note; gone once it expires
+  const R = reg(env), raw = await R.getKv('snote'); if (!raw) return null;
+  let n = null; try { n = JSON.parse(raw); } catch (e) { /* bad */ }
+  if (!n || (n.until && n.until < Date.now())) { await R.setKv('snote', ''); if (n) await note(env, 'server', 'Server', 'The server note expired and was removed'); return null; }
+  return n;
+}
 async function note(env, kind, who, text, room, wname) { try { await reg(env).addNote({ kind, who, text, room, wname }); } catch (e) { /* the feed is optional */ } }
 const cnt = (arr, f) => { const m = new Map(); for (const x of arr) { const k = f(x) || '-'; m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12); };
 // The full report: server summary, world summaries, log sheet with averages, stats, info and every change since the last one.
@@ -198,7 +205,7 @@ export default {
         const creator = c.creator || cleanText(o.creator, 40, ''), admins = c.admins;   // no creator saved: the owner of the oldest world is shown
         return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
           now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
-          rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })) });
+          rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })), note: await getSnote(env) });
       }
       if (path === '/api/info') {
         ctx.waitUntil(reg(env).seenHost(host));
@@ -249,6 +256,16 @@ async function adminApi(request, env, host) {
     await note(env, 'world', 'Server admin', 'World created: ' + name + (b.public ? ' (public)' : ' (private)'), id, name);
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
   }
+  if (b.action === 'snote') return json({ note: await getSnote(env), now: Date.now() });
+  if (b.action === 'snoteset') {   // only one note at a time: posting over a live one needs replace:true (the panel asks first)
+    const md = String(b.md == null ? '' : b.md).replace(/\r/g, '').slice(0, SNOTE_MAX); if (md.trim().length < 1) return fail('empty', 'Write something first');
+    const hrs = Number(b.hours); if (!(hrs === 0 || (hrs > 0 && hrs <= 8760))) return fail('bad', 'Pick how long the note stays up, or choose until deleted');
+    const old = await getSnote(env); if (old && b.replace !== true) return fail('exists', 'A server note is already posted. Delete it first or confirm replacing it.', 409);
+    const t = Date.now(), n = { md, by: cleanText(b.by, 40, 'Server admin'), t, until: hrs ? t + Math.round(hrs * 3600000) : null };
+    await R.setKv('snote', JSON.stringify(n)); await note(env, 'server', n.by, (old ? 'Server note replaced' : 'Server note posted') + (n.until ? ' for ' + hrs + ' h' : ' until deleted'));
+    return json({ ok: true, note: n });
+  }
+  if (b.action === 'snotedel') { const old = await getSnote(env); await R.setKv('snote', ''); if (old) await note(env, 'server', 'Server admin', 'Server note deleted'); return json({ ok: true }); }
   if (b.action === 'notes') {   // the notification feed (every admin and owner can read it)
     const since = Number.isInteger(b.since) ? b.since : 0, per = +(await R.getKv('nper')), last = +(await R.getKv('ndig')) || 0, hours = PERIODS.includes(per) ? per : 6;
     return json({ notes: await R.notes(since, since ? 200 : 300), latest: await R.lastNote(), period: hours, periods: PERIODS, nextReport: hours && last ? last + hours * 3600000 : null, now: Date.now() });
