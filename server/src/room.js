@@ -474,7 +474,13 @@ export class Room extends DurableObject {
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
   addChat(id, name, role, text) { this.chat.push({ t: Date.now(), id, name, role, text }); if (this.chat.length > 150) this.chat.shift(); this.chatDirty = true; }
   addAct(e, name) { this.act.push({ t: Date.now(), e, name }); if (this.act.length > 100) this.act.shift(); this.actDirty = true; this.schedule(); }
-  addLog(by, a, to, why) { this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true; }
+  addLog(by, a, to, why) {
+    this.log.push({ t: Date.now(), by, a, to: to || '', why: why || '' }); if (this.log.length > 40) this.log.shift(); this.logDirty = true;
+    try {   // tell the server's notification feed
+      const m = this.meta || {}, txt = String(by) + ': ' + String(a) + (to ? ' \u2192 ' + to : '') + (why ? ' (' + why + ')' : '');
+      this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).addNote({ kind: 'world', room: m.id || '', wname: m.name || '', who: String(by), text: txt }).catch(() => {});
+    } catch (e) { /* the feed is optional */ }
+  }
 
   badName(name, kh) { const l = this.meta && this.meta.bnames; return !!(Array.isArray(l) && l.length && kh !== this.meta.owner && l.includes(String(name || '').trim().toLowerCase())); }
   deny(ws, code, msg) { this.send(ws, { t: 'err', code, msg }); setTimeout(() => { try { ws.close(4002, code); } catch (e) { /* gone */ } }, 80); }

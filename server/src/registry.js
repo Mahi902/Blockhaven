@@ -25,6 +25,8 @@ export class Registry extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
     // status page history: one row per 5 minutes - the most players at once, the players at the end, and how many joins/leaves happened
     this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
+    // the notification feed: every change on the server, by anybody, plus the periodic full reports
+    this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, kind TEXT, room TEXT, wname TEXT, who TEXT, text TEXT, data TEXT)');
     this.sql.exec('INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)', 'since', String(Date.now()));
   }
   one(q, ...a) { return [...this.sql.exec(q, ...a)][0] || null; }
@@ -99,4 +101,18 @@ export class Registry extends DurableObject {
   getGh() { const r = this.one('SELECT v FROM kv WHERE k=?', 'gh'); try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
   setGh(o) { if (!o) this.sql.exec('DELETE FROM kv WHERE k=?', 'gh'); else this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'gh', JSON.stringify(o)); }
   markAnnounced() { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'ann', String(Date.now())); }
+  // ---------- notifications ----------
+  addNote(n) {
+    this.sql.exec('INSERT INTO notes (t, kind, room, wname, who, text, data) VALUES (?, ?, ?, ?, ?, ?, ?)', Date.now(), String(n.kind || 'info').slice(0, 20), String(n.room || '').slice(0, 12), String(n.wname || '').slice(0, 60), String(n.who || '').slice(0, 60), String(n.text || '').slice(0, 400), n.data ? JSON.stringify(n.data) : null);
+    this.sql.exec('DELETE FROM notes WHERE id <= (SELECT MAX(id) FROM notes) - 1500');
+  }
+  notes(since, limit) {
+    const rows = [...this.sql.exec('SELECT * FROM notes WHERE id > ? ORDER BY id DESC LIMIT ?', since | 0, Math.min(500, limit | 0 || 200))];
+    return rows.map(r => { let d = null; try { d = r.data ? JSON.parse(r.data) : null; } catch (e) { /* bad row */ } return { id: r.id, t: r.t, kind: r.kind, room: r.room, world: r.wname, who: r.who, text: r.text, data: d }; });
+  }
+  notesSince(t) { return [...this.sql.exec("SELECT * FROM notes WHERE t >= ? AND kind != 'report' ORDER BY id DESC LIMIT 1500", t)].map(r => ({ id: r.id, t: r.t, kind: r.kind, room: r.room, world: r.wname, who: r.who, text: r.text })); }
+  lastNote() { return this.one('SELECT MAX(id) AS m FROM notes').m || 0; }
+  getKv(k) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; }
+  setKv(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, String(v)); }
+  histRows(t) { return [...this.sql.exec('SELECT t, peak, fin, ev FROM hist WHERE t >= ? ORDER BY t', t)]; }
 }

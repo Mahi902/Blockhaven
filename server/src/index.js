@@ -35,6 +35,33 @@ const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
 const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
+const PERIODS = [0, 2, 4, 6, 12, 24, 48];   // hours between full reports (0 = off). The cron runs every 2 hours, so these are its steps.
+async function note(env, kind, who, text, room, wname) { try { await reg(env).addNote({ kind, who, text, room, wname }); } catch (e) { /* the feed is optional */ } }
+const cnt = (arr, f) => { const m = new Map(); for (const x of arr) { const k = f(x) || '-'; m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12); };
+// The full report: server summary, world summaries, log sheet with averages, stats, info and every change since the last one.
+async function buildDigest(env, hours, manual) {
+  const R = reg(env), c = await effCfg(env), now = Date.now();
+  const lastT = +(await R.getKv('ndig')) || 0, from = lastT || now - Math.max(1, hours || 2) * 3600000, span = Math.max(0.1, (now - from) / 3600000);
+  const rooms = await R.all(), ov = await R.overview(24), ch = await R.notesSince(from), rows = await R.histRows(from);
+  const pk = (ov.peak || []).filter(x => x != null), avgPl = pk.length ? Math.round(pk.reduce((a, b) => a + b, 0) / pk.length * 10) / 10 : 0;
+  let latest = ''; try { const r = await fetch('https://mahi902.github.io/Blockhaven/assets.json'); latest = String((await r.json()).v || ''); } catch (e) { /* offline */ }
+  const sum = (a, f) => a.reduce((x, y) => x + f(y), 0), pl = sum(rooms, r => r.players);
+  const d = {
+    span: Math.round(span * 10) / 10, from, to: now, manual: !!manual,
+    server: [['Name', c.name], ['Description', c.desc || '-'], ['Creator', c.creator || '-'], ['Admins', (c.admins || []).join(', ') || '-'], ['Version', CV], ['Server on', c.on ? 'yes' : 'NO (mega switch off)'], ['Announcing', c.announce ? 'on' : 'off'], ['Up since', new Date(ov.since).toISOString()], ['Worlds', rooms.length + ' of ' + c.maxWorlds], ['Public worlds', sum(rooms, r => r.public ? 1 : 0)], ['Players online now', pl], ['Most worlds per player', c.maxPerPlayer]],
+    stats: [['Average players (24h)', avgPl], ['Peak players (24h)', pk.length ? Math.max(...pk) : 0], ['Join/leave events in this period', sum(rows, r => r.ev)], ['Changes in this period', ch.length], ['Changes per hour', Math.round(ch.length / span * 10) / 10], ['Locked worlds', sum(rooms, r => r.locked ? 1 : 0)], ['Empty worlds', sum(rooms, r => r.players === 0 ? 1 : 0)]],
+    worlds: rooms.map(r => ({ id: r.id, name: r.name, owner: r.owner, players: r.players, max: r.max, access: (r.public ? 'public' : 'private') + (r.locked ? ', locked' : '') + (r.wl ? ', list only' : ''), role: r.defaultRole, created: r.created, active: r.active, changes: ch.filter(n => n.room === r.id).length })),
+    log: { total: ch.length, perHour: Math.round(ch.length / span * 10) / 10, byKind: cnt(ch, n => n.kind), byWorld: cnt(ch, n => n.world || 'Server'), byActor: cnt(ch, n => n.who) },
+    changes: ch.slice(0, 40).map(n => ({ t: n.t, world: n.world, who: n.who, text: n.text })),
+    update: { running: CV, latest: latest || 'unknown', outdated: !!latest && latest !== CV },
+  };
+  await R.setKv('ndig', now);
+  await R.addNote({ kind: 'report', who: 'Server', text: (manual ? 'Report on request' : 'Full report') + ': ' + rooms.length + ' worlds, ' + pl + ' online, ' + ch.length + ' changes in ' + d.span + ' h', data: d });
+}
+async function maybeDigest(env) {
+  const h = +(await reg(env).getKv('nper')); const hours = PERIODS.includes(h) ? h : 6; if (!hours) return;
+  const last = +(await reg(env).getKv('ndig')) || 0; if (Date.now() - last >= hours * 3600000 - 300000) await buildDigest(env, hours, false);
+}
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 // The settings in force. The Owner Area is the only place that sets them: they live in the registry (and are synced to the owner's repo), and a brand-new server starts from the built-in DEFAULTS.
 // Servers made before this change may still have the old vars (SERVER_NAME, SERVER_DESC, SERVER_CREATOR, SERVER_ADMINS, MAX_WORLDS, MAX_PER_PLAYER, ANNOUNCE) in their Worker:
@@ -177,6 +204,7 @@ export default {
     const a = await reg(env).announceInfo();
     ctx.waitUntil(announce(env, a.host, true));
     ctx.waitUntil(cronSync(env));
+    ctx.waitUntil(maybeDigest(env));
   },
 };
 
@@ -202,8 +230,15 @@ async function adminApi(request, env, host) {
     if (!rs.ok) return fail(rs.error, rs.msg, 409);
     let res; try { res = await room(id).create({ id, name, desc, public: !!b.public, max, defaultRole, ownerKh: okh, ownerName, world: typeof b.world === 'string' ? b.world : null }); } catch (e) { await R.remove(id); throw e; }
     if (!res.ok) { await R.remove(id); return fail('server', 'Could not make the world', 500); }
+    await note(env, 'world', 'Server admin', 'World created: ' + name + (b.public ? ' (public)' : ' (private)'), id, name);
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
   }
+  if (b.action === 'notes') {   // the notification feed (every admin and owner can read it)
+    const since = Number.isInteger(b.since) ? b.since : 0, per = +(await R.getKv('nper')), last = +(await R.getKv('ndig')) || 0, hours = PERIODS.includes(per) ? per : 6;
+    return json({ notes: await R.notes(since, since ? 200 : 300), latest: await R.lastNote(), period: hours, periods: PERIODS, nextReport: hours && last ? last + hours * 3600000 : null, now: Date.now() });
+  }
+  if (b.action === 'noteper') { const h = Number(b.hours); if (!PERIODS.includes(h)) return fail('bad', 'Pick one of: ' + PERIODS.join(', ')); await R.setKv('nper', h); await note(env, 'server', 'Admin', 'Report period set to ' + (h ? 'every ' + h + ' hours' : 'off')); return json({ ok: true, period: h }); }
+  if (b.action === 'notereport') { await buildDigest(env, 2, true); return json({ ok: true }); }
   if (b.action === 'ownercheck') { const e = await ownerCheck(env, b); return e || json({ ok: true }); }   // just checks the server owner key (the admin panel's gate)
   if (b.action === 'ui') return json({ html: ADMIN_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(c.name)).replaceAll('{{LOGO}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV)) });
   if (b.action === 'search') {   // global admin search across every world
@@ -228,12 +263,14 @@ async function adminApi(request, env, host) {
   if (b.action === 'say') {   // a message to one world, or to every world with id "*"
     const text = cleanText(b.text, 200); if (!text) return fail('text', 'Write a message first');
     const ids = b.id === '*' ? (await R.all()).map(r => r.id) : [String(b.id || '').toUpperCase()].filter(i => ROOM_RE.test(i));
+    await note(env, 'message', 'Server admin', 'Message to ' + (b.id === '*' ? 'every world' : 'one world') + ': ' + text);
     let worlds = 0; for (const id of ids) { try { const r = await room(id).adminAct({ a: 'say', text }); if (r && r.ok) worlds++; } catch (e) { /* skip */ } }
     return json({ ok: true, worlds });
   }
   if (b.action === 'delete') {
     const oe = await ownerCheck(env, b); if (oe) return oe;
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+    const gone = await R.get(id); await note(env, 'danger', 'Server owner', 'World deleted: ' + (gone ? gone.name : id), id, gone ? gone.name : '');
     try { await env.ROOM.get(env.ROOM.idFromName(id)).destroy(); } catch (e) { /* the index entry still goes */ }
     await R.remove(id); return json({ ok: true });
   }
@@ -246,6 +283,7 @@ async function adminApi(request, env, host) {
     if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     const key = newRecoveryKey(), expires = Date.now() + Math.min(RECOVERY_MS, num(env.RECOVERY_TTL_MS, RECOVERY_MS));   // RECOVERY_TTL_MS can only shorten the 24 hours (used by tests)
     await R.addRecovery(await sha256hex(normRecovery(key)), id, role, expires);
+    await note(env, 'key', 'Server owner', 'Recovery key made for a ' + role, id);
     return json({ ok: true, recoveryKey: key, role, world: id, host, expires });
   }
   const rooms = await R.all(), out = [];
@@ -278,6 +316,7 @@ async function ownerArea(env, b, R, room, c) {
     if (b.enabled !== undefined) { if (typeof b.enabled !== 'boolean') return fail('bad', 'That request was not understood'); o.enabled = b.enabled; }
   }
   await R.setCfg(o);
+  { const ks = ['name', 'desc', 'creator', 'admins', 'announce', 'maxWorlds', 'maxPerPlayer', 'enabled'].filter(k => b[k] !== undefined); if (b.reset === true || ks.length) await note(env, 'server', 'Server owner', b.reset === true ? 'Server settings reset to the defaults' : 'Server settings changed: ' + ks.join(', ')); }
   const c2 = await effCfg(env), out = view(c2); let g = await ghOf(env, R);
   if (g && (b.reset === true || ['name', 'desc', 'creator', 'admins', 'announce', 'maxWorlds', 'maxPerPlayer'].some(k => b[k] !== undefined))) {   // server -> repo
     try { const m = await pushSettings(g, c2); g.last = { t: Date.now(), ok: true, msg: m }; out.sync = { ok: true, msg: m }; }
@@ -293,7 +332,7 @@ async function ghArea(env, b, R, room, c, cnt) {
   let g = await ghOf(env, R); const cur = await R.getGh();
   const done = (extra = {}) => json({ gh: ghView(g), ...extra });
   if (b.action === 'ghcfg') return done();
-  if (b.action === 'ghoff') { await R.setGh(null); g = null; return done({ msg: 'GitHub sync is off and the token is forgotten.' }); }
+  if (b.action === 'ghoff') { await note(env, 'github', 'Server owner', 'GitHub sync turned off'); await R.setGh(null); g = null; return done({ msg: 'GitHub sync is off and the token is forgotten.' }); }
   if (b.action === 'ghsave') {
     const repo = String(b.repo || '').trim(), branch = String(b.branch || 'main').trim(), path = String(b.path || SETTINGS_PATH).trim().replace(/^\/+/, ''), bkRepo = String(b.backupRepo || '').trim();
     const token = typeof b.token === 'string' && b.token.trim() ? b.token.trim() : (cur && cur.token) || '';
@@ -306,16 +345,16 @@ async function ghArea(env, b, R, room, c, cnt) {
     if (!cur || cur.repo !== repo || cur.branch !== branch || cur.path !== path) n.snap = null;
     try { const m = await pushSettings(n, c); n.last = { t: Date.now(), ok: true, msg: m }; }   // connecting checks the token and makes the repo match this server
     catch (e) { return fail('github', ghMsg(e), 400); }
-    g = n; await ghSave(R, g);
+    g = n; await ghSave(R, g); await note(env, 'github', 'Server owner', 'GitHub sync connected to ' + repo);
     return done({ msg: n.last.msg });
   }
   if (!g) return fail('github', 'GitHub sync is not set up yet');
   try {
     if (b.action === 'ghpull') {
       const pr = await pullSettings(g, cnt); if (pr.changed) await R.setCfg({ ...c.set, ...pr.changed });
-      g.last = { t: Date.now(), ok: true, msg: pr.msg }; await ghSave(R, g); return done({ msg: pr.msg, applied: !!pr.changed });
+      g.last = { t: Date.now(), ok: true, msg: pr.msg }; await ghSave(R, g); await note(env, 'github', 'Server owner', 'GitHub settings pulled: ' + pr.msg); return done({ msg: pr.msg, applied: !!pr.changed });
     }
-    const bk = await backupWorlds(g, (await R.all()).map(r => r.id), id => room(id).adminAct({ a: 'export' }), 10); g.bkMsg = bk.msg; await ghSave(R, g);   // ghbackup
+    const bk = await backupWorlds(g, (await R.all()).map(r => r.id), id => room(id).adminAct({ a: 'export' }), 10); g.bkMsg = bk.msg; await ghSave(R, g); await note(env, 'github', 'Server owner', 'World backup to GitHub: ' + bk.msg);   // ghbackup
     return done({ msg: bk.msg });
   } catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; await ghSave(R, g); return fail('github', ghMsg(e), 400); }
 }
@@ -365,5 +404,6 @@ async function createRoom(request, env, ctx, host) {
   catch (e) { await reg(env).remove(id); throw e; }
   if (!res.ok) { await reg(env).remove(id); return fail('server', 'Could not make the world', 500); }
   if (b.public) ctx.waitUntil(announce(env, host, false));
+  await note(env, 'world', 'A player', 'World created: ' + name + (b.public ? ' (public)' : ' (private)'), id, name);
   return json({ id, name, invite: res.invite, public: !!b.public, max, kept: res.kept, dropped: res.dropped, host });
 }
