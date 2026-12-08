@@ -544,6 +544,25 @@ The server owner can change the main settings while the server is running:
 
 Settings saved in the Owner Area win over the values in `wrangler.jsonc`, until you press **Use defaults**.
 
+### Link GitHub (sync both ways, worlds backup)
+
+The Owner Area has a **GitHub sync** box. Link it once and:
+
+- **Server to repo:** when you press **Save settings** in the Owner Area, the server commits the new values to `server/wrangler.jsonc` in your repo. GitHub, GitHub Pages and a Cloudflare Git connection (Path A) pick the change up by themselves.
+- **Repo to server:** if you change `SERVER_NAME`, `SERVER_DESC`, `ANNOUNCE`, `MAX_WORLDS` or `MAX_PER_PLAYER` in `wrangler.jsonc` on GitHub, the server picks the change up within 2 hours, or right away when you press **Sync now**.
+- **Worlds backup (optional):** the server saves each world as a file in a **private** repo (`server-backups/worlds/WORLDID.json`). It only uploads worlds that changed, a few at a time. The server refuses to back up to a public repo, because a world holds players, chat and private builds. To bring one back, make a world and choose **Start from a world file**.
+
+To link it, give the server a **fine-grained GitHub token**:
+
+1. On GitHub tap your profile photo, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**.
+2. Name it `bss-sync`. Pick a long **Expiration** (sync stops when it expires, and you just paste a new one).
+3. Under **Repository access** choose **Only select repositories**. Pick your server repo (your fork), and your private backup repo if you want backups.
+4. Under **Repository permissions** set **Contents** to **Read and write**. Leave **Metadata** on Read-only. Nothing else is needed.
+5. Generate the token and copy it.
+6. In the Owner Area, **GitHub sync**, type the repo (`YOUR-NAME/Blockhaven`), the branch (`main`) and the settings file (`server/wrangler.jsonc`), paste the token and tap **Save and connect**.
+
+The token is kept on your server only and is never shown again. **Disconnect** forgets it. If you leave the token empty on a later save, the old one is kept. Only the server owner (with the owner key) can change any of this.
+
 ### The file way
 
 These are plain settings in `server/wrangler.jsonc`, in the `vars` part:

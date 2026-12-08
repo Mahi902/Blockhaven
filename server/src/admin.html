@@ -190,7 +190,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return '<div class="panel oldv"><b>This server is out of date</b><div>It runs Blockhaven ' + CV + ' but the game is now ' + LATEST + '. Players see a warning when they join, and newer furniture cannot be placed until you update.</div><ol><li>On your computer, open the Blockhaven folder and run <code>git pull</code>.</li><li>Run <code>cd server</code>, then <code>npm install</code>.</li><li>Run <code>npx wrangler deploy</code> (same Cloudflare account as before, so it replaces this server).</li><li>Reload this page. Your worlds and secrets stay as they are.</li></ol><div style="margin-top:10px"><b>No PC? Update from your phone</b></div><ol><li>One time only: on github.com, open the Blockhaven repository and tap Fork to make your own copy. Cloudflare can only deploy repositories you own, so it cannot use the original directly.</li><li>One time only: in the Cloudflare dashboard go to Workers &amp; Pages, tap this server, then Settings, then Build, and connect your copy. Set the root directory to <code>server</code> and the deploy command to <code>npx wrangler deploy</code>.</li><li>To update: open your copy on github.com and tap Sync fork, then Update branch. Your copy does not update by itself, so this step is what pulls in the new version.</li><li>Cloudflare then rebuilds and deploys the server automatically. If it does not, open Deployments in Cloudflare and start a new build. Reload this page when it finishes.</li></ol><div style="margin-top:6px;opacity:.8">Cloudflare sometimes renames menus. If you cannot find a step, search the dashboard for Workers Builds.</div></div>';
   }
   try { fetch('https://mahi902.github.io/Blockhaven/assets.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { LATEST = String(j.v || ''); if (oldBanner() && !S.sel && !S.creating && !S.searching && S.d === null && $('main')) drawOverview(); }).catch(function () {}); } catch (e) { /* offline */ }
-  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '', sgate: false, cfg: null }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
+  var S = { searching: false, sq: 0, worlds: [], sel: null, tab: 'overview', d: null, q: '', ann: null, fq: '', po: {}, tex: '', ok: '', gate: '', pend: '', sgate: false, cfg: null, gh: null }, ROLES = ['visitor', 'builder', 'mod', 'admin'];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
@@ -867,7 +867,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (!S.cfg) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
     el.innerHTML = tOwnerArea(S.cfg);
   }
-  function loadCfg() { api({ action: 'srvcfg' }).then(function (j) { S.cfg = j; drawOA(); }).catch(function (e) { toast(e.message, false); S.sgate = false; S.ok = ''; drawOA(); }); }
+  function loadCfg() { api({ action: 'srvcfg' }).then(function (j) { S.cfg = j; S.gh = j.gh || null; drawOA(); }).catch(function (e) { toast(e.message, false); S.sgate = false; S.ok = ''; drawOA(); }); }
   function tOwnerArea(c) {
     var lo = Math.max(1, S.worlds.length);
     return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
@@ -882,16 +882,41 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
       (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
         : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
-      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>';
+      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' + tGh(S.gh);
   }
+  function tGh(g) {
+    g = g || { repo: '', branch: 'main', path: 'server/wrangler.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
+    var on = g.hasToken && g.repo;
+    return '<h3>GitHub sync ' + (on ? '<span class="badge builder">linked</span>' : '<span class="badge">not linked</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Link your GitHub repo so changes go both ways. Saving the settings above commits them to the settings file in your repo, so GitHub (and GitHub Pages) pick them up. A change you make to those settings in the repo file is picked up by this server every 2 hours, or when you press Sync now. Worlds can be backed up to a <b>private</b> repo.</div>' +
+      (on ? '' : '<div class="mut" style="margin-bottom:10px"><b>Give this server a fine-grained token:</b> on GitHub open Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Under Repository access choose <b>Only select repositories</b> and pick your server repo (and your private backup repo if you use one). Under Permissions set <b>Contents</b> to <b>Read and write</b> (Metadata stays Read-only). Pick a long expiry, because sync stops when the token expires. Paste it below. It is kept on this server only and is never shown again.</div>') +
+      '<div class="grid2"><label>Repo (OWNER/NAME)<input class="inp" id="ghrepo" maxlength="201" autocomplete="off" placeholder="Mahi902/Blockhaven" value="' + esc(g.repo) + '"></label>' +
+      '<label>Branch<input class="inp" id="ghbr" maxlength="100" autocomplete="off" value="' + esc(g.branch) + '"></label>' +
+      '<label>Settings file<input class="inp" id="ghpath" maxlength="200" autocomplete="off" value="' + esc(g.path) + '"></label>' +
+      '<label>Backup repo for worlds (private, optional)<input class="inp" id="ghbk" maxlength="201" autocomplete="off" placeholder="OWNER/NAME of a private repo" value="' + esc(g.backupRepo) + '"></label>' +
+      '<label>GitHub token<input class="inp" id="ghtok" type="password" autocomplete="off" placeholder="' + (on ? 'Saved. Leave empty to keep it' : 'github_pat_...') + '"></label>' +
+      '<label>Back up worlds automatically<select class="inp" id="ghauto"><option value="0"' + (g.auto ? '' : ' selected') + '>Off</option><option value="1"' + (g.auto ? ' selected' : '') + '>On (changed worlds, every 2 hours)</option></select></label></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="ghsave" type="button">' + (on ? 'Save sync settings' : 'Save and connect') + '</button>' +
+      (on ? '<button class="btn blue" data-sa="ghpull" type="button">Sync now</button><button class="btn blue" data-sa="ghbackup" type="button">Back up worlds now</button><button class="btn sm red" data-sa="ghoff" type="button">Disconnect</button>' : '') + '</div>' +
+      (on && g.last ? '<div class="mut" style="margin-top:10px">' + (g.last.ok ? 'Last sync ' : '<span style="color:#f87171">Last sync failed ') + ago(g.last.t) + ': ' + esc(g.last.msg) + (g.last.ok ? '' : '</span>') + '</div>' : '') +
+      (on && g.bkMsg ? '<div class="mut" style="margin-top:4px">Worlds, ' + ago(g.bkAt) + ': ' + esc(g.bkMsg) + '</div>' : '') +
+      '<div class="mut" style="margin-top:10px">Backed-up worlds are plain files in the backup repo (server-backups/worlds). To bring one back, make a world and choose "Start from a world file". Never use a public repo for backups: a world holds players, chat and private builds. The server refuses a public repo.</div></div>';
+  }
+
   function saveOA(body, ok) {
-    api(body).then(function (j) { S.cfg = j; toast(ok, true); drawOA(); return loadList(); }).catch(function (e) { toast(e.message, false); });
+    api(body).then(function (j) { S.cfg = j; if (j.gh) S.gh = j.gh; drawOA(); if (j.sync) toast(ok + '. GitHub: ' + j.sync.msg, j.sync.ok); else toast(ok, true); return loadList(); }).catch(function (e) { toast(e.message, false); });
+  }
+  function ghCall(body, ok) {
+    api(body).then(function (j) { S.gh = j.gh; drawOA(); toast(j.msg || ok, true); if (j.applied) { S.cfg = null; drawOA(); return loadList(); } }).catch(function (e) { toast(e.message, false); loadCfg(); });
   }
   $('main').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#oa [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
     if (a === 'lock') { S.sgate = false; S.cfg = null; drawOA(); return; }
     if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
     if (a === 'reset') { if (!sure(b, 'Really reset?')) return; saveOA({ action: 'srvset', reset: true }, 'Back to the default settings'); return; }
+    if (a === 'ghsave') { ghCall({ action: 'ghsave', repo: $('ghrepo').value, branch: $('ghbr').value, path: $('ghpath').value, backupRepo: $('ghbk').value, token: $('ghtok').value, auto: $('ghauto').value === '1' }, 'GitHub sync saved'); return; }
+    if (a === 'ghpull') { ghCall({ action: 'ghpull' }, 'Synced'); return; }
+    if (a === 'ghbackup') { toast('Backing up worlds...', true); ghCall({ action: 'ghbackup' }, 'Backed up'); return; }
+    if (a === 'ghoff') { if (!sure(b, 'Really disconnect?')) return; ghCall({ action: 'ghoff' }, 'Disconnected'); return; }
     if (a === 'switch') { var on = b.getAttribute('data-on') === '1'; if (!on && !sure(b, 'Really turn it off?')) return; saveOA({ action: 'srvset', enabled: on }, on ? 'Server is on' : 'Server is off'); }
   });
   // ---------- the owner area gate: hold for 3 seconds, then type the owner key ----------

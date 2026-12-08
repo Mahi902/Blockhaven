@@ -37,6 +37,8 @@ Being **World Owner** of a world gives you no power over the server or over othe
 
 The **Server overview** of the Server Admin panel has an **Owner area** under **Every world**. It opens like the owner area inside a world: hold the button for 3 seconds, then type the `OWNER_KEY` (the admin key is needed too). It holds the server settings: **server name**, **server description**, **announcements** on or off, **most worlds** (never below the number of worlds that exist) and **most worlds per player**, plus the **mega switch**, which turns the whole server off or on. Off closes every world for everybody, blocks joining and world creation, and shows a switched-off notice on the landing page. Worlds are kept and the panel stays usable. Saved settings win over `wrangler.jsonc` until **Use defaults** is pressed.
 
+**GitHub sync** (also in the Owner Area): with a fine-grained token (Contents read and write, one or two repos) the server commits saved settings to `server/wrangler.jsonc`, picks up changes made to those settings in the repo (every 2 hours or **Sync now**), and can back worlds up to a **private** repo. Public repos are refused for world backups. See [BSS-SETUP.md](BSS-SETUP.md).
+
 ## Quick glossary
 
 | Name | What it is | Secret in Cloudflare |

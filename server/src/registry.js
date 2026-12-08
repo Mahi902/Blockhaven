@@ -95,5 +95,8 @@ export class Registry extends DurableObject {
   // settings the server owner changes from the Owner Area (they win over the values in wrangler.jsonc until reset)
   getCfg() { const r = this.one('SELECT v FROM kv WHERE k=?', 'cfg'); try { const o = r ? JSON.parse(r.v) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   setCfg(o) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'cfg', JSON.stringify(o)); }
+  // GitHub sync: repo, branch, token and what was last synced (the token never leaves the server)
+  getGh() { const r = this.one('SELECT v FROM kv WHERE k=?', 'gh'); try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
+  setGh(o) { if (!o) this.sql.exec('DELETE FROM kv WHERE k=?', 'gh'); else this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'gh', JSON.stringify(o)); }
   markAnnounced() { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'ann', String(Date.now())); }
 }

@@ -19,6 +19,7 @@
     //   SERVER OWNER   secret OWNER_KEY    only the person who owns the server. With ADMIN_KEY it can make recovery keys (World Owner or World Admin of one world).
     //   SERVER ADMIN   secret ADMIN_KEY    runs the status page: sees every world, deletes worlds. Cannot make recovery keys without OWNER_KEY.
     //   WORLD CREATION secret CREATE_KEY   shared with people allowed to make new worlds. Gives no other power.
+    // With GitHub sync on (Server Admin panel > Owner area) saving these five values there commits them to this file, and a change you make here is picked up by the server within 2 hours.
     "SERVER_NAME": "My Blockhaven Server",
     // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
     "SERVER_DESC": "",

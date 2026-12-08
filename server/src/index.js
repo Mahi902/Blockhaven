@@ -27,6 +27,7 @@ import STATUS_HTML from './status.html';
 import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
 import { emoteCatalog } from './emotecat.js';
+import { GhError, REPO_RE, BRANCH_RE, PATH_RE, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
 
 export { Room, Registry };
@@ -45,6 +46,22 @@ const effCfg = async env => {
   };
 };
 const nameDesc = async env => { const c = await effCfg(env); return [c.name, c.desc]; };
+// GitHub sync (see sync.js): the saved link to the owner's repo, or null when none is set up.
+const ghOf = async (env, R) => { const g = await R.getGh(); if (!g || !g.repo || !g.token) return null; if (env.GITHUB_API) g.api = env.GITHUB_API; return g; };
+const ghSave = (R, g) => { const o = { ...g }; delete o.api; return R.setGh(o); };
+const ghView = g => g ? { repo: g.repo, branch: g.branch, path: g.path, backupRepo: g.backupRepo || '', auto: !!g.auto, hasToken: !!g.token, last: g.last || null, bkAt: g.bk ? g.bk.at || 0 : 0, bkMsg: g.bkMsg || '' } : { repo: '', branch: 'main', path: 'server/wrangler.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
+const ghMsg = e => e instanceof GhError ? e.msg : 'The sync hit a problem. Try again in a moment.';
+// the 2-hourly job: pick up changes made to wrangler.jsonc in the repo, and (if asked) back up some worlds
+async function cronSync(env) {
+  const R = reg(env), g = await ghOf(env, R); if (!g) return;
+  try {
+    const c = await effCfg(env), rooms = await R.all(), pr = await pullSettings(g, rooms.length);
+    if (pr.changed) await R.setCfg({ ...c.set, ...pr.changed });
+    g.last = { t: Date.now(), ok: true, msg: pr.msg };
+    if (g.auto) { const bk = await backupWorlds(g, rooms.map(r => r.id), id => env.ROOM.get(env.ROOM.idFromName(id)).adminAct({ a: 'export' }), 10); g.bkMsg = bk.msg; }
+  } catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; }
+  await ghSave(R, g);
+}
 const OFF_MSG = 'This server is switched off right now. Try again later.';
 
 async function announce(env, host, force) {
@@ -136,6 +153,7 @@ export default {
   async scheduled(event, env, ctx) {
     const a = await reg(env).announceInfo();
     ctx.waitUntil(announce(env, a.host, true));
+    ctx.waitUntil(cronSync(env));
   },
 };
 
@@ -146,7 +164,7 @@ async function adminApi(request, env, host) {
   if (!b || typeof b.adminKey !== 'string' || (await sha256hex(b.adminKey)) !== (await sha256hex(String(env.ADMIN_KEY)))) return fail('denied', 'Wrong admin key', 403);
   const R = reg(env), c = await effCfg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
-  if (b.action === 'srvcfg' || b.action === 'srvset') return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
+  if (b.action === 'srvcfg' || b.action === 'srvset' || /^gh(cfg|save|pull|backup|off)$/.test(String(b.action))) return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
   if (b.action === 'create') {
     if (!c.on) return fail('off', OFF_MSG, 503);   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
     if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the secret CREATE_KEY.', 403);
@@ -219,7 +237,8 @@ async function ownerArea(env, b, R, room, c) {
   const rooms = await R.all(), cnt = rooms.length;
   const view = cf => ({ name: cf.name, desc: cf.desc, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt,
     def: { name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(env.SERVER_DESC, 140, ''), announce: String(env.ANNOUNCE) !== 'false', maxWorlds: num(env.MAX_WORLDS, 25), maxPerPlayer: num(env.MAX_PER_PLAYER, 5) } });
-  if (b.action === 'srvcfg') return json(view(c));
+  if (b.action === 'srvcfg') return json({ ...view(c), gh: ghView(await ghOf(env, R)) });
+  if (String(b.action).startsWith('gh')) return await ghArea(env, b, R, room, c, cnt);
   let o = { ...c.set };
   if (b.reset === true) { const en = o.enabled; o = {}; if (en !== undefined) o.enabled = en; }   // back to the Worker's own values (the mega switch is left alone)
   else {
@@ -235,8 +254,45 @@ async function ownerArea(env, b, R, room, c) {
     if (b.enabled !== undefined) { if (typeof b.enabled !== 'boolean') return fail('bad', 'That request was not understood'); o.enabled = b.enabled; }
   }
   await R.setCfg(o);
+  const c2 = await effCfg(env), out = view(c2); let g = await ghOf(env, R);
+  if (g && (b.reset === true || ['name', 'desc', 'announce', 'maxWorlds', 'maxPerPlayer'].some(k => b[k] !== undefined))) {   // server -> repo
+    try { const m = await pushSettings(g, c2); g.last = { t: Date.now(), ok: true, msg: m }; out.sync = { ok: true, msg: m }; }
+    catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; out.sync = { ok: false, msg: ghMsg(e) }; }
+    await ghSave(R, g);
+  }
+  out.gh = ghView(g);
   if (c.on && o.enabled === false) for (const r of rooms) { try { await room(r.id).shutdown(); } catch (e) { /* that world is already quiet */ } }   // the mega switch: everybody out
-  return json(view(await effCfg(env)));
+  return json(out);
+}
+
+async function ghArea(env, b, R, room, c, cnt) {
+  let g = await ghOf(env, R); const cur = await R.getGh();
+  const done = (extra = {}) => json({ gh: ghView(g), ...extra });
+  if (b.action === 'ghcfg') return done();
+  if (b.action === 'ghoff') { await R.setGh(null); g = null; return done({ msg: 'GitHub sync is off and the token is forgotten.' }); }
+  if (b.action === 'ghsave') {
+    const repo = String(b.repo || '').trim(), branch = String(b.branch || 'main').trim(), path = String(b.path || 'server/wrangler.jsonc').trim().replace(/^\/+/, ''), bkRepo = String(b.backupRepo || '').trim();
+    const token = typeof b.token === 'string' && b.token.trim() ? b.token.trim() : (cur && cur.token) || '';
+    if (!REPO_RE.test(repo)) return fail('repo', 'The repo must look like OWNER/NAME, for example Mahi902/Blockhaven');
+    if (bkRepo && !REPO_RE.test(bkRepo)) return fail('repo', 'The backup repo must look like OWNER/NAME');
+    if (!BRANCH_RE.test(branch) || !PATH_RE.test(path) || path.includes('..')) return fail('repo', 'That branch or file path is not valid');
+    if (!token) return fail('token', 'Paste a fine-grained GitHub token');
+    const n = { ...(cur || {}), repo, branch, path, backupRepo: bkRepo, auto: b.auto === true, token, api: env.GITHUB_API };
+    if (!cur || cur.repo !== repo || cur.branch !== branch || cur.path !== path) n.snap = null;
+    try { const m = await pushSettings(n, c); n.last = { t: Date.now(), ok: true, msg: m }; }   // connecting checks the token and makes the repo match this server
+    catch (e) { return fail('github', ghMsg(e), 400); }
+    g = n; await ghSave(R, g);
+    return done({ msg: n.last.msg });
+  }
+  if (!g) return fail('github', 'GitHub sync is not set up yet');
+  try {
+    if (b.action === 'ghpull') {
+      const pr = await pullSettings(g, cnt); if (pr.changed) await R.setCfg({ ...c.set, ...pr.changed });
+      g.last = { t: Date.now(), ok: true, msg: pr.msg }; await ghSave(R, g); return done({ msg: pr.msg, applied: !!pr.changed });
+    }
+    const bk = await backupWorlds(g, (await R.all()).map(r => r.id), id => room(id).adminAct({ a: 'export' }), 10); g.bkMsg = bk.msg; await ghSave(R, g);   // ghbackup
+    return done({ msg: bk.msg });
+  } catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; await ghSave(R, g); return fail('github', ghMsg(e), 400); }
 }
 
 async function ownerCheck(env, b) {
