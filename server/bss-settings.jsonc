@@ -15,8 +15,8 @@
 // The server key, mega switch and secrets are never stored here.
 {
   "name": "My Blockhaven Server",
-  "desc": "",
-  "creator": "",
+  "desc": "This server was made with BSS!",
+  "creator": "BSS-build",
   "admins": [],
   "maxWorlds": 25,
   "maxPerPlayer": 5,
