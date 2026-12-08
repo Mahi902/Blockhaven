@@ -162,8 +162,21 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 .pact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.tcell{background:#0f172a;border:2px solid #334155;border-radius:10px;padding:6px}.tprev{height:70px;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:4px}.tprev img{max-width:100%;max-height:100%}
 
-.md h3,.md h4,.md h5,.md h6{margin:8px 0 4px}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}.md code{background:rgba(2,6,23,.55);color:#fde68a;padding:1px 5px;border-radius:5px}.md pre{background:#020617;color:#e2e8f0;padding:8px 10px;border-radius:8px;overflow:auto}.md pre code{background:none;padding:0}.md blockquote{margin:6px 0;padding:2px 10px;border-left:4px solid #facc15;opacity:.9}.md hr{border:0;border-top:2px solid #475569}.md a{color:#7dd3fc}
-.edt{display:grid;gap:10px;grid-template-columns:1fr 1fr}.edt textarea{width:100%;min-height:340px;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical;box-sizing:border-box}.edt .pv{min-height:340px;overflow:auto}.tb{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}@media (max-width:900px){.edt{grid-template-columns:1fr}}
+.md h3,.md h4,.md h5,.md h6{margin:8px 0 4px}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}.md code{background:rgba(2,6,23,.55);color:#fde68a;padding:1px 5px;border-radius:5px}.md pre{background:#020617;color:#e2e8f0;padding:8px 10px;border-radius:8px;overflow:auto}.md pre code{background:none;padding:0}.md blockquote{margin:6px 0;padding:2px 10px;border-left:4px solid #facc15;opacity:.9}.md hr{border:0;border-top:2px solid #475569}.md a{color:#7dd3fc}.md img.mdimg{max-width:100%;height:auto;border-radius:10px;margin:8px 0;display:block;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.edt{display:grid;gap:10px;grid-template-columns:1fr 1fr}.edt textarea{width:100%;min-height:340px;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical;box-sizing:border-box}.edt .pv{min-height:340px;overflow:auto}.ed{max-width:1100px}.ed .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.ed .hd p{margin:2px 0 0;opacity:.7;font-size:13px}
+.ed .card{background:linear-gradient(180deg,#1e293b,#172033);border:1px solid #334155;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.ed .tb2{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155}
+.ed .tb2 button{background:transparent;border:1px solid transparent;color:#e2e8f0;border-radius:8px;min-width:34px;height:32px;padding:0 9px;font:600 13px system-ui;cursor:pointer}
+.ed .tb2 button:hover{background:#334155;border-color:#475569}.ed .tb2 .sep{width:1px;height:20px;background:#334155;margin:0 4px}
+.ed .tb2 .img{background:#facc15;color:#1e293b;margin-left:auto}.ed .tb2 .img:hover{background:#fde047;color:#1e293b}
+.ed .panes{display:grid;grid-template-columns:1fr 1fr;min-height:420px}.ed .pane{display:flex;flex-direction:column;min-width:0}.ed .pane+.pane{border-left:1px solid #334155}
+.ed .lbl{font:700 11px system-ui;letter-spacing:.1em;text-transform:uppercase;opacity:.55;padding:8px 14px 0}
+.ed textarea{flex:1;width:100%;box-sizing:border-box;min-height:400px;background:transparent;border:0;outline:0;color:#e2e8f0;padding:10px 14px 14px;font:14px/1.6 ui-monospace,Consolas,monospace;resize:vertical}
+.ed .pv{flex:1;padding:6px 16px 14px;overflow:auto;max-height:560px}.ed .drop{box-shadow:inset 0 0 0 3px #facc15}
+.ed .ft{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#0f172a;border-top:1px solid #334155}
+.ed .ft select{min-width:140px}.ed .ft .sp{flex:1}.ed .hint{font-size:12px;opacity:.6;padding:0 14px 8px}
+@media (max-width:900px){.ed .panes{grid-template-columns:1fr}.ed .pane+.pane{border-left:0;border-top:1px solid #334155}}
+.tb{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}@media (max-width:900px){.edt{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -973,6 +986,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var e = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var inl = function (t) {
       t = e(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+      t = t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+)\)/g, '<img class="mdimg" loading="lazy" alt="$1" src="$2">');
       return t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     };
     var lines = String(src || '').replace(/\r/g, '').split('\n'), out = [], list = '', code = null, para = [];
@@ -1001,23 +1015,54 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       : '<div class="mut">No note is posted. A note is shown to everyone on the server status page and here.</div><div class="row" style="margin-top:8px"><button class="btn gold" id="snedit" type="button">Write a note</button></div>') + '</div>';
   }
   var DUR = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '1 week'], [720, '30 days'], [0, 'Until deleted']];
+  var SNMAX = 600000;
+  function snCollapse(md) { S.snImgs = S.snImgs || {}; S.snImgN = S.snImgN || 0; return String(md || '').replace(/\]\((data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+)\)/g, function (m, d) { var k; for (k in S.snImgs) if (S.snImgs[k] === d) return '](img:' + k + ')'; k = ++S.snImgN; S.snImgs[k] = d; return '](img:' + k + ')'; }); }
+  function snExpand(md) { return String(md || '').replace(/\]\(img:(\d+)\)/g, function (m, k) { return S.snImgs && S.snImgs[k] ? '](' + S.snImgs[k] + ')' : m; }); }
+  function snAdd(file) {
+    if (!file || !/^image\//.test(file.type)) return toast('That is not an image', false);
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var sc = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var d = c.toDataURL('image/webp', 0.85); if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/png');
+        S.snImgs = S.snImgs || {}; var k = ++S.snImgN; S.snImgs[k] = d;
+        var a = $('snmd'), p = a.selectionStart, alt = (file.name || 'image').replace(/\.[^.]*$/, '').replace(/[\[\]()]/g, '');
+        var ins = (p && a.value[p - 1] !== '\n' ? '\n' : '') + '![' + alt + '](img:' + k + ')\n';
+        a.value = a.value.slice(0, p) + ins + a.value.slice(a.selectionEnd); a.focus(); a.setSelectionRange(p + ins.length, p + ins.length); snPreview();
+      };
+      im.onerror = function () { toast('Could not read that image', false); }; im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
   function drawEditor() {
     stopMap(); S.sel = null; S.creating = false; S.searching = false; S.notes = false; S.ned = true; S.gate = ''; drawList();
-    var n = S.sn, tools = [['H', '# ', ''], ['B', '**', '**'], ['I', '*', '*'], ['S', '~~', '~~'], ['Code', '`', '`'], ['List', '- ', ''], ['1.', '1. ', ''], ['Quote', '> ', ''], ['Link', '[', '](https://)'], ['Block', '\n```\n', '\n```\n'], ['Line', '\n---\n', '']];
-    $('main').innerHTML = '<h2>Server note editor</h2><div class="panel"><div class="tb">' + tools.map(function (t, i) { return '<button class="btn sm" type="button" data-md="' + i + '">' + esc(t[0]) + '</button>'; }).join('') + '</div>' +
-      '<div class="edt"><div><textarea class="inp" id="snmd" maxlength="8000" placeholder="Write in Markdown. # Heading, **bold**, *italic*, - lists, > quotes, [link](https://...)">' + esc(n ? n.md : '') + '</textarea></div><div class="panel pv md" id="snpv"></div></div>' +
-      '<div class="row" style="margin-top:10px"><span>Show it for:</span><select class="inp" id="sndur">' + DUR.map(function (d) { return '<option value="' + d[0] + '">' + d[1] + '</option>'; }).join('') + '</select><button class="btn gold" id="snpost" type="button">Post note</button><button class="btn" id="sncancel" type="button">Back</button><span class="mut" id="snct"></span></div><div id="snask"></div></div>';
+    var n = S.sn, tools = [['H', '# ', '', 'Heading'], ['B', '**', '**', 'Bold'], ['I', '*', '*', 'Italic'], ['S', '~~', '~~', 'Strikethrough'], '|', ['\u2022', '- ', '', 'Bullet list'], ['1.', '1. ', '', 'Numbered list'], ['\u201C', '> ', '', 'Quote'], '|', ['</>', '`', '`', 'Inline code'], ['{ }', '\n```\n', '\n```\n', 'Code block'], ['Link', '[', '](https://)', 'Link'], ['\u2014', '\n---\n', '', 'Divider']];
+    var tb = tools.map(function (t, i) { return t === '|' ? '<span class="sep"></span>' : '<button type="button" data-md="' + i + '" title="' + esc(t[3]) + '">' + esc(t[0]) + '</button>'; }).join('');
+    S.snImgs = {}; S.snImgN = 0; var start = snCollapse(n ? n.md : '');
+    $('main').innerHTML = '<div class="ed"><div class="hd"><div><h2 style="margin:0">Server note</h2><p>Write in Markdown. Add pictures with the Image button, by pasting, or by dragging a file in.</p></div><button class="btn" id="sncancel" type="button">&larr; Back</button></div>' +
+      '<div class="card"><div class="tb2">' + tb + '<button type="button" class="img" id="snimg">&#128247; Image</button><input type="file" id="snfile" accept="image/*" multiple hidden></div>' +
+      '<div class="panes"><div class="pane"><div class="lbl">Write</div><textarea id="snmd" spellcheck="true" placeholder="# Maintenance tonight\n\nWe are updating the server at **9 PM**.\n\n![map](https://...)">' + esc(start) + '</textarea></div>' +
+      '<div class="pane"><div class="lbl">Preview</div><div class="pv md" id="snpv"></div></div></div>' +
+      '<div class="ft"><span>Show it for</span><select class="inp" id="sndur">' + DUR.map(function (d) { return '<option value="' + d[0] + '">' + d[1] + '</option>'; }).join('') + '</select><span class="mut" id="snct"></span><span class="sp"></span><button class="btn gold" id="snpost" type="button">Post note</button></div></div><div id="snask"></div></div>';
     S.edTools = tools; snPreview();
   }
-  function snPreview() { var t = $('snmd'); if (!t) return; $('snpv').innerHTML = t.value.trim() ? mdHtml(t.value) : '<span class="mut">The preview shows here.</span>'; $('snct').textContent = t.value.length + ' / 8000'; }
+  function snPreview() { var t = $('snmd'); if (!t) return; var full = snExpand(t.value); $('snpv').innerHTML = t.value.trim() ? mdHtml(full) : '<span class="mut">The preview shows here.</span>'; var kb = Math.round(full.length / 1024); $('snct').textContent = t.value.length + ' chars' + (full.length > t.value.length + 200 ? ' \u00B7 ' + kb + ' KB with images' : '') + (full.length > SNMAX ? ' \u00B7 too big' : ''); $('snct').style.color = full.length > SNMAX ? '#f87171' : ''; }
   function snPost(replace) {
-    var md = $('snmd').value, hrs = +$('sndur').value;
+    var md = snExpand($('snmd').value), hrs = +$('sndur').value;
     api({ action: 'snoteset', md: md, hours: hrs, replace: !!replace, by: 'Server admin' }).then(function (j) { S.sn = j.note; toast('Note posted'); S.ned = false; return loadNotes(false).then(function () { select(null); }); }).catch(function (e) { toast(e.message, false); });
   }
   $('main').addEventListener('input', function (e) { if (e.target.id === 'snmd') snPreview(); });
+  $('main').addEventListener('change', function (e) { if (e.target.id === 'snfile') { Array.prototype.forEach.call(e.target.files, snAdd); e.target.value = ''; } });
+  $('main').addEventListener('paste', function (e) { if (e.target.id !== 'snmd') return; var it = e.clipboardData && e.clipboardData.files; if (it && it.length) { e.preventDefault(); Array.prototype.forEach.call(it, snAdd); } });
+  $('main').addEventListener('dragover', function (e) { if (e.target.id === 'snmd') { e.preventDefault(); e.target.classList.add('drop'); } });
+  $('main').addEventListener('dragleave', function (e) { if (e.target.id === 'snmd') e.target.classList.remove('drop'); });
+  $('main').addEventListener('drop', function (e) { if (e.target.id !== 'snmd') return; e.preventDefault(); e.target.classList.remove('drop'); Array.prototype.forEach.call(e.dataTransfer.files, snAdd); });
   $('main').addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t) return;
     if (t.id === 'snedit') drawEditor();
+    else if (t.id === 'snimg') $('snfile').click();
     else if (t.id === 'sncancel') { S.ned = false; select(null); }
     else if (t.id === 'sndel') { if (t.getAttribute('data-ok')) api({ action: 'snotedel' }).then(function () { S.sn = null; toast('Note deleted'); drawOverview(); }).catch(function (x) { toast(x.message, false); }); else { t.setAttribute('data-ok', '1'); t.textContent = 'Really delete it?'; setTimeout(function () { t.removeAttribute('data-ok'); t.textContent = 'Delete'; }, 4000); } }
     else if (t.hasAttribute('data-md') && S.edTools) {
@@ -1026,6 +1071,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }
     else if (t.id === 'snpost') {
       if (!$('snmd').value.trim()) return toast('Write something first', false);
+      if (snExpand($('snmd').value).length > SNMAX) return toast('The note is too big. Remove an image or two.', false);
       if (S.sn) $('snask').innerHTML = '<div class="panel" style="margin-top:10px;border-color:#ef4444"><b>A note is already posted.</b><div class="mut">Only one note can be up at a time. Posting this deletes the current one.</div><div class="row" style="margin-top:8px"><button class="btn red" id="snyes" type="button">Delete the old note and post this one</button><button class="btn" id="snno" type="button">Keep the old note</button></div></div>';
       else snPost(false);
     }

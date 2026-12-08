@@ -36,7 +36,7 @@ const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const PERIODS = [0, 2, 4, 6, 12, 24, 48];   // hours between full reports (0 = off). The cron runs every 2 hours, so these are its steps.
-const SNOTE_MAX = 8000;
+const SNOTE_MAX = 600000;
 async function getSnote(env) {   // the one pinned server note; gone once it expires
   const R = reg(env), raw = await R.getKv('snote'); if (!raw) return null;
   let n = null; try { n = JSON.parse(raw); } catch (e) { /* bad */ }
