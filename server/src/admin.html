@@ -977,6 +977,13 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       nbadge(); if (S.notes && (full || j.notes.length)) drawNotes();
     }).catch(function () {});
   }
+  // under 10 minutes old: "3 min ago"; older: the real time (with the date if it was not today)
+  function stamp(t) {
+    if (Date.now() - t <= 600000) return ago(t);
+    var d = new Date(t), n = new Date(), hm = two(d.getHours()) + ':' + two(d.getMinutes());
+    if (d.toDateString() === n.toDateString()) return hm;
+    return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '') + ', ' + hm;
+  }
   function tbl(rows, head) { return '<div class="scroll"><table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' : '') + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; }
   function reportHtml(d) {
     var h = '<h4>Server summary</h4>' + tbl(d.server) + '<h4>Statistics (last ' + d.span + ' h)</h4>' + tbl(d.stats) +
@@ -984,7 +991,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       (d.deep && d.deep.length ? '<h4>World details (taken when the report was made)</h4>' + d.deep.map(function (w) { return '<details class="rep"><summary>' + esc(w.name) + ' <small>' + esc(w.id) + '</small></summary>' + tbl(w.rows) + '</details>'; }).join('') : '') +
       '<h4>Log sheet</h4>' + tbl([['Total changes', d.log.total], ['Average per hour', d.log.perHour]]) +
       '<div class="row" style="align-items:flex-start;gap:12px">' + [['By type', d.log.byKind], ['By world', d.log.byWorld], ['By person', d.log.byActor]].map(function (x) { return '<div style="flex:1;min-width:160px"><b>' + x[0] + '</b>' + tbl(x[1]) + '</div>'; }).join('') + '</div>' +
-      '<h4>Change info</h4>' + (d.changes.length ? tbl(d.changes.map(function (c) { return [clock(c.t), c.world || 'Server', c.who, c.text]; }), ['Time', 'World', 'By', 'What']) : '<div class="mut">No changes in this period.</div>') +
+      '<h4>Change info</h4>' + (d.changes.length ? tbl(d.changes.map(function (c) { return [stamp(c.t), c.world || 'Server', c.who, c.text]; }), ['Time', 'World', 'By', 'What']) : '<div class="mut">No changes in this period.</div>') +
       '<h4>Update info</h4>' + tbl([['Running', d.update.running], ['Newest game', d.update.latest], ['Status', d.update.outdated ? 'Out of date: update the server' : 'Up to date']]);
     return h;
   }
@@ -995,8 +1002,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     m.innerHTML = '<h2>Notifications</h2><div class="panel"><div class="row"><span>Full report:</span><select class="inp" id="nper">' + opts + '</select><button class="btn gold" id="nnow" type="button">Make a report now</button><button class="btn" id="nread" type="button">Mark all read</button></div><div class="mut" style="margin-top:6px">' + esc(nxt) + ' Every change in any world or on the server shows up here, whoever made it. Admins and owners see the same feed.</div></div>' +
       '<div class="panel" style="margin-top:10px">' + (NK.notes.length ? NK.notes.map(function (n) {
         var head = '<span class="k">' + esc(n.kind) + '</span>';
-        if (n.kind === 'report' && n.data) return '<details class="rep"' + (NK.open[n.id] ? ' open' : '') + ' data-nid="' + n.id + '"><summary>' + head + ' ' + esc(n.text) + ' <small>' + esc(ago(n.t)) + '</small></summary>' + reportHtml(n.data) + '</details>';
-        return '<div class="nt' + (n.id > NK.seenAtOpen ? ' new' : '') + '">' + head + '<div style="flex:1"><b>' + esc(n.world || 'Server') + '</b> ' + esc(n.text) + '</div><small>' + esc(ago(n.t)) + '</small></div>';
+        if (n.kind === 'report' && n.data) return '<details class="rep"' + (NK.open[n.id] ? ' open' : '') + ' data-nid="' + n.id + '"><summary>' + head + ' ' + esc(n.text) + ' <small>' + esc(stamp(n.t)) + '</small></summary>' + reportHtml(n.data) + '</details>';
+        return '<div class="nt' + (n.id > NK.seenAtOpen ? ' new' : '') + '">' + head + '<div style="flex:1"><b>' + esc(n.world || 'Server') + '</b> ' + esc(n.text) + '</div><small>' + esc(stamp(n.t)) + '</small></div>';
       }).join('') : '<div class="empty">Nothing yet. Changes will appear here.</div>') + '</div>';
     m.scrollTop = top;
   }
