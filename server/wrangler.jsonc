@@ -20,13 +20,13 @@
     //   SERVER ADMIN   secret ADMIN_KEY    runs the status page: sees every world, deletes worlds. Cannot make recovery keys without OWNER_KEY.
     //   WORLD CREATION secret CREATE_KEY   shared with people allowed to make new worlds. Gives no other power.
     // With GitHub sync on (Server Admin panel > Owner area) saving these five values there commits them to this file, and a change you make here is picked up by the server within 2 hours.
-    "SERVER_NAME": "My Blockhaven Server",
+    "SERVER_NAME": "Blockhaven Official",
     // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
     "SERVER_DESC": "",
     "SERVER_CREATOR": "",
     // Operator tools on the status page: add a secret named ADMIN_KEY to the Worker (Cloudflare dashboard > Settings > Variables and Secrets).
     "SERVER_ADMINS": "",   // names of the Server Admins shown on the status page (comma separated, for example "Sam, Alex"). Not related to World Admin, a role inside one world
-    "MAX_WORLDS": "25",
+    "MAX_WORLDS": "50",
     "MAX_PER_PLAYER": "5",
     "ANNOUNCE": "true"
     // Secret OWNER_KEY (npx wrangler secret put OWNER_KEY): only the true owner knows it. It is needed, on top of ADMIN_KEY, to make one-time recovery keys
