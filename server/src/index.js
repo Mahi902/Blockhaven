@@ -55,6 +55,22 @@ async function buildDigest(env, hours, manual) {
     changes: ch.slice(0, 40).map(n => ({ t: n.t, world: n.world, who: n.who, text: n.text })),
     update: { running: CV, latest: latest || 'unknown', outdated: !!latest && latest !== CV },
   };
+  // a fresh deep look at every world, taken right now
+  const roomFn = id => env.ROOM.get(env.ROOM.idFromName(id));
+  d.deep = (await Promise.all(rooms.map(async r => {
+    try {
+      const x = await roomFn(r.id).adminDetail(); if (!x) return null;
+      const mem = x.members || [], on = mem.filter(m => m.online), role = k => mem.filter(m => m.role === k).length, i = x.info || {}, bd = x.build || {};
+      const top = Object.entries(bd.types || {}).sort((p, q) => q[1] - p[1]).slice(0, 5).map(e => e[0] + ' x' + e[1]).join(', ');
+      return { id: r.id, name: r.name, rows: [
+        ['Online now', on.length ? on.map(m => m.name).join(', ') : 'nobody'], ['Known players', mem.length + ' (' + role('owner') + ' owner, ' + role('admin') + ' admin, ' + role('mod') + ' mod, ' + role('builder') + ' builder, ' + role('visitor') + ' visitor)'],
+        ['Muted / banned', mem.filter(m => m.muted).length + ' / ' + (x.bans || []).length], ['Size', (i.w || '?') + ' x ' + (i.h || '?') + ' tiles'],
+        ['Built', (bd.items || 0) + ' furniture, ' + (bd.edges || 0) + ' walls/edges, ' + (bd.rooms || 0) + ' rooms, ' + (bd.floors || 0) + ' floor tiles'], ['Most used furniture', top || '-'],
+        ['State', [i.locked ? 'locked' : 'unlocked', i.frozen ? 'building frozen' : 'building open', i.wl ? 'list only' : 'anyone with access', i.night ? 'night' : 'day', i.weather ? 'weather: ' + i.weather : ''].filter(Boolean).join(', ')],
+        ['Banned words', (i.words || []).length], ['Recent chat messages kept', (x.chat || []).length], ['Recent staff actions kept', (x.log || []).length], ['Last staff action', (x.log || [])[0] ? x.log[0].by + ' ' + x.log[0].a : '-'],
+      ] };
+    } catch (e) { return { id: r.id, name: r.name, rows: [['Summary', 'Could not read this world right now']] }; }
+  }))).filter(Boolean);
   await R.setKv('ndig', now);
   await R.addNote({ kind: 'report', who: 'Server', text: (manual ? 'Report on request' : 'Full report') + ': ' + rooms.length + ' worlds, ' + pl + ' online, ' + ch.length + ' changes in ' + d.span + ' h', data: d });
 }

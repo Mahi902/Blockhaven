@@ -981,6 +981,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function reportHtml(d) {
     var h = '<h4>Server summary</h4>' + tbl(d.server) + '<h4>Statistics (last ' + d.span + ' h)</h4>' + tbl(d.stats) +
       '<h4>World summary</h4>' + tbl(d.worlds.map(function (w) { return [w.name, w.id, w.owner, w.players + '/' + w.max, w.access, w.role, w.changes + ' changes', 'active ' + ago(w.active)]; }), ['World', 'ID', 'Owner', 'Online', 'Access', 'Joins as', 'Changes', 'Last']) +
+      (d.deep && d.deep.length ? '<h4>World details (taken when the report was made)</h4>' + d.deep.map(function (w) { return '<details class="rep"><summary>' + esc(w.name) + ' <small>' + esc(w.id) + '</small></summary>' + tbl(w.rows) + '</details>'; }).join('') : '') +
       '<h4>Log sheet</h4>' + tbl([['Total changes', d.log.total], ['Average per hour', d.log.perHour]]) +
       '<div class="row" style="align-items:flex-start;gap:12px">' + [['By type', d.log.byKind], ['By world', d.log.byWorld], ['By person', d.log.byActor]].map(function (x) { return '<div style="flex:1;min-width:160px"><b>' + x[0] + '</b>' + tbl(x[1]) + '</div>'; }).join('') + '</div>' +
       '<h4>Change info</h4>' + (d.changes.length ? tbl(d.changes.map(function (c) { return [clock(c.t), c.world || 'Server', c.who, c.text]; }), ['Time', 'World', 'By', 'What']) : '<div class="mut">No changes in this period.</div>') +
