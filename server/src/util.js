@@ -55,6 +55,11 @@ export function cleanLook(l) {
   return o;
 }
 export const isInt = v => Number.isInteger(v);
+/** The built-in settings of a brand-new server. The Owner Area is the only place that changes them (saved in the registry, synced to bss-settings.jsonc in the owner's repo). */
+export const DEFAULTS = { name: 'My Blockhaven Server', desc: '', maxWorlds: 25, maxPerPlayer: 5, announce: true, creator: '', admins: [] };
+export const MAX_ADMINS = 8;
+/** A list of names (an array, or one text with commas) as a clean array of up to 40 letters each. Does not limit how many; the caller checks MAX_ADMINS. */
+export const cleanNames = x => (Array.isArray(x) ? x : String(x == null ? '' : x).split(',')).map(n => cleanText(n, 40)).filter(Boolean);
 export const num = (v, lo, hi, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
 /** A small token bucket: take(n) tells whether n units may pass now. */

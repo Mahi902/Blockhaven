@@ -27,8 +27,8 @@ import STATUS_HTML from './status.html';
 import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
 import { emoteCatalog } from './emotecat.js';
-import { GhError, REPO_RE, BRANCH_RE, PATH_RE, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
-import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, newRecoveryKey, normRecovery } from './util.js';
+import { GhError, REPO_RE, BRANCH_RE, PATH_RE, SETTINGS_PATH, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
+import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, cleanNames, DEFAULTS, MAX_ADMINS, newRecoveryKey, normRecovery } from './util.js';
 
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
@@ -36,22 +36,45 @@ const RECOVERY_MS = 24 * 60 * 60 * 1000;
 const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
-// The settings in force: what the owner saved in the Owner Area wins, otherwise the values in wrangler.jsonc.
+// The settings in force. The Owner Area is the only place that sets them: they live in the registry (and are synced to the owner's repo), and a brand-new server starts from the built-in DEFAULTS.
+// Servers made before this change may still have the old vars (SERVER_NAME, SERVER_DESC, SERVER_CREATOR, SERVER_ADMINS, MAX_WORLDS, MAX_PER_PLAYER, ANNOUNCE) in their Worker:
+// they are read ONCE, for every setting the owner has not saved yet, and copied into the registry. After that they are ignored.
+const legacyVars = env => {
+  const o = {}, has = k => env[k] != null && String(env[k]).trim() !== '', int = (k, lo, hi) => { const n = Number(String(env[k]).trim()); return has(k) && Number.isInteger(n) && n >= lo && n <= hi ? n : undefined; };
+  if (has('SERVER_NAME') && cleanText(env.SERVER_NAME, 40).length >= 2) o.name = cleanText(env.SERVER_NAME, 40);
+  if (env.SERVER_DESC != null) o.desc = cleanText(env.SERVER_DESC, 140);
+  if (env.SERVER_CREATOR != null) o.creator = cleanText(env.SERVER_CREATOR, 40);
+  if (env.SERVER_ADMINS != null) o.admins = cleanNames(env.SERVER_ADMINS).slice(0, MAX_ADMINS);
+  if (env.ANNOUNCE != null && String(env.ANNOUNCE).trim() !== '') o.announce = String(env.ANNOUNCE).trim().toLowerCase() !== 'false';
+  const mw = int('MAX_WORLDS', 1, 1000), mp = int('MAX_PER_PLAYER', 1, 100);
+  if (mw !== undefined) o.maxWorlds = mw; if (mp !== undefined) o.maxPerPlayer = mp;
+  return o;
+};
 const effCfg = async env => {
-  let o = {}; try { o = await reg(env).getCfg(); } catch (e) { /* use the Worker values */ }
+  let o = {};
+  try {
+    const R = reg(env); o = await R.getCfg();
+    if (!o.seeded) { o = { ...legacyVars(env), ...o, seeded: true }; await R.setCfg(o); }   // first load: the old vars (if any) become the starting values, once
+  } catch (e) { o = { ...legacyVars(env), ...o }; }
+  const D = DEFAULTS;
   return {
-    name: cleanText(o.name != null ? o.name : env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(o.desc != null ? o.desc : env.SERVER_DESC, 140, ''),
-    announce: o.announce != null ? !!o.announce : String(env.ANNOUNCE) !== 'false', maxWorlds: o.maxWorlds != null ? o.maxWorlds : num(env.MAX_WORLDS, 25),
-    maxPerPlayer: o.maxPerPlayer != null ? o.maxPerPlayer : num(env.MAX_PER_PLAYER, 5), on: o.enabled !== false, set: o,
+    name: cleanText(o.name != null ? o.name : D.name, 40, D.name), desc: cleanText(o.desc != null ? o.desc : D.desc, 140, ''),
+    creator: cleanText(o.creator != null ? o.creator : D.creator, 40, ''), admins: cleanNames(o.admins != null ? o.admins : D.admins).slice(0, MAX_ADMINS),
+    announce: o.announce != null ? !!o.announce : D.announce, maxWorlds: o.maxWorlds != null ? o.maxWorlds : D.maxWorlds,
+    maxPerPlayer: o.maxPerPlayer != null ? o.maxPerPlayer : D.maxPerPlayer, on: o.enabled !== false, set: o,
   };
 };
 const nameDesc = async env => { const c = await effCfg(env); return [c.name, c.desc]; };
 // GitHub sync (see sync.js): the saved link to the owner's repo, or null when none is set up.
-const ghOf = async (env, R) => { const g = await R.getGh(); if (!g || !g.repo || !g.token) return null; if (env.GITHUB_API) g.api = env.GITHUB_API; return g; };
+const ghOf = async (env, R) => {
+  const g = await R.getGh(); if (!g || !g.repo || !g.token) return null; if (env.GITHUB_API) g.api = env.GITHUB_API;
+  if (/(^|\/)wrangler\.jsonc$/.test(g.path || '')) { g.path = SETTINGS_PATH; g.snap = null; }   // servers linked before the settings moved: wrangler.jsonc holds no settings any more, use the settings file (made on the next save)
+  return g;
+};
 const ghSave = (R, g) => { const o = { ...g }; delete o.api; return R.setGh(o); };
-const ghView = g => g ? { repo: g.repo, branch: g.branch, path: g.path, backupRepo: g.backupRepo || '', auto: !!g.auto, hasToken: !!g.token, last: g.last || null, bkAt: g.bk ? g.bk.at || 0 : 0, bkMsg: g.bkMsg || '' } : { repo: '', branch: 'main', path: 'server/wrangler.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
+const ghView = g => g ? { repo: g.repo, branch: g.branch, path: g.path, backupRepo: g.backupRepo || '', auto: !!g.auto, hasToken: !!g.token, last: g.last || null, bkAt: g.bk ? g.bk.at || 0 : 0, bkMsg: g.bkMsg || '' } : { repo: '', branch: 'main', path: SETTINGS_PATH, backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
 const ghMsg = e => e instanceof GhError ? e.msg : 'The sync hit a problem. Try again in a moment.';
-// the 2-hourly job: pick up changes made to wrangler.jsonc in the repo, and (if asked) back up some worlds
+// the 2-hourly job: pick up changes made to the settings file in the repo, and (if asked) back up some worlds
 async function cronSync(env) {
   const R = reg(env), g = await ghOf(env, R); if (!g) return;
   try {
@@ -129,7 +152,7 @@ export default {
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
         const c = await effCfg(env), t0 = Date.now(), o = await reg(env).overview(url.searchParams.get('range') === '7d' ? 168 : 24), db = Date.now() - t0;
-        const creator = cleanText(env.SERVER_CREATOR, 40, o.creator || ''), admins = String(env.SERVER_ADMINS || '').split(',').map(x => cleanText(x, 40)).filter(Boolean).slice(0, 8);
+        const creator = c.creator || cleanText(o.creator, 40, ''), admins = c.admins;   // no creator saved: the owner of the oldest world is shown
         return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
           now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
           rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })) });
@@ -235,15 +258,16 @@ async function adminApi(request, env, host) {
 async function ownerArea(env, b, R, room, c) {
   const bad = await ownerCheck(env, b); if (bad) return bad;
   const rooms = await R.all(), cnt = rooms.length;
-  const view = cf => ({ name: cf.name, desc: cf.desc, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt,
-    def: { name: cleanText(env.SERVER_NAME, 40, 'Blockhaven server'), desc: cleanText(env.SERVER_DESC, 140, ''), announce: String(env.ANNOUNCE) !== 'false', maxWorlds: num(env.MAX_WORLDS, 25), maxPerPlayer: num(env.MAX_PER_PLAYER, 5) } });
+  const view = cf => ({ name: cf.name, desc: cf.desc, creator: cf.creator, admins: cf.admins, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt, def: DEFAULTS });
   if (b.action === 'srvcfg') return json({ ...view(c), gh: ghView(await ghOf(env, R)) });
   if (String(b.action).startsWith('gh')) return await ghArea(env, b, R, room, c, cnt);
   let o = { ...c.set };
-  if (b.reset === true) { const en = o.enabled; o = {}; if (en !== undefined) o.enabled = en; }   // back to the Worker's own values (the mega switch is left alone)
+  if (b.reset === true) { const en = o.enabled; o = { seeded: true }; if (en !== undefined) o.enabled = en; }   // back to the built-in defaults (the mega switch is left alone)
   else {
     if (b.name !== undefined) { const v = cleanText(b.name, 40); if (v.length < 2) return fail('name', 'Give the server a name (at least 2 letters)'); o.name = v; }
     if (b.desc !== undefined) o.desc = cleanText(b.desc, 140);
+    if (b.creator !== undefined) o.creator = cleanText(b.creator, 40);
+    if (b.admins !== undefined) { if (!Array.isArray(b.admins) && typeof b.admins !== 'string') return fail('bad', 'That request was not understood'); const l = cleanNames(b.admins); if (l.length > MAX_ADMINS) return fail('admins', 'List ' + MAX_ADMINS + ' server admins at most (separated by commas).'); o.admins = l; }
     if (b.announce !== undefined) { if (typeof b.announce !== 'boolean') return fail('bad', 'That request was not understood'); o.announce = b.announce; }
     if (b.maxWorlds !== undefined) {
       const lo = Math.max(1, cnt);
@@ -255,7 +279,7 @@ async function ownerArea(env, b, R, room, c) {
   }
   await R.setCfg(o);
   const c2 = await effCfg(env), out = view(c2); let g = await ghOf(env, R);
-  if (g && (b.reset === true || ['name', 'desc', 'announce', 'maxWorlds', 'maxPerPlayer'].some(k => b[k] !== undefined))) {   // server -> repo
+  if (g && (b.reset === true || ['name', 'desc', 'creator', 'admins', 'announce', 'maxWorlds', 'maxPerPlayer'].some(k => b[k] !== undefined))) {   // server -> repo
     try { const m = await pushSettings(g, c2); g.last = { t: Date.now(), ok: true, msg: m }; out.sync = { ok: true, msg: m }; }
     catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; out.sync = { ok: false, msg: ghMsg(e) }; }
     await ghSave(R, g);
@@ -271,11 +295,12 @@ async function ghArea(env, b, R, room, c, cnt) {
   if (b.action === 'ghcfg') return done();
   if (b.action === 'ghoff') { await R.setGh(null); g = null; return done({ msg: 'GitHub sync is off and the token is forgotten.' }); }
   if (b.action === 'ghsave') {
-    const repo = String(b.repo || '').trim(), branch = String(b.branch || 'main').trim(), path = String(b.path || 'server/wrangler.jsonc').trim().replace(/^\/+/, ''), bkRepo = String(b.backupRepo || '').trim();
+    const repo = String(b.repo || '').trim(), branch = String(b.branch || 'main').trim(), path = String(b.path || SETTINGS_PATH).trim().replace(/^\/+/, ''), bkRepo = String(b.backupRepo || '').trim();
     const token = typeof b.token === 'string' && b.token.trim() ? b.token.trim() : (cur && cur.token) || '';
     if (!REPO_RE.test(repo)) return fail('repo', 'The repo must look like OWNER/NAME, for example Mahi902/Blockhaven');
     if (bkRepo && !REPO_RE.test(bkRepo)) return fail('repo', 'The backup repo must look like OWNER/NAME');
     if (!BRANCH_RE.test(branch) || !PATH_RE.test(path) || path.includes('..')) return fail('repo', 'That branch or file path is not valid');
+    if (/(^|\/)wrangler\.jsonc$/.test(path)) return fail('repo', 'wrangler.jsonc does not hold the server settings any more. Use ' + SETTINGS_PATH + ' (it is made on the first save).');
     if (!token) return fail('token', 'Paste a fine-grained GitHub token');
     const n = { ...(cur || {}), repo, branch, path, backupRepo: bkRepo, auto: b.auto === true, token, api: env.GITHUB_API };
     if (!cur || cur.repo !== repo || cur.branch !== branch || cur.path !== path) n.snap = null;

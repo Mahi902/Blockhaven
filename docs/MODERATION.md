@@ -35,9 +35,9 @@ Being **World Owner** of a world gives you no power over the server or over othe
 
 ## Server Owner Area
 
-The **Server overview** of the Server Admin panel has an **Owner area** under **Every world**. It opens like the owner area inside a world: hold the button for 3 seconds, then type the `OWNER_KEY` (the admin key is needed too). It holds the server settings: **server name**, **server description**, **announcements** on or off, **most worlds** (never below the number of worlds that exist) and **most worlds per player**, plus the **mega switch**, which turns the whole server off or on. Off closes every world for everybody, blocks joining and world creation, and shows a switched-off notice on the landing page. Worlds are kept and the panel stays usable. Saved settings win over `wrangler.jsonc` until **Use defaults** is pressed.
+The **Server overview** of the Server Admin panel has an **Owner area** under **Every world**. It opens like the owner area inside a world: hold the button for 3 seconds, then type the `OWNER_KEY` (the admin key is needed too). It is the only place for the server settings (`wrangler.jsonc` holds none): **server name**, **server description**, **created by**, **server admins** (names shown on the landing page, up to 8, they give no power), **announcements** on or off, **most worlds** (1 to 1000, never below the number of worlds that exist) and **most worlds per player** (1 to 100), plus the **mega switch**, which turns the whole server off or on. Off closes every world for everybody, blocks joining and world creation, and shows a switched-off notice on the landing page. Worlds are kept and the panel stays usable. A new server starts with built-in defaults ("My Blockhaven Server", no description, 25 worlds, 5 per player, announcements on, no creator, no admins) and **Use defaults** goes back to them. The mega switch only lives on the server and is never synced to GitHub.
 
-**GitHub sync** (also in the Owner Area): with a fine-grained token (Contents read and write, one or two repos) the server commits saved settings to `server/wrangler.jsonc`, picks up changes made to those settings in the repo (every 2 hours or **Sync now**), and can back worlds up to a **private** repo. Public repos are refused for world backups. See [BSS-SETUP.md](BSS-SETUP.md).
+**GitHub sync** (also in the Owner Area): with a fine-grained token (Contents read and write, one or two repos) the server commits saved settings to `server/bss-settings.jsonc` (made on the first save), picks up changes made to that file in the repo (every 2 hours or **Sync now**), and can back worlds up to a **private** repo. Public repos are refused for world backups. See [BSS-SETUP.md](BSS-SETUP.md).
 
 ## Quick glossary
 
@@ -258,11 +258,11 @@ npx wrangler secret put OWNER_KEY    # the serious actions. Make it different fr
 | `ADMIN_KEY` | Unlocking the Server Admin panel | The panel refuses everyone, with the same answer as a wrong key |
 | `OWNER_KEY` | The serious actions (see below), together with `ADMIN_KEY` | The serious actions and recovery keys are off |
 
-Other server settings (`MAX_WORLDS`, `MAX_PER_PLAYER`, `SERVER_NAME`, `SERVER_DESC`, `SERVER_CREATOR`, `SERVER_ADMINS`, `ANNOUNCE`) live in `server/wrangler.jsonc` as plain variables. `SERVER_ADMINS` only controls the names shown on the status page.
+The other server settings (most worlds, most worlds per player, server name, description, created by, server admins, announcements) are set only in the Owner Area, not in `wrangler.jsonc`. The server admins list only controls the names shown on the status page.
 
 ### Making a world
 
-Anyone with the server's address and the **world creation key** can make a world. Each world gets its own players limit (2 to 50), name, privacy and default role. A world can start from an uploaded world file (up to about 3 MB). The server caps the total number of worlds (`MAX_WORLDS`, default 25) and worlds per player (`MAX_PER_PLAYER`, default 5). The per-player limit is a soft limit, because a player can always start a fresh device. The person who makes a world becomes its **World Owner**.
+Anyone with the server's address and the **world creation key** can make a world. Each world gets its own players limit (2 to 50), name, privacy and default role. A world can start from an uploaded world file (up to about 3 MB). The server caps the total number of worlds (default 25) and worlds per player (default 5); the server owner changes both in the Owner Area. The per-player limit is a soft limit, because a player can always start a fresh device. The person who makes a world becomes its **World Owner**.
 
 ---
 

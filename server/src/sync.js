@@ -12,12 +12,14 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // GitHub sync for the server owner. The owner gives the server a fine-grained GitHub token (Contents: read and write, one repo) in the Owner Area. Then:
-//   server -> repo   saving the settings in the Owner Area commits them to server/wrangler.jsonc, so the repo (and GitHub Pages, Cloudflare Git builds) pick them up
-//   repo -> server   a change to those values in wrangler.jsonc is picked up by the server (every 2 hours, or with "Sync now")
+//   server -> repo   saving the settings in the Owner Area commits them to server/bss-settings.jsonc (made on the first save), so the repo keeps a copy
+//   repo -> server   a change to the values in that file is picked up by the server (every 2 hours, or with "Sync now")
+// wrangler.jsonc no longer holds any of these settings: the Owner Area is their only home. The mega switch (enabled) is never synced.
 //   worlds           worlds are backed up as files to a PRIVATE repo (worlds hold private data, so a public repo is refused)
-import { cleanText, sha256hex } from './util.js';
+import { cleanText, cleanNames, sha256hex, MAX_ADMINS } from './util.js';
 
-export const VARS = { SERVER_NAME: 'name', SERVER_DESC: 'desc', ANNOUNCE: 'announce', MAX_WORLDS: 'maxWorlds', MAX_PER_PLAYER: 'maxPerPlayer' };
+export const SETTINGS_PATH = 'server/bss-settings.jsonc';
+export const SETTING_KEYS = ['name', 'desc', 'creator', 'admins', 'maxWorlds', 'maxPerPlayer', 'announce'];
 export const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/, BRANCH_RE = /^[A-Za-z0-9._/-]{1,100}$/, PATH_RE = /^[A-Za-z0-9_./-]{1,200}$/;
 export class GhError extends Error { constructor(msg) { super(msg); this.msg = msg; } }
 
@@ -65,39 +67,39 @@ export function parseJsonc(t) {
   }
   return JSON.parse(o.replace(/,(\s*[}\]])/g, '$1'));
 }
-// Changes only the values of the named vars, keeping every comment and the layout of the file.
-export function setVars(text, vals) {
-  let out = text;
-  for (const [k, v] of Object.entries(vals)) out = out.replace(new RegExp('("' + k + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"'), (m, a) => a + JSON.stringify(String(v)));
-  return out;
-}
-const asVars = cf => ({ SERVER_NAME: cf.name, SERVER_DESC: cf.desc, ANNOUNCE: String(cf.announce), MAX_WORLDS: String(cf.maxWorlds), MAX_PER_PLAYER: String(cf.maxPerPlayer) });
+// The small settings file the Owner Area keeps in the repo: the license header, one comment line, then plain JSON.
+const FILE_HEAD = '// BLOCKHAVEN: THE VANILLA BLOCKHAVEN GAME AT ITS CORE, AND EVERYTHING IN IT,\n// INCLUDING ITS GAMEPLAY, WORLDS, BUILDING, FURNITURE, CHARACTERS, EMOTES,\n// MUSIC, ARTWORK, CODE AND THE SERVER SOFTWARE THAT HOSTS ITS ONLINE WORLDS,\n// BELONGS TO MOHTADI AZAD MAHI (GITHUB: MAHI902, HTTPS://GITHUB.COM/MAHI902).\n// COPYRIGHT (C) 2026 MOHTADI AZAD MAHI. ALL RIGHTS RESERVED. PERMISSION IS\n// GRANTED ONLY FOR PERSONAL, NON-COMMERCIAL, UNPUBLISHED, EDUCATIONAL USE\n// UNDER THE BLOCKHAVEN PERSONAL USE LICENSE (SEE THE FILE NAMED LICENSE).\n// PUBLISHING, SHARING, HOSTING FOR OTHERS, OR ANY COMMERCIAL USE IS NOT\n// ALLOWED WITHOUT WRITTEN PERMISSION FROM THE OWNER. THIS NOTICE AND THE\n// ORIGINAL LICENSE MUST STAY IN EVERY FILE YOU COPY OR CHANGE, AND MUST NEVER\n// BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT\n// WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR\n// ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.';
+const settingsText = vals => FILE_HEAD + '\n// Blockhaven server settings. The Owner Area writes this file when you save. Edit it on GitHub and the server picks the change up within 2 hours (or press Sync now).\n// The server key, mega switch and secrets are never stored here.\n' + JSON.stringify(vals, null, 2) + '\n';
+/** The settings in force, in the shape of the file (and of the last-synced values). */
+export const asSettings = cf => ({ name: cf.name, desc: cf.desc, creator: cf.creator || '', admins: cf.admins || [], maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, announce: !!cf.announce });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** server -> repo. cf = the settings now in force. Changes g.snap. */
+/** server -> repo. cf = the settings now in force. Makes the file on the first save. Changes g.snap. */
 export async function pushSettings(g, cf) {
-  const vals = asVars(cf), f = await getFile(g, g.repo, g.path);
-  if (!f) throw new GhError('The file ' + g.path + ' was not found in ' + g.repo + ' (branch ' + g.branch + '). Check the repo, branch and file path.');
-  const next = setVars(f.text, vals);
-  if (next === f.text) { g.snap = { sha: f.sha, vars: vals }; return 'Settings already match ' + g.repo + '.'; }
-  const sha = await putFile(g, g.repo, g.path, next, f.sha, 'BSS: update server settings from the Owner Area');
-  g.snap = { sha, vars: vals }; return 'Settings saved to ' + g.repo + '.';
+  const vals = asSettings(cf), f = await getFile(g, g.repo, g.path);
+  if (f) { let cur = null; try { cur = parseJsonc(f.text); } catch (e) { /* unreadable: it is replaced below */ } if (cur && SETTING_KEYS.every(k => same(cur[k], vals[k]))) { g.snap = { sha: f.sha, vars: vals }; return 'Settings already match ' + g.repo + '.'; } }
+  const sha = await putFile(g, g.repo, g.path, settingsText(vals), f ? f.sha : undefined, 'BSS: update server settings from the Owner Area');
+  g.snap = { sha, vars: vals }; return (f ? 'Settings saved to ' : 'Settings file made in ') + g.repo + '.';
 }
 /** repo -> server. Returns the settings that changed in the repo since the last sync (to be saved as the new settings), and a message. Changes g.snap. */
 export async function pullSettings(g, worlds) {
   const f = await getFile(g, g.repo, g.path);
-  if (!f) throw new GhError('The file ' + g.path + ' was not found in ' + g.repo + ' (branch ' + g.branch + ').');
+  if (!f) return { changed: null, msg: 'The settings file ' + g.path + ' is not in the repo yet. It is made the next time you save the settings.' };
   if (g.snap && g.snap.sha === f.sha) return { changed: null, msg: 'No new changes in the repo.' };
-  let v; try { v = parseJsonc(f.text).vars || {}; } catch (e) { throw new GhError('Could not read ' + g.path + '. Is it valid? (' + cleanText(e.message, 80) + ')'); }
+  let v; try { v = parseJsonc(f.text); } catch (e) { throw new GhError('Could not read ' + g.path + '. Is it valid? (' + cleanText(e.message, 80) + ')'); }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new GhError('Could not read ' + g.path + '. It must hold one JSON object.');
   const old = g.snap ? g.snap.vars : null, ch = {}, notes = [], seen = {};
-  for (const [k, n] of Object.entries(VARS)) {
-    if (v[k] === undefined) continue; seen[k] = String(v[k]);
-    if (!old || String(old[k]) === String(v[k])) continue;
+  for (const k of SETTING_KEYS) {
+    if (v[k] === undefined) continue; seen[k] = v[k];
+    if (!old || same(old[k], v[k])) continue;
     const x = v[k];
-    if (n === 'name') { const t = cleanText(x, 40); if (t.length < 2) { notes.push('SERVER_NAME is too short, kept the old one'); continue; } ch.name = t; }
-    else if (n === 'desc') ch.desc = cleanText(x, 140);
-    else if (n === 'announce') ch.announce = String(x) !== 'false';
-    else if (n === 'maxWorlds') { const m = parseInt(x, 10); if (!(m >= Math.max(1, worlds) && m <= 1000)) { notes.push('MAX_WORLDS must be ' + Math.max(1, worlds) + ' to 1000, kept the old one'); continue; } ch.maxWorlds = m; }
-    else if (n === 'maxPerPlayer') { const m = parseInt(x, 10); if (!(m >= 1 && m <= 100)) { notes.push('MAX_PER_PLAYER must be 1 to 100, kept the old one'); continue; } ch.maxPerPlayer = m; }
+    if (k === 'name') { const t = cleanText(x, 40); if (t.length < 2) { notes.push('name is too short, kept the old one'); continue; } ch.name = t; }
+    else if (k === 'desc') ch.desc = cleanText(x, 140);
+    else if (k === 'creator') ch.creator = cleanText(x, 40);
+    else if (k === 'admins') { const l = cleanNames(x); if (l.length > MAX_ADMINS) { notes.push('admins can list ' + MAX_ADMINS + ' names at most, kept the old ones'); continue; } ch.admins = l; }
+    else if (k === 'announce') { if (x !== true && x !== false && x !== 'true' && x !== 'false') { notes.push('announce must be true or false, kept the old one'); continue; } ch.announce = x === true || x === 'true'; }
+    else if (k === 'maxWorlds') { const m = typeof x === 'number' || /^\d+$/.test(String(x)) ? Number(x) : NaN, lo = Math.max(1, worlds); if (!(Number.isInteger(m) && m >= lo && m <= 1000)) { notes.push('maxWorlds must be ' + lo + ' to 1000, kept the old one'); continue; } ch.maxWorlds = m; }
+    else if (k === 'maxPerPlayer') { const m = typeof x === 'number' || /^\d+$/.test(String(x)) ? Number(x) : NaN; if (!(Number.isInteger(m) && m >= 1 && m <= 100)) { notes.push('maxPerPlayer must be 1 to 100, kept the old one'); continue; } ch.maxPerPlayer = m; }
   }
   g.snap = { sha: f.sha, vars: { ...(old || {}), ...seen } };
   const keys = Object.keys(ch);

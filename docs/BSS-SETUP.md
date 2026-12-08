@@ -356,7 +356,7 @@ You will give the AI two things: the **API token** and the **Account ID**.
 
 ##### Optional: a GitHub fine-grained token
 
-You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so the AI can download it without one. Make a GitHub token only if you want the AI to **change files in your own fork** (for example to set your server name in `wrangler.jsonc`) or to set up auto-deploys from your fork.
+You do **not** need a GitHub token to deploy. The Blockhaven repo is public, so the AI can download it without one. Make a GitHub token only if you want the AI to **change files in your own fork** (for example to edit `server/bss-settings.jsonc` once GitHub sync has made it) or to set up auto-deploys from your fork.
 
 1. First fork the repo yourself (see [A1](#a1-make-your-github-copy-fork)). One tap.
 2. Open GitHub, tap your profile photo, **Settings**.
@@ -396,7 +396,7 @@ YOUR JOB, IN ORDER
 2. Get the code: clone https://github.com/Mahi902/Blockhaven.git (or my fork if I give you its address) into a working folder. Do not use a token for a public clone.
 3. Install: in the server folder run npm install. Node.js 18 or newer is needed. Install or tell me what is missing.
 4. Never write any token or key into a file, a commit, a log you show me, or a chat message to anyone else. Pass tokens only through environment variables or secret prompts.
-5. Optional settings: ask me once, in one short message, for (a) a server name to show on the status page (SERVER_NAME), and (b) whether I want my public worlds to announce themselves (ANNOUNCE, true or false). Default to "My Blockhaven Server" and true if I do not care. Put them in the vars section of server/wrangler.jsonc, keeping the JSON valid and every comment and license line intact. If I did not give you write access to a fork, change them only in your local copy before deploying.
+5. Optional settings: ask me once, in one short message, for (a) a server name to show on the landing page, and (b) whether I want my public worlds to announce themselves (true or false). If I do not care, change nothing: a new server already starts with "My Blockhaven Server" and announcements on. These settings do NOT go in server/wrangler.jsonc (it holds none) and not in any file: they are set only in the Owner Area, so apply them after step 8, once the keys exist, with one POST to https://ADDRESS/api/admin with the JSON body {"adminKey": ..., "ownerKey": ..., "action": "srvset", "name": ..., "announce": true or false}, taking the keys from environment variables and never printing them. The server answers with the saved settings.
 6. Deploy: from the server folder run npx wrangler deploy. If Cloudflare asks for a workers.dev subdomain and none exists, help me register one (ask me for a short name). If it asks to apply Durable Object migrations, accept them. The migrations in wrangler.jsonc use SQLite-backed classes, which the free plan supports.
 7. Keys. The server needs three secrets, set with npx wrangler secret put NAME (or the connector's secret tool): CREATE_KEY (lets people create worlds; without it nobody can), ADMIN_KEY (Server Admin panel) and OWNER_KEY (serious actions and recovery keys; must differ from ADMIN_KEY). Generate three different strong random keys (at least 24 characters, letters and digits, no spaces) and set them. Then show me all three keys ONCE, clearly labelled, and tell me to save them in a password manager because they cannot be read back. Do not store them anywhere else. If I prefer to choose my own, ask me to set them myself in the Cloudflare dashboard (Workers & Pages, my server, Settings, Variables and Secrets, type Secret) instead.
 8. Verify: open the server address (https://NAME.SUBDOMAIN.workers.dev) and request /api/status. Confirm you get a normal answer. If not, read the deploy output and fix the problem, trying at least twice before asking me.
@@ -520,36 +520,41 @@ The panel lets the server owner see every world and manage them. It is hidden so
 3. The Server Admin part appears and stays visible on that device for 7 days. Ten more taps hide it again.
 4. Type your `ADMIN_KEY` to unlock it.
 
-Recovery keys also need your `OWNER_KEY`. The full list of what each key can do is in [`MODERATION.md`](MODERATION.md).
+Recovery keys also need your `OWNER_KEY`. The server name, limits and the other settings live in the **Owner area** of this panel (see [section 16](#16-change-your-servers-name-and-limits)). The full list of what each key can do is in [`MODERATION.md`](MODERATION.md).
 
 ---
 
 ## 16. Change your server's name and limits
 
-### The easy way: the Owner Area (no files, no redeploy)
+The **Owner Area** is the only place for the server settings. There are no settings in `wrangler.jsonc` and no files to edit by hand. A brand-new server starts with these built-in defaults:
 
-The server owner can change the main settings while the server is running:
+| Setting | What it does | Default |
+|---|---|---|
+| Server name | The name shown on the landing page | `My Blockhaven Server` |
+| Server description | A short description on the landing page (up to 140 letters) | empty |
+| Created by | Who made the server, shown on the landing page. If it is empty, the owner of the oldest world is shown | empty |
+| Server admins | Up to 8 names shown on the landing page, separated by commas. They only show names: they give nobody any power, the keys do that | none |
+| Most worlds on this server | 1 to 1000, and never below the number of worlds that exist now | `25` |
+| Most worlds per player | 1 to 100 | `5` |
+| Announcements | On lets a server with public worlds announce itself so the in-game list can find it. Off keeps it hidden | on |
+
+### Change them in the Owner Area (no files, no redeploy)
 
 1. Open the Server Admin panel (see [section 15](#15-open-the-server-admin-panel)) and unlock it with your `ADMIN_KEY`.
 2. On the **Server overview**, scroll down under **Every world** to **Owner area**.
 3. **Hold the button for 3 seconds**, then type your `OWNER_KEY` and tap **Unlock**.
-4. You can now change:
-   - **Server name** and **Server description** (both show on the landing page).
-   - **Announcements** on or off (whether public worlds are listed in the game).
-   - **Most worlds on this server** (it cannot go below the number of worlds that exist now) and **Most worlds per player**.
+4. Change what you want under **Server settings**.
 5. Tap **Save settings**. It applies at once.
-6. **Use defaults** goes back to the values in `wrangler.jsonc`.
+6. **Use defaults** goes back to the built-in values in the table above.
 
-**Mega switch:** the big button under the settings turns the **whole server off or on**. When it is off, every world is closed for everybody, nobody can join or make worlds, and the landing page says the server is switched off. Nothing is deleted, and the Server Admin panel keeps working so you can turn the server back on.
+**Mega switch:** the big button under the settings turns the **whole server off or on**. When it is off, every world is closed for everybody, nobody can join or make worlds, and the landing page says the server is switched off. Nothing is deleted, and the Server Admin panel keeps working so you can turn the server back on. The mega switch only lives on the server: it is never saved to GitHub.
 
-Settings saved in the Owner Area win over the values in `wrangler.jsonc`, until you press **Use defaults**.
-
-### Link GitHub (sync both ways, worlds backup)
+### Link GitHub (a copy in your repo, sync both ways, worlds backup)
 
 The Owner Area has a **GitHub sync** box. Link it once and:
 
-- **Server to repo:** when you press **Save settings** in the Owner Area, the server commits the new values to `server/wrangler.jsonc` in your repo. GitHub, GitHub Pages and a Cloudflare Git connection (Path A) pick the change up by themselves.
-- **Repo to server:** if you change `SERVER_NAME`, `SERVER_DESC`, `ANNOUNCE`, `MAX_WORLDS` or `MAX_PER_PLAYER` in `wrangler.jsonc` on GitHub, the server picks the change up within 2 hours, or right away when you press **Sync now**.
+- **Server to repo:** when you press **Save settings** in the Owner Area, the server commits the settings to a small file in your repo, `server/bss-settings.jsonc`. The file is made the first time you save.
+- **Repo to server:** if you change a value in `server/bss-settings.jsonc` on GitHub (for example `"name"` or `"maxPerPlayer"`), the server picks the change up within 2 hours, or right away when you press **Sync now**. A value that is not allowed (for example most worlds below the number of worlds you have) is ignored and the old one is kept, and the Owner Area tells you.
 - **Worlds backup (optional):** the server saves each world as a file in a **private** repo (`server-backups/worlds/WORLDID.json`). It only uploads worlds that changed, a few at a time. The server refuses to back up to a public repo, because a world holds players, chat and private builds. To bring one back, make a world and choose **Start from a world file**.
 
 To link it, give the server a **fine-grained GitHub token**:
@@ -559,37 +564,17 @@ To link it, give the server a **fine-grained GitHub token**:
 3. Under **Repository access** choose **Only select repositories**. Pick your server repo (your fork), and your private backup repo if you want backups.
 4. Under **Repository permissions** set **Contents** to **Read and write**. Leave **Metadata** on Read-only. Nothing else is needed.
 5. Generate the token and copy it.
-6. In the Owner Area, **GitHub sync**, type the repo (`YOUR-NAME/Blockhaven`), the branch (`main`) and the settings file (`server/wrangler.jsonc`), paste the token and tap **Save and connect**.
+6. In the Owner Area, **GitHub sync**, type the repo (`YOUR-NAME/Blockhaven`) and the branch (`main`). Leave the settings file as `server/bss-settings.jsonc`, paste the token and tap **Save and connect**.
 
 The token is kept on your server only and is never shown again. **Disconnect** forgets it. If you leave the token empty on a later save, the old one is kept. Only the server owner (with the owner key) can change any of this.
 
-### The file way
+### Editing the settings file by hand (optional)
 
-These are plain settings in `server/wrangler.jsonc`, in the `vars` part:
+`server/bss-settings.jsonc` is plain JSON with a few comment lines on top. Keep the quotes and commas in place, because a missing one makes the file unreadable and the server will say so instead of using it. The values are `name`, `desc`, `creator`, `admins` (a list of names), `maxWorlds`, `maxPerPlayer` and `announce` (`true` or `false`). On **Path A** you can open the file on GitHub, tap the **pencil** icon, change a value and tap **Commit changes**. The server picks it up within 2 hours or when you press **Sync now**. Changing the file does not redeploy anything, because the settings are not part of the code.
 
-| Setting | What it does | Default |
-|---|---|---|
-| `SERVER_NAME` | The name shown on the status page | `My Blockhaven Server` |
-| `SERVER_DESC` | A short description on the status page | empty |
-| `SERVER_CREATOR` | Who made the server, shown on the status page | empty |
-| `SERVER_ADMINS` | Names of admins shown on the status page, separated by commas | empty |
-| `MAX_WORLDS` | The most worlds the server will hold | `25` |
-| `MAX_PER_PLAYER` | The most worlds one player may create | `5` |
-| `ANNOUNCE` | `true` lets a server with public worlds announce itself so the in-game list can find it. `false` keeps it hidden | `true` |
+### Older servers
 
-### With no terminal (Path A)
-
-1. Open your fork on GitHub and go to `server/wrangler.jsonc`.
-2. Tap the **pencil** (Edit) icon.
-3. Change the text between the quotes. For example, change `"SERVER_NAME": "My Blockhaven Server"` to `"SERVER_NAME": "Sam's Hangout"`. Keep the quotes and commas.
-4. Tap **Commit changes**.
-5. Cloudflare sees the change and redeploys by itself in a minute or two.
-
-### With a terminal
-
-Edit the file in any text editor, save it, then run `npx wrangler deploy` again from the `server` folder.
-
-Keep every quote `"` and comma `,` in place. A missing one breaks the file.
+If your server was set up before the settings moved, it may still have the old values `SERVER_NAME`, `SERVER_DESC`, `SERVER_CREATOR`, `SERVER_ADMINS`, `MAX_WORLDS`, `MAX_PER_PLAYER` and `ANNOUNCE` set in its Worker. The server reads them **once**, as the starting values, for every setting you have not saved in the Owner Area yet, and keeps them from then on. After that they are ignored and you can delete them. If GitHub sync was linked to `server/wrangler.jsonc`, it switches to `server/bss-settings.jsonc` by itself, and that file is made the next time you save.
 
 ---
 
@@ -614,7 +599,7 @@ npx wrangler deploy
 - **Path D (Codespaces):** run the same `git pull` and `npx wrangler deploy` commands, with your token set.
 - **Path F (AI):** ask your AI: "Update my Blockhaven server to the newest version from github.com/Mahi902/Blockhaven. Do not touch my keys or my worlds." Give it access again the same way (connector or a new short-lived token), then delete the token afterwards.
 
-Updating the server does not delete your worlds.
+Updating the server does not delete your worlds, and it does not change your server settings, because those live in the Owner Area and not in the code.
 
 ---
 
@@ -642,7 +627,7 @@ You have not set `CREATE_KEY`, or the key you typed is wrong. Set it again in [s
 Tap the **Operational** bar 10 times quickly. If you wait too long between taps, the count restarts. The bar only says Operational when the server is reachable.
 
 **"Too many worlds" or "limit reached".**
-Raise `MAX_WORLDS` or `MAX_PER_PLAYER` (see [section 16](#16-change-your-servers-name-and-limits)), or delete old worlds from the Server Admin panel.
+Raise **Most worlds on this server** or **Most worlds per player** in the Owner Area (see [section 16](#16-change-your-servers-name-and-limits)), or delete old worlds from the Server Admin panel.
 
 **My friends cannot join.**
 Send them the **invite link** again. For a private world, only the link or code works. Make sure they use the same server address you do.

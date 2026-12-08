@@ -1,3 +1,15 @@
+// BLOCKHAVEN: THE VANILLA BLOCKHAVEN GAME AT ITS CORE, AND EVERYTHING IN IT,
+// INCLUDING ITS GAMEPLAY, WORLDS, BUILDING, FURNITURE, CHARACTERS, EMOTES,
+// MUSIC, ARTWORK, CODE AND THE SERVER SOFTWARE THAT HOSTS ITS ONLINE WORLDS,
+// BELONGS TO MOHTADI AZAD MAHI (GITHUB: MAHI902, HTTPS://GITHUB.COM/MAHI902).
+// COPYRIGHT (C) 2026 MOHTADI AZAD MAHI. ALL RIGHTS RESERVED. PERMISSION IS
+// GRANTED ONLY FOR PERSONAL, NON-COMMERCIAL, UNPUBLISHED, EDUCATIONAL USE
+// UNDER THE BLOCKHAVEN PERSONAL USE LICENSE (SEE THE FILE NAMED LICENSE).
+// PUBLISHING, SHARING, HOSTING FOR OTHERS, OR ANY COMMERCIAL USE IS NOT
+// ALLOWED WITHOUT WRITTEN PERMISSION FROM THE OWNER. THIS NOTICE AND THE
+// ORIGINAL LICENSE MUST STAY IN EVERY FILE YOU COPY OR CHANGE, AND MUST NEVER
+// BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
+// WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 {
   // Blockhaven cloud server. Deploy it for free from your own Cloudflare account (see README.md or the in-game guide).
   "name": "blockhaven-server",
@@ -13,25 +25,19 @@
     { "tag": "v1", "new_sqlite_classes": ["Room", "Registry"] }
   ],
   // Every 2 hours a server that has public worlds announces its address so the in-game browser can list them.
-  "triggers": { "crons": ["0 */2 * * *"] },
-  "vars": {
-    // Who can do what on this server (these are NOT the same as the roles inside a world, like World Admin and World Owner):
-    //   SERVER OWNER   secret OWNER_KEY    only the person who owns the server. With ADMIN_KEY it can make recovery keys (World Owner or World Admin of one world).
-    //   SERVER ADMIN   secret ADMIN_KEY    runs the status page: sees every world, deletes worlds. Cannot make recovery keys without OWNER_KEY.
-    //   WORLD CREATION secret CREATE_KEY   shared with people allowed to make new worlds. Gives no other power.
-    // With GitHub sync on (Server Admin panel > Owner area) saving these five values there commits them to this file, and a change you make here is picked up by the server within 2 hours.
-    "SERVER_NAME": "Blockhaven Official",
-    // Shown on the status page. All optional. If SERVER_CREATOR is empty, the owner of the oldest world is shown instead.
-    "SERVER_DESC": "",
-    "SERVER_CREATOR": "",
-    // Operator tools on the status page: add a secret named ADMIN_KEY to the Worker (Cloudflare dashboard > Settings > Variables and Secrets).
-    "SERVER_ADMINS": "",   // names of the Server Admins shown on the status page (comma separated, for example "Sam, Alex"). Not related to World Admin, a role inside one world
-    "MAX_WORLDS": "50",
-    "MAX_PER_PLAYER": "5",
-    "ANNOUNCE": "true"
-    // Secret OWNER_KEY (npx wrangler secret put OWNER_KEY): only the true owner knows it. It is needed, on top of ADMIN_KEY, to make one-time recovery keys
-    // (one world each, owner or admin, valid 24 hours) on the status page. Without it recovery keys are off. Make it different from ADMIN_KEY.
-    // World creation is always locked. Set a secret named CREATE_KEY (run: npx wrangler secret put CREATE_KEY) and share it only with people
-    // allowed to make worlds. Keep it a secret, not a var here, so it is never committed or reset by a redeploy. With no CREATE_KEY, nobody can make worlds.
-  }
+  "triggers": { "crons": ["0 */2 * * *"] }
+
+  // There are no server settings in this file. The server name, description, creator, admins, most worlds, most worlds per player and announcements
+  // (the old vars SERVER_NAME, SERVER_DESC, SERVER_CREATOR, SERVER_ADMINS, MAX_WORLDS, MAX_PER_PLAYER and ANNOUNCE) are set ONLY in the Owner Area of the Server Admin panel.
+  // A brand-new server starts with built-in defaults: "My Blockhaven Server", no description, 25 worlds, 5 per player, announcements on, no creator, no admins.
+  // With GitHub sync on (Server Admin panel > Owner area) saving them there commits them to server/bss-settings.jsonc (made on the first save),
+  // and a change you make to that file in the repo is picked up by the server within 2 hours (or with Sync now).
+  // An older server that still has those old vars set in its Worker reads them once, as the starting values, until the Owner Area has saved settings. After that they are ignored and can be deleted.
+  //
+  // Who can do what on this server (these are NOT the same as the roles inside a world, like World Admin and World Owner). All three are secrets, never vars:
+  //   SERVER OWNER   secret OWNER_KEY    only the person who owns the server. With ADMIN_KEY it unlocks the Owner Area and can make recovery keys (World Owner or World Admin of one world).
+  //                                      Run: npx wrangler secret put OWNER_KEY. Make it different from ADMIN_KEY.
+  //   SERVER ADMIN   secret ADMIN_KEY    runs the status page: sees every world, deletes worlds. Cannot make recovery keys without OWNER_KEY.
+  //   WORLD CREATION secret CREATE_KEY   shared with people allowed to make new worlds. Gives no other power. With no CREATE_KEY, nobody can make worlds.
+  //                                      Run: npx wrangler secret put CREATE_KEY. Keep it a secret, never a var, so it is never committed or reset by a redeploy.
 }

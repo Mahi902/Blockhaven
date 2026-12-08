@@ -863,7 +863,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- the server Owner Area (server overview): same gate as the owner area inside a world ----------
   function drawOA() {
     var el = $('oa'); if (!el) return;
-    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'Server name, limits and the mega switch live here.'); return; }
+    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'Server name, creator, admins, limits and the mega switch live here.'); return; }
     if (!S.cfg) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
     el.innerHTML = tOwnerArea(S.cfg);
   }
@@ -871,9 +871,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tOwnerArea(c) {
     var lo = Math.max(1, S.worlds.length);
     return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
-      '<div class="panel tintbox"><h3 style="margin-top:0">Server settings</h3><div class="mut" style="margin-bottom:10px">The name and description show on the landing page. These win over the values in wrangler.jsonc until you press Use defaults.</div><div class="grid2">' +
+      '<div class="panel tintbox"><h3 style="margin-top:0">Server settings</h3><div class="mut" style="margin-bottom:10px">The Owner Area is the only place for these settings: wrangler.jsonc does not hold them. The name, description, creator and admins show on the landing page. Use defaults goes back to the built-in ones (\'' + esc(c.def.name) + '\', no description, ' + c.def.maxWorlds + ' worlds, ' + c.def.maxPerPlayer + ' per player, announcements on, no creator, no admins).</div><div class="grid2">' +
       '<label>Server name<input class="inp" id="oname" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
       '<label>Server description<input class="inp" id="odesc" maxlength="140" autocomplete="off" value="' + esc(c.desc) + '"></label>' +
+      '<label>Created by (optional, shown on the landing page)<input class="inp" id="ocre" maxlength="40" autocomplete="off" placeholder="Left empty, the owner of the oldest world is shown" value="' + esc(c.creator || '') + '"></label>' +
+      '<label>Server admins (optional, names separated by commas, up to 8)<input class="inp" id="oadm" maxlength="400" autocomplete="off" placeholder="Sam, Alex" value="' + esc((c.admins || []).join(', ')) + '"></label>' +
+      '<div class="mut" style="grid-column:1/-1">These two only change the names shown on the landing page. They give nobody any power: the keys do that. Server admins here are not the same as World Admins inside a world.</div>' +
       '<label>Announcements<select class="inp" id="oann"><option value="1"' + (c.announce ? ' selected' : '') + '>On (public worlds are listed in the game)</option><option value="0"' + (c.announce ? '' : ' selected') + '>Off (not listed)</option></select></label>' +
       '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
       '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
@@ -885,9 +888,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' + tGh(S.gh);
   }
   function tGh(g) {
-    g = g || { repo: '', branch: 'main', path: 'server/wrangler.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
+    g = g || { repo: '', branch: 'main', path: 'server/bss-settings.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
     var on = g.hasToken && g.repo;
-    return '<h3>GitHub sync ' + (on ? '<span class="badge builder">linked</span>' : '<span class="badge">not linked</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Link your GitHub repo so changes go both ways. Saving the settings above commits them to the settings file in your repo, so GitHub (and GitHub Pages) pick them up. A change you make to those settings in the repo file is picked up by this server every 2 hours, or when you press Sync now. Worlds can be backed up to a <b>private</b> repo.</div>' +
+    return '<h3>GitHub sync ' + (on ? '<span class="badge builder">linked</span>' : '<span class="badge">not linked</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Link your GitHub repo so changes go both ways. Saving the settings above commits them to the settings file in your repo (server/bss-settings.jsonc, made on the first save), so GitHub keeps a copy. A change you make to that file in the repo is picked up by this server every 2 hours, or when you press Sync now. Worlds can be backed up to a <b>private</b> repo.</div>' +
       (on ? '' : '<div class="mut" style="margin-bottom:10px"><b>Give this server a fine-grained token:</b> on GitHub open Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Under Repository access choose <b>Only select repositories</b> and pick your server repo (and your private backup repo if you use one). Under Permissions set <b>Contents</b> to <b>Read and write</b> (Metadata stays Read-only). Pick a long expiry, because sync stops when the token expires. Paste it below. It is kept on this server only and is never shown again.</div>') +
       '<div class="grid2"><label>Repo (OWNER/NAME)<input class="inp" id="ghrepo" maxlength="201" autocomplete="off" placeholder="Mahi902/Blockhaven" value="' + esc(g.repo) + '"></label>' +
       '<label>Branch<input class="inp" id="ghbr" maxlength="100" autocomplete="off" value="' + esc(g.branch) + '"></label>' +
@@ -911,7 +914,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('main').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#oa [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
     if (a === 'lock') { S.sgate = false; S.cfg = null; drawOA(); return; }
-    if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
+    if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, creator: $('ocre').value, admins: $('oadm').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
     if (a === 'reset') { if (!sure(b, 'Really reset?')) return; saveOA({ action: 'srvset', reset: true }, 'Back to the default settings'); return; }
     if (a === 'ghsave') { ghCall({ action: 'ghsave', repo: $('ghrepo').value, branch: $('ghbr').value, path: $('ghpath').value, backupRepo: $('ghbk').value, token: $('ghtok').value, auto: $('ghauto').value === '1' }, 'GitHub sync saved'); return; }
     if (a === 'ghpull') { ghCall({ action: 'ghpull' }, 'Synced'); return; }
