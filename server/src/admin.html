@@ -223,8 +223,22 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return api({ action: 'list' }).then(function (j) {
       S.worlds = j.rooms; S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
-      drawList(); if (!S.sel && !S.creating && !S.searching) { var gm = $('gmsg'); if (!(gm && (document.activeElement === gm || gm.value))) drawOverview(); }
+      // The page refreshes every few seconds, but it only redraws when something it shows changed, and never while you type or scroll (it catches up right after).
+      var sig = JSON.stringify([j.rooms.map(function (r) { var o = {}; for (var k in r) if (k !== 'active') o[k] = r[k]; return o; }), j.announce && [j.announce.next, j.announce.last, j.announce.on], S.sel, S.creating, S.searching]);
+      var changed = sig !== S.sig || S.dirty;
+      if (changed) { var wl = $('wlist'), wt = wl ? wl.scrollTop : 0; drawList(); if (wl) wl.scrollTop = wt; }
+      if (!S.sel && !S.creating && !S.searching && (changed || !$('main').firstChild)) {
+        if (busyNow()) S.dirty = true; else { S.dirty = false; drawOverview(); }
+      }
+      if (!S.dirty) S.sig = sig;
     });
+  }
+  // true while the person is typing or scrolling in the page, or has text in a field they have not sent or saved yet
+  function busyNow() {
+    var m = $('main'), ae = document.activeElement;
+    if (Date.now() < (S.busy || 0)) return true;
+    if (ae && m && m.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return true;
+    return !!m && Array.prototype.some.call(m.querySelectorAll('input,textarea'), function (x) { return !x.readOnly && x.type !== 'hidden' && x.type !== 'password' && x.value !== x.defaultValue; });
   }
   function loadWorld() {
     if (!S.sel) return Promise.resolve();
@@ -271,13 +285,13 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- overview ----------
   function drawOverview() {
     var mainEl = $('main'), gi = $('gmsg'), gv = gi ? { v: gi.value, f: document.activeElement === gi, s: gi.selectionStart, e: gi.selectionEnd } : null, keepTop = mainEl ? mainEl.scrollTop : 0;
-    var scs = Array.prototype.map.call(mainEl.querySelectorAll('.scroll'), function (x) { return x.scrollTop; });
+    var scs = Array.prototype.map.call(mainEl.querySelectorAll('.scroll'), function (x) { return [x.scrollTop, x.scrollLeft]; });
     var oa0 = $('oa');
     drawOverviewRaw();
     var oa1 = $('oa'); if (oa0 && oa1) oa1.parentNode.replaceChild(oa0, oa1); else drawOA();   // the owner area keeps what you typed while the page refreshes
     var g2 = $('gmsg'); if (gv && g2) { g2.value = gv.v; if (gv.f) { g2.focus(); try { g2.setSelectionRange(gv.s, gv.e); } catch (e) { /* ignore */ } } }
     mainEl.scrollTop = keepTop;
-    Array.prototype.forEach.call(mainEl.querySelectorAll('.scroll'), function (x, i) { if (scs[i]) x.scrollTop = scs[i]; });
+    Array.prototype.forEach.call(mainEl.querySelectorAll('.scroll'), function (x, i) { if (scs[i]) { x.scrollTop = scs[i][0]; x.scrollLeft = scs[i][1]; } });
   }
   function drawOverviewRaw() {
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
@@ -922,6 +936,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'ghoff') { if (!sure(b, 'Really disconnect?')) return; ghCall({ action: 'ghoff' }, 'Disconnected'); return; }
     if (a === 'switch') { var on = b.getAttribute('data-on') === '1'; if (!on && !sure(b, 'Really turn it off?')) return; saveOA({ action: 'srvset', enabled: on }, on ? 'Server is on' : 'Server is off'); }
   });
+  ['scroll', 'wheel', 'touchstart', 'touchmove', 'keydown', 'input', 'pointerdown'].forEach(function (ev) { $('main').addEventListener(ev, function () { S.busy = Date.now() + 5000; }, { capture: true, passive: true }); });
   // ---------- the owner area gate: hold for 3 seconds, then type the owner key ----------
   var HD = { raf: 0, t0: 0 };
   function holdSet(p) { var b = $('holdbtn'), g = $('gbar'); if (b) b.style.setProperty('--p', p); if (g) g.parentNode.style.setProperty('--p', p); }
