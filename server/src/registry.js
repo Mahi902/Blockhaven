@@ -23,6 +23,9 @@ export class Registry extends DurableObject {
     // one-time recovery keys: only the hash is kept. A key is deleted when used or after it expires.
     this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (h TEXT PRIMARY KEY, room TEXT, role TEXT, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+    // contact messages from the landing page (to the server or to one world). Only a hash of the sender's private token is kept, never the token itself.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, dest TEXT, name TEXT, email TEXT, phone TEXT, ver TEXT, msg TEXT, th TEXT, reply TEXT, rt INTEGER, rby TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS climit (iph TEXT, day INTEGER, n INTEGER, PRIMARY KEY (iph, day))');
     // status page history: one row per 5 minutes - the most players at once, the players at the end, and how many joins/leaves happened
     this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
     // the notification feed: every change on the server, by anybody, plus the periodic full reports
@@ -78,7 +81,7 @@ export class Registry extends DurableObject {
   }
   mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
   all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
-  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
+  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
   addRecovery(h, room, role, expires) { this.sql.exec('DELETE FROM recovery WHERE expires<?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO recovery (h, room, role, expires) VALUES (?, ?, ?, ?)', h, room, role, expires); }
   /** Uses up a recovery key: returns its world, role and expiry once, then it is gone. Expired or unknown keys give null. */
   useRecovery(h) {
@@ -112,6 +115,17 @@ export class Registry extends DurableObject {
   }
   notesSince(t) { return [...this.sql.exec("SELECT * FROM notes WHERE t >= ? AND kind != 'report' ORDER BY id DESC LIMIT 1500", t)].map(r => ({ id: r.id, t: r.t, kind: r.kind, room: r.room, world: r.wname, who: r.who, text: r.text })); }
   lastNote() { return this.one('SELECT MAX(id) AS m FROM notes').m || 0; }
+  addContact(c) { this.sql.exec('INSERT INTO contacts (t, dest, name, email, phone, ver, msg, th) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), c.dest, c.name, c.email, c.phone, c.ver, c.msg, c.th); return this.one('SELECT last_insert_rowid() AS id').id; }
+  contacts(dest) { const q = dest && dest !== 'all' ? [...this.sql.exec('SELECT id, t, dest, name, email, phone, ver, msg, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id DESC LIMIT 300', dest)] : [...this.sql.exec('SELECT id, t, dest, name, email, phone, ver, msg, reply, rt, rby FROM contacts ORDER BY id DESC LIMIT 300')]; return q; }
+  contact(id) { return this.one('SELECT id, t, dest, name, email FROM contacts WHERE id=?', id) || null; }
+  delContact(id) { this.sql.exec('DELETE FROM contacts WHERE id=?', id); }
+  replyContact(id, text, by) { this.sql.exec('UPDATE contacts SET reply=?, rt=?, rby=? WHERE id=?', text, Date.now(), by, id); }
+  contactByHash(th) { return this.one('SELECT id, t, dest, msg, reply, rt, rby FROM contacts WHERE th=?', th) || null; }
+  hit(iph, day, max) {   // one more message for this sender today? false once they are at the limit
+    this.sql.exec('DELETE FROM climit WHERE day < ?', day - 2);
+    const r = this.one('SELECT n FROM climit WHERE iph=? AND day=?', iph, day); if (r && r.n >= max) return false;
+    this.sql.exec('INSERT INTO climit (iph, day, n) VALUES (?, ?, 1) ON CONFLICT (iph, day) DO UPDATE SET n = n + 1', iph, day); return true;
+  }
   getKv(k) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; }
   setKv(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, String(v)); }
   histRows(t) { return [...this.sql.exec('SELECT t, peak, fin, ev FROM hist WHERE t >= ? ORDER BY t', t)]; }

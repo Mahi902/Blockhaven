@@ -42,6 +42,43 @@ const SHOT_MAX = 10, SHOT_BYTES = 450000, SHOT_RE = /^data:image\/(webp|jpeg|png
 const shotScope = s => s === 'srv' ? 'srv' : (ROOM_RE.test(String(s || '').toUpperCase()) ? String(s).toUpperCase() : null);
 async function shotUids(R, scope) { try { const a = JSON.parse((await R.getKv('shots:' + scope)) || '[]'); return Array.isArray(a) ? a.filter(u => /^[a-z0-9]{6,24}$/.test(u)) : []; } catch (e) { return []; } }
 const shotUrls = (scope, l) => l.map(u => '/api/shot?s=' + scope + '&u=' + u);
+const CSET_DEF = { req: { name: true, email: true, phone: false, ver: true }, maxLen: 1000, perDay: 5 };
+async function getCset(R) {
+  let c = {}; try { c = JSON.parse((await R.getKv('cset')) || '{}') || {}; } catch (e) { c = {}; }
+  const q = c.req || {}, n = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  return { req: { name: q.name !== false, email: q.email !== false, phone: q.phone === true, ver: q.ver !== false }, maxLen: n(c.maxLen, 100, 2000, CSET_DEF.maxLen), perDay: n(c.perDay, 1, 100, CSET_DEF.perDay) };
+}
+// The public contact form: a visitor writes to the server or to one public world. Rate limited per sender per day, with a honeypot and a minimum fill time.
+async function contactSubmit(request, env) {
+  const R = reg(env), cs = await getCset(R); let raw; try { raw = await request.text(); } catch (e) { return fail('bad', 'That request was not understood'); }
+  if (raw.length > 12000) return fail('big', 'That message is too long'); let b; try { b = JSON.parse(raw); } catch (e) { return fail('bad', 'That request was not understood'); }
+  if (!b || typeof b !== 'object') return fail('bad', 'That request was not understood');
+  if (b.hp) return json({ ok: true, id: 0, token: '' });   // a bot filled the hidden field: pretend it worked
+  if (!(Number(b.el) >= 2500)) return fail('fast', 'Please take a moment to fill the form in, then send it again.');
+  const t = (v, m) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, m);
+  const name = t(b.name, 60), email = t(b.email, 120), phone = t(b.phone, 30), ver = t(b.ver, 40);
+  const msg = String(b.msg == null ? '' : b.msg).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (cs.req.name && !name) return fail('name', 'Please type your name');
+  if (cs.req.email && !email) return fail('email', 'Please type your email');
+  if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return fail('email', 'That email does not look right');
+  if (cs.req.phone && !phone) return fail('phone', 'Please type your phone number');
+  if (phone && !/^\+?[0-9][0-9 ()\-.]{4,24}$/.test(phone)) return fail('phone', 'That phone number does not look right');
+  if (cs.req.ver && !ver) return fail('ver', 'Please type your Blockhaven version');
+  if (msg.length < 5) return fail('msg', 'Please write your message'); if (msg.length > cs.maxLen) return fail('msg', 'Your message is over the ' + cs.maxLen + ' character limit');
+  let dest = 'srv', wname = ''; if (b.dest && b.dest !== 'srv') { const id = String(b.dest).toUpperCase(), w = ROOM_RE.test(id) ? await R.get(id) : null; if (!w || !w.public) return fail('dest', 'Pick the server or one of the public worlds'); dest = id; wname = w.name; }
+  const now = Date.now(), ip = request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for') || 'x', iph = (await sha256hex('ip:' + ip)).slice(0, 32);
+  if (!(await R.hit(iph, Math.floor(now / 86400000), cs.perDay))) return fail('limit', 'You have sent the most messages allowed for today. Please try again tomorrow.', 429);
+  const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').slice(0, 16), id = await R.addContact({ dest, name, email, phone, ver, msg, th: await sha256hex('ct:' + token) });
+  await note(env, 'message', name || 'A visitor', 'New contact message for ' + (dest === 'srv' ? 'the server' : 'the world ' + wname), dest === 'srv' ? undefined : dest, dest === 'srv' ? undefined : wname);
+  return json({ ok: true, id, token });
+}
+// A sender checks for replies with the private token their browser kept. Nobody else can read a message or its reply.
+async function contactCheck(request, env) {
+  const R = reg(env); let b; try { b = JSON.parse(await request.text()); } catch (e) { return fail('bad', 'That request was not understood'); }
+  const toks = (b && Array.isArray(b.tokens) ? b.tokens : []).filter(s => typeof s === 'string' && /^[a-f0-9]{32,64}$/.test(s)).slice(0, 8), out = [];
+  for (const tk of toks) { const m = await R.contactByHash(await sha256hex('ct:' + tk)); if (m) out.push({ tok: tk, t: m.t, dest: m.dest, msg: m.msg.slice(0, 160), reply: m.reply || '', rt: m.rt || 0, rby: m.rby || '' }); else out.push({ tok: tk, gone: true }); }
+  return json({ items: out });
+}
 async function getContact(R) {
   let c = {}; try { c = JSON.parse((await R.getKv('contact')) || '{}') || {}; } catch (e) { c = {}; }
   const l = k => (Array.isArray(c[k]) ? c[k] : []).filter(v => typeof v === 'string' && v).slice(0, 3);
@@ -213,6 +250,8 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
+      if (path === '/api/contact' && request.method === 'POST') return await contactSubmit(request, env);
+      if (path === '/api/contact/check' && request.method === 'POST') return await contactCheck(request, env);
       if (path === '/api/icon') {   // a public world's favicon
         const R = reg(env), id = String(url.searchParams.get('w') || '').toUpperCase(); if (!ROOM_RE.test(id)) return new Response('Not found', { status: 404 });
         const w = await R.get(id); if (!w || !w.public) return new Response('Not found', { status: 404 });
@@ -234,7 +273,8 @@ export default {
         const creator = c.creator || cleanText(o.creator, 40, ''), admins = c.admins;   // no creator saved: the owner of the oldest world is shown
         return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
           now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
-          rooms: await Promise.all(o.rooms.map(async r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked, shots: shotUrls(r.id, await shotUids(reg(env), r.id)), icon: ((await reg(env).getKv('iconv:' + r.id)) ? '/api/icon?w=' + r.id + '&v=' + (await reg(env).getKv('iconv:' + r.id)) : '') }))), note: await getSnote(env),
+          cform: await (async () => { const cs = await getCset(reg(env)); return { req: cs.req, maxLen: cs.maxLen }; })(),
+          rooms: await Promise.all(o.rooms.map(async r => ({ id: r.id, name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked, shots: shotUrls(r.id, await shotUids(reg(env), r.id)), icon: ((await reg(env).getKv('iconv:' + r.id)) ? '/api/icon?w=' + r.id + '&v=' + (await reg(env).getKv('iconv:' + r.id)) : '') }))), note: await getSnote(env),
           shots: shotUrls('srv', await shotUids(reg(env), 'srv')), contact: await getContact(reg(env)) });
       }
       if (path === '/api/info') {
@@ -310,6 +350,19 @@ async function adminApi(request, env, host) {
     const img = String(b.img || ''); if (!ICON_RE.test(img)) return fail('bad', 'That is not a usable image'); if (img.length > (srv ? 300000 : ICON_BYTES)) return fail('big', 'That image is too big');
     const v = Date.now(); await R.setKv('icon:' + id, img); await R.setKv('iconv:' + id, v); await note(env, 'server', 'Server admin', what + ' set', wid);
     return json({ ok: true, v });
+  }
+  if (b.action === 'cget') return json(await getCset(R));
+  if (b.action === 'cset') {   // what the contact form asks for, and how much a sender may send per day
+    const q = b.req && typeof b.req === 'object' ? b.req : {}, maxLen = Number(b.maxLen), perDay = Number(b.perDay);
+    if (!Number.isInteger(maxLen) || maxLen < 100 || maxLen > 2000) return fail('bad', 'The message limit must be from 100 to 2000 characters'); if (!Number.isInteger(perDay) || perDay < 1 || perDay > 100) return fail('bad', 'Messages per sender per day must be from 1 to 100');
+    const v = { req: { name: q.name === true, email: q.email === true, phone: q.phone === true, ver: q.ver === true }, maxLen, perDay }; await R.setKv('cset', JSON.stringify(v)); await note(env, 'server', 'Server admin', 'Contact form settings changed'); return json({ ok: true, ...(await getCset(R)) });
+  }
+  if (b.action === 'cmsgs') { const d = b.dest === 'srv' || b.dest === 'all' ? b.dest : String(b.dest || '').toUpperCase(); if (d !== 'srv' && d !== 'all' && !ROOM_RE.test(d)) return fail('bad', 'That request was not understood'); return json({ msgs: await R.contacts(d) }); }
+  if (b.action === 'cdel') { const id = Number(b.id); if (!Number.isInteger(id)) return fail('bad', 'That request was not understood'); await R.delContact(id); return json({ ok: true }); }
+  if (b.action === 'creply') {
+    const id = Number(b.id), text = String(b.text == null ? '' : b.text).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 1000);
+    if (!Number.isInteger(id) || !(await R.contact(id))) return fail('gone', 'That message no longer exists', 404); if (text.length < 1) return fail('empty', 'Write a reply first');
+    await R.replyContact(id, text, cleanText(b.by, 40, 'Server admin')); return json({ ok: true });
   }
   if (b.action === 'contactget') return json(await getContact(R));
   if (b.action === 'contactset') {   // up to 3 phone numbers, 3 emails and 3 links
