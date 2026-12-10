@@ -103,6 +103,11 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 .room{flex-wrap:wrap}.room .strip{flex:0 0 100%;margin-top:2px;padding-bottom:4px}.room .strip img{height:130px}
 #lb{position:fixed;inset:0;z-index:50;background:rgba(2,6,23,.92);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}#lb img{max-width:100%;max-height:100%;border-radius:12px}
 .contact{margin-top:14px;display:grid;gap:12px}.contact .cg b{display:block;font:600 13px Fredoka,sans-serif;color:var(--yellow);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}.contact a{color:#7dd3fc;word-break:break-all}.contact .cg div{padding:3px 0}
+.snote{position:relative;margin:18px 0 0;border-radius:18px;overflow:hidden;text-align:left;background:linear-gradient(135deg,#3b2a05,#2a1f0a 45%,#1e293b);border:2px solid #f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.12),0 10px 34px rgba(245,158,11,.22)}
+.snote:before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:linear-gradient(180deg,#fde047,#f59e0b)}
+.snote .sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px 10px 26px;background:rgba(245,158,11,.14);border-bottom:1px solid rgba(245,158,11,.35)}
+.snote .sh svg{width:24px;height:24px;flex:none;color:#fde047}.snote .sh b{font:700 13px Fredoka,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fde047}.snote .sh span{margin-left:auto;font-size:12px;color:#fcd9a0;opacity:.85}
+.snote .sb{padding:14px 22px 18px 28px;font-size:16px;line-height:1.6;color:#fff7e6}.snote .sb h1,.snote .sb h2{font:700 22px Fredoka,sans-serif;color:#fde047;margin:4px 0 6px;text-shadow:none}.snote .sb a{color:#fcd34d}
 </style>
 <link id="rcCss" rel="stylesheet" href="https://api.reactioncount.com/api/counts.css?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179">
 </head>
@@ -125,7 +130,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     <div class="panel stat"><small>Worlds</small><b id="worlds">-</b><span id="worldsSub">&nbsp;</span></div>
     <div class="panel stat" id="verCard"><small>Blockhaven version</small><b id="verLine">{{CV}}</b><span id="verSub">&nbsp;</span></div>
   </div>
-  <div class="panel md" id="snote" style="display:none;margin:14px 0 0;text-align:left;padding:12px 18px"></div>
+  <div id="snote" class="snote" style="display:none"></div>
   <div class="strip" id="srvShots" style="display:none"></div>
 
   <h2>Live connection</h2>
@@ -319,7 +324,11 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     $('name').textContent = d.name; document.title = d.name + ' - Blockhaven server';
     if (d.desc) $('desc').textContent = d.desc; else $('desc').style.display = 'none';
     drawExtra(d);
-    if (d.note) { $('snote').innerHTML = mdHtml(d.note.md); $('snote').style.display = ''; } else $('snote').style.display = 'none';
+    if (d.note) {
+      var nt = d.note, left = nt.until ? Math.max(0, nt.until - Date.now()) : 0, ago = Math.max(0, Date.now() - nt.t), rel = function (ms) { var m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; };
+      $('snote').innerHTML = '<div class="sh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><b>Server note</b><span>' + (ago < 60000 ? 'Posted just now' : 'Posted ' + rel(ago) + ' ago') + (nt.until ? ' &middot; ' + rel(left) + ' left' : '') + '</span></div><div class="sb md">' + mdHtml(nt.md) + '</div>';
+      $('snote').style.display = '';
+    } else $('snote').style.display = 'none';
     $('creator').textContent = d.creator || 'Not set'; $('admins').textContent = d.admins.length ? d.admins.join(', ') : 'Not set';
     $('uptime').textContent = dur(d.now - d.since); $('since').textContent = 'Since ' + new Date(d.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     $('players').textContent = d.players; var pk = Math.max.apply(null, d.peak.filter(function (v) { return v != null; }).concat([0]));
