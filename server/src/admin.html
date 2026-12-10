@@ -318,9 +318,14 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function drawOverviewRaw() {
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
     $('main').innerHTML = oldBanner() + '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
-      '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' + snoteHtml() +
-      '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Screenshots <span class="mut" style="font-weight:400;font-size:13px">up to 10, shown on the landing page</span></h3><div class="panel" id="shp" data-shots="srv"></div><h3>Contact</h3><div class="panel" id="cnt"></div><h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
-        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div><h3>Server settings</h3><div id="ss"></div><h3>Owner area</h3><div id="oa"></div>';
+      '<h3>In short</h3>' + storyHtml(storyServer()) +
+      '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
+        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div>' +
+      '<h3>Global broadcast</h3>' + '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' +
+      '<h3>Server settings</h3><div id="ss"></div>' + snoteHtml() +
+      '<h3>Screenshots <span class="mut" style="font-weight:400;font-size:13px">up to 10, shown on the landing page</span></h3><div class="panel" id="shp" data-shots="srv"></div>' +
+      '<h3>Contact</h3><div class="panel" id="cnt"></div>' +
+      '<h3>Owner area</h3><div id="oa"></div>';
   }
 
   // ---------- create a world ----------
@@ -966,9 +971,6 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return '<div class="panel"><div class="mut" style="margin-bottom:10px">Every admin can change these. The name, description, creator and admins show on the landing page.</div><div class="grid2">' +
       '<label>Server name<input class="inp" id="oname" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
       '<label>Server description<input class="inp" id="odesc" maxlength="140" autocomplete="off" value="' + esc(c.desc) + '"></label>' +
-      '<label>Created by (optional, shown on the landing page)<input class="inp" id="ocre" maxlength="40" autocomplete="off" placeholder="Left empty, the owner of the oldest world is shown" value="' + esc(c.creator || '') + '"></label>' +
-      '<label>Server admins (optional, names separated by commas, up to 8)<input class="inp" id="oadm" maxlength="400" autocomplete="off" placeholder="Sam, Alex" value="' + esc((c.admins || []).join(', ')) + '"></label>' +
-      '<div class="mut" style="grid-column:1/-1">These two only change the names shown on the landing page. They give nobody any power: the keys do that. Server admins here are not the same as World Admins inside a world.</div>' +
       '<label>Announcements<select class="inp" id="oann"><option value="1"' + (c.announce ? ' selected' : '') + '>On (public worlds are listed in the game)</option><option value="0"' + (c.announce ? '' : ' selected') + '>Off (not listed)</option></select></label>' +
       '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
       '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
@@ -982,6 +984,10 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
         : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
       '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' +
+      '<h3>Creator and server admins</h3><div class="panel tintbox"><div class="grid2">' +
+      '<label>Created by (optional, shown on the landing page)<input class="inp" id="ocre" maxlength="40" autocomplete="off" placeholder="Left empty, the owner of the oldest world is shown" value="' + esc(c.creator || '') + '"></label>' +
+      '<label>Server admins (optional, names separated by commas, up to 8)<input class="inp" id="oadm" maxlength="400" autocomplete="off" placeholder="Sam, Alex" value="' + esc((c.admins || []).join(', ')) + '"></label>' +
+      '</div><div class="mut" style="margin-top:8px">These only change the names shown on the landing page. They give nobody any power: the keys do that. Server admins here are not the same as World Admins inside a world.</div><div class="row" style="margin-top:12px"><button class="btn gold" data-sa="savepeople" type="button">Save</button></div></div>' +
       '<h3>Reset server settings</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Puts the name, description, creator, admins, limits and announcements back to the built-in defaults. The mega switch is left alone.</div><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div>' + tGh(S.gh);
   }
   function tGh(g) {
@@ -1011,7 +1017,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('main').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#oa [data-sa], #ss [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
     if (a === 'lock') { S.sgate = false; if (S.cfg) S.cfg.owner = false; S.gh = null; drawOA(); return; }
-    if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, creator: $('ocre').value, admins: $('oadm').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
+    if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
+    if (a === 'savepeople') { saveOA({ action: 'srvset', creator: $('ocre').value, admins: $('oadm').value }, 'Saved'); return; }
     if (a === 'reset') { if (!sure(b, 'Really reset?')) return; saveOA({ action: 'srvset', reset: true }, 'Back to the default settings'); return; }
     if (a === 'ghsave') { ghCall({ action: 'ghsave', repo: $('ghrepo').value, branch: $('ghbr').value, path: $('ghpath').value, backupRepo: $('ghbk').value, token: $('ghtok').value, auto: $('ghauto').value === '1' }, 'GitHub sync saved'); return; }
     if (a === 'ghpull') { ghCall({ action: 'ghpull' }, 'Synced'); return; }

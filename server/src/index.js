@@ -370,7 +370,7 @@ async function adminApi(request, env, host) {
 // The Owner Area (needs the server owner key on top of the admin key). Reads or changes the settings the server owner may change while it runs.
 async function ownerArea(env, b, R, room, c) {
   const bad = await ownerCheck(env, b), isOwner = !bad;   // server settings are for every admin; the mega switch, resetting and GitHub sync need the owner key
-  if (bad && (String(b.action).startsWith('gh') || b.reset === true || b.enabled !== undefined)) return bad;
+  if (bad && (String(b.action).startsWith('gh') || b.reset === true || b.enabled !== undefined || b.creator !== undefined || b.admins !== undefined)) return bad;
   const rooms = await R.all(), cnt = rooms.length;
   const view = cf => ({ name: cf.name, desc: cf.desc, creator: cf.creator, admins: cf.admins, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt, def: DEFAULTS });
   if (b.action === 'srvcfg') return json({ ...view(c), owner: isOwner, gh: isOwner ? ghView(await ghOf(env, R)) : null });
