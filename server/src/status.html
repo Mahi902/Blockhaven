@@ -91,6 +91,7 @@ svg .tip{fill:#fff;font-weight:700;font-size:12px}
 .btn{border:4px solid #0f172a;border-radius:12px;background:linear-gradient(#4ade80,#16a34a);box-shadow:0 5px 0 #0f5a2a,inset 0 3px 0 rgba(255,255,255,.4);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45);font:700 16px Fredoka,sans-serif;padding:7px 18px;cursor:pointer;text-decoration:none;display:inline-block}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0f5a2a}
 .btn.gold{color:#3b2300;text-shadow:none;background:linear-gradient(#fde047,#f59e0b);box-shadow:0 5px 0 #8a5400,inset 0 3px 0 rgba(255,255,255,.55)}
+.btn.red{background:linear-gradient(#f87171,#dc2626);box-shadow:0 5px 0 #7f1d1d,0 8px 10px rgba(0,0,0,.35)}.btn.red:active{box-shadow:0 1px 0 #7f1d1d}
 ol{margin:6px 0 0;padding-left:22px;color:#cbd5e1}
 li{margin:2px 0}
 footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
@@ -111,6 +112,15 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 .cform{margin-top:14px}.cform .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.cform label{display:block;font:600 12px Fredoka,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .cform input,.cform select,.cform textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font:15px system-ui,sans-serif;text-transform:none;letter-spacing:0}.cform input:focus,.cform select:focus,.cform textarea:focus{outline:0;border-color:var(--blue)}
 .cform textarea{min-height:120px;resize:vertical}.cform .req{color:var(--red)}.cform .full{grid-column:1/-1}.cform .cnt{font-size:12px;color:var(--mut);text-align:right;margin-top:4px}.cform .ok{color:var(--green)}.cform .er{color:var(--red)}.cform .hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
+.rv{margin-top:14px;padding:16px 18px}.rv .sum{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.rv .big{font:700 52px/1 Fredoka,sans-serif;color:#fff}.rv .stars{display:inline-flex;gap:2px;font-size:20px;line-height:1;color:#475569}.rv .stars i{font-style:normal}.rv .stars .on{color:#facc15}.rv .cnt2{color:var(--mut);font-size:14px;margin-top:4px}
+.rv .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.rv .lnk{background:none;border:0;color:#7dd3fc;font:600 14px Fredoka,sans-serif;cursor:pointer;padding:6px 2px}.rv .lnk:hover{text-decoration:underline}
+.rv .bars{margin-top:12px;display:grid;gap:6px}.rv .br{display:grid;grid-template-columns:34px 1fr 40px;gap:10px;align-items:center;font-size:13px;color:var(--mut)}.rv .tr{height:10px;border-radius:99px;background:#020617;overflow:hidden}.rv .tr b{display:block;height:100%;background:#facc15;border-radius:99px}.rv .br span:last-child{text-align:right}
+.rv .item{padding:14px 0;border-top:1px solid #334155}.rv .item:first-child{border-top:0}.rv .item .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rv .item .meta small{color:var(--mut)}.rv .txt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.rv .dev{margin-top:10px;padding:10px 14px;border-left:4px solid #4ade80;background:#0f2a1c;color:#ecfdf5;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.rv .dev .rl{font:600 12px Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#86efac;margin-bottom:3px}
+.rv .mine{margin-top:14px;padding:12px 14px;border-radius:12px;background:#0f172a;border:2px solid #facc15}.rv .mine .lab{font:700 12px Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#facc15;margin-bottom:6px}
+.rv .pick{display:flex;gap:4px;margin:6px 0 12px}.rv .pick button{background:none;border:0;font-size:38px;line-height:1;color:#475569;cursor:pointer;padding:0 2px}.rv .pick button.on{color:#facc15}
+.rv textarea{display:block;width:100%;min-height:100px;resize:vertical;margin-top:5px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font:15px system-ui,sans-serif}.rv textarea:focus{outline:0;border-color:var(--blue)}
+.rv .note2{font-size:13px;color:var(--mut);margin-top:6px}.rv .er{color:var(--red)}.rv .ok{color:var(--green)}.rv .hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
 .panel.md{padding:14px 18px;overflow-wrap:anywhere}.panel.cform{padding:16px 18px;overflow:hidden}.cform .fg>*{min-width:0}.cform .fg{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}.cform .cnt{margin-bottom:10px}.contact{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}.contact .cg{min-width:0}
 #myMsgs{margin-top:14px;padding:14px 18px;overflow:hidden;overflow-wrap:anywhere}#myMsgs h3{margin:0 0 8px;font:600 14px Fredoka,sans-serif;color:var(--yellow)}#myMsgs .mm{padding:10px 0;border-top:1px solid #334155}#myMsgs .mm:first-of-type{border-top:0}#myMsgs .rp{margin-top:6px;padding:8px 12px;border-left:3px solid var(--green);background:var(--p2);border-radius:8px;white-space:pre-wrap;word-break:break-word}#myMsgs small{color:var(--mut)}#myMsgs .mm{padding:14px 0}#myMsgs .mh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}#myMsgs .mb{font:700 12px Fredoka,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px}#myMsgs .mb.got{background:#14532d;color:#86efac}#myMsgs .mb.wait{background:#422006;color:#fcd34d}#myMsgs .ml,#myMsgs .rl{font:600 12px Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}#myMsgs .mq{padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #334155;white-space:pre-wrap;line-height:1.45}#myMsgs .rp{margin-top:12px;padding:12px 14px;border-left:4px solid #4ade80;background:#0f2a1c;color:#ecfdf5;line-height:1.5}#myMsgs .rl{color:#86efac}#myMsgs .mw{display:block;margin-top:8px}
 </style>
@@ -154,7 +164,10 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   <h2>Public worlds</h2>
   <div class="panel rooms" id="rooms"><div class="empty">Loading...</div></div>
 
-  <h2 id="admH" style="display:none">Server Admin</h2>
+  <h2>Reviews</h2>
+  <div class="panel rv" id="rv"><div class="empty">Loading...</div></div>
+
+  <h2 id="admH style="display:none">Server Admin</h2>
   <div class="panel join" id="adm" style="display:none">
     <div class="addr" id="admRow"><input id="admKey" type="password" placeholder="Server admin key" autocomplete="off" style="flex:1;min-width:200px;padding:10px 12px;border-radius:10px;background:#020617;border:2px solid #334155;color:#fff;font-size:15px"><button class="btn" id="admGo" type="button">Validate</button></div>
     <div id="admOut"></div>
@@ -452,6 +465,48 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
   drawLive(); load(); ping(); setInterval(ping, 5000); setInterval(function () { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); ping(); } });
 })();
+
+  // ---------- reviews: stars, breakdown, all reviews, and one review per person that they can delete ----------
+  var RV = { d: null, list: [], more: false, show: false, bars: false, form: false, stars: 0, busy: false, t0: Date.now(), msg: '' };
+  function rvStars(n, big) { var h = ''; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= Math.round(n) ? 'on' : '') + '">&#9733;</i>'; return '<span class="stars"' + (big ? ' style="font-size:26px"' : '') + ' aria-label="' + n + ' out of 5 stars">' + h + '</span>'; }
+  function rvDate(t) { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
+  function rvItem(x, mine) { return '<div class="item"><div class="meta">' + rvStars(x.stars) + '<small>' + rvDate(x.t) + (mine ? ' &middot; you' : '') + '</small></div>' + (x.msg ? '<div class="txt">' + esc(x.msg) + '</div>' : '') + (x.reply ? '<div class="dev"><div class="rl">Reply from ' + esc(x.rby || 'the server') + '</div>' + esc(x.reply) + '</div>' : '') + '</div>'; }
+  function rvDraw() {
+    var d = RV.d, el = $('rv'); if (!d || !el) return;
+    var h = '<div class="sum"><div class="big">' + (d.count ? d.avg.toFixed(1) : '-') + '</div><div>' + rvStars(d.avg, true) + '<div class="cnt2">' + (d.count ? d.count + (d.count === 1 ? ' review' : ' reviews') : 'No reviews yet') + '</div></div></div>';
+    if (RV.bars && d.count) { h += '<div class="bars">' + d.dist.map(function (c, i) { return '<div class="br"><span>' + (5 - i) + ' &#9733;</span><div class="tr"><b style="width:' + Math.round(c / d.count * 100) + '%"></b></div><span>' + c + '</span></div>'; }).join('') + '</div>'; }
+    h += '<div class="acts">' + (d.count ? '<button class="lnk" type="button" data-rv="bars">' + (RV.bars ? 'Hide ratings' : 'See ratings') + '</button><button class="lnk" type="button" data-rv="all">' + (RV.show ? 'Hide reviews' : 'See all reviews') + '</button>' : '') + '</div>';
+    if (d.mine) h += '<div class="mine"><div class="lab">Your review</div>' + rvItem(d.mine, true).replace('class="item"', 'class="item" style="padding:0;border:0"') + '<div class="acts" style="margin-top:6px"><button class="btn red" type="button" data-rv="del">Delete my review</button></div><div class="note2">After you delete it, you can write a new one in 1 hour.</div></div>';
+    else if (d.wait > 0) h += '<div class="note2" style="margin-top:14px">You deleted your review. You can write a new one in ' + Math.ceil(d.wait / 60000) + ' min.</div>';
+    else if (RV.form) h += '<div style="margin-top:16px"><b>Rate this server</b><div class="pick" id="rvp">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-rvs="' + i + '" class="' + (i <= RV.stars ? 'on' : '') + '" aria-label="' + i + ' stars">&#9733;</button>'; }).join('') + '</div><label style="display:block;font:600 12px Fredoka,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)">Your review (optional)<textarea id="rvm" maxlength="' + d.maxLen + '" placeholder="Tell others about this server"></textarea></label><input class="hp" id="rvh" tabindex="-1" autocomplete="off"><div class="note2" style="display:flex;justify-content:space-between"><span>No name needed. One review per person. You can delete it later.</span><span id="rvc">0 / ' + d.maxLen + '</span></div><div class="acts"><button class="btn" type="button" data-rv="send">Send review</button><button class="lnk" type="button" data-rv="cancel">Cancel</button><span id="rvr"></span></div></div>';
+    else h += '<div class="acts"><button class="btn" type="button" data-rv="write">Write a review</button></div>';
+    if (RV.show) h += '<div style="margin-top:12px" id="rvl">' + (RV.list.length ? RV.list.map(function (x) { return rvItem(x, d.mine && d.mine.id === x.id); }).join('') : '<div class="empty">No reviews yet.</div>') + (RV.more ? '<div class="acts"><button class="lnk" type="button" data-rv="more">Show more</button></div>' : '') + '</div>';
+    var keep = $('rvm') ? $('rvm').value : RV.msg; el.innerHTML = h; if ($('rvm')) { $('rvm').value = keep; $('rvc').textContent = keep.length + ' / ' + d.maxLen; }
+  }
+  function rvLoad(more) {
+    var q = '/api/reviews' + (RV.show ? '?list=1' + (more && RV.list.length ? '&before=' + RV.list[RV.list.length - 1].id : '') : '');
+    return fetch(q, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { RV.d = j; if (RV.show) { RV.list = more ? RV.list.concat(j.items || []) : (j.items || []); RV.more = !!j.more; } rvDraw(); }).catch(function () { if (!RV.d) $('rv').innerHTML = '<div class="empty">Reviews could not load.</div>'; });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-rv],[data-rvs]'); if (!b || !$('rv') || !$('rv').contains(b)) return;
+    if (b.hasAttribute('data-rvs')) { RV.stars = +b.getAttribute('data-rvs'); RV.msg = $('rvm') ? $('rvm').value : ''; rvDraw(); return; }
+    var a = b.getAttribute('data-rv');
+    if (a === 'bars') { RV.bars = !RV.bars; rvDraw(); }
+    else if (a === 'all') { RV.show = !RV.show; if (RV.show) rvLoad(false); else rvDraw(); }
+    else if (a === 'more') rvLoad(true);
+    else if (a === 'write') { RV.form = true; RV.stars = 0; RV.msg = ''; RV.t0 = Date.now(); rvDraw(); }
+    else if (a === 'cancel') { RV.form = false; rvDraw(); }
+    else if (a === 'del') { if (!confirm('Delete your review? You will have to wait 1 hour to write a new one.')) return; fetch('/api/reviews/delete', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () { RV.form = false; rvLoad(false); }).catch(function () {}); }
+    else if (a === 'send') {
+      if (RV.busy) return; var r = $('rvr'); if (!RV.stars) { r.className = 'er'; r.textContent = 'Pick 1 to 5 stars first.'; return; }
+      RV.busy = true; b.disabled = true; r.className = ''; r.textContent = 'Sending...';
+      fetch('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stars: RV.stars, msg: $('rvm').value, hp: $('rvh').value }) }).then(function (x) { return x.json(); }).then(function (j) {
+        RV.busy = false; if (j.ok) { RV.form = false; RV.msg = ''; rvLoad(false); return; } b.disabled = false; r.className = 'er'; r.textContent = j.msg || 'Could not send. Try again.';
+      }).catch(function () { RV.busy = false; b.disabled = false; r.className = 'er'; r.textContent = 'Could not send. Try again.'; });
+    }
+  });
+  document.addEventListener('input', function (e) { if (e.target.id === 'rvm') $('rvc').textContent = e.target.value.length + ' / ' + RV.d.maxLen; });
+  rvLoad(false); setInterval(function () { if (!RV.form && !document.hidden) rvLoad(false); }, 60000);
 </script>
 </body>
 </html>

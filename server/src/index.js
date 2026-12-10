@@ -26,6 +26,7 @@ import { CV } from './version.js';
 import STATUS_HTML from './status.html';
 import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
+import { reviewIsClean } from './reviewfilter.js';
 import { emoteCatalog } from './emotecat.js';
 import { GhError, REPO_RE, BRANCH_RE, PATH_RE, SETTINGS_PATH, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, cleanNames, DEFAULTS, MAX_ADMINS, newRecoveryKey, normRecovery } from './util.js';
@@ -72,6 +73,30 @@ async function contactSubmit(request, env) {
   await note(env, 'message', name || 'A visitor', 'New contact message for ' + (dest === 'srv' ? 'the server' : 'the world ' + wname), dest === 'srv' ? undefined : dest, dest === 'srv' ? undefined : wname);
   return json({ ok: true, id, token });
 }
+// Server reviews: stars plus an optional short text. One per sender (by IP hash), deletable, then a one-hour wait. Banned words are refused.
+const ipHash = async request => (await sha256hex('rv:' + (request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for') || 'x'))).slice(0, 32);
+const RV_MAX = 500;
+async function reviewsGet(request, env, url) {
+  const R = reg(env), iph = await ipHash(request), before = Number(url.searchParams.get('before')) || 0, st = await R.reviewStats();
+  const out = { ...st, wait: await R.reviewWait(iph), mine: await R.reviewMine(iph), maxLen: RV_MAX };
+  if (url.searchParams.get('list') === '1') { const l = await R.reviewPage(before, 21); out.more = l.length > 20; out.items = l.slice(0, 20); }
+  return json(out);
+}
+async function reviewsPost(request, env) {
+  const R = reg(env); let b; try { const raw = await request.text(); if (raw.length > 4000) return fail('big', 'That review is too long'); b = JSON.parse(raw); } catch (e) { return fail('bad', 'That request was not understood'); }
+  if (!b || typeof b !== 'object') return fail('bad', 'That request was not understood'); if (b.hp) return json({ ok: true });
+  const stars = Number(b.stars); if (!Number.isInteger(stars) || stars < 1 || stars > 5) return fail('stars', 'Please pick 1 to 5 stars');
+  const msg = String(b.msg == null ? '' : b.msg).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f<>]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (msg.length > RV_MAX) return fail('msg', 'Your review is over the ' + RV_MAX + ' character limit');
+  const iph = await ipHash(request), wait = await R.reviewWait(iph);
+  if (wait > 0) return fail('wait', 'You can write another review in ' + Math.ceil(wait / 60000) + ' min.', 429);
+  if (await R.reviewMine(iph)) return fail('dup', 'You already wrote a review. Delete it first to write a new one.', 409);
+  if (!reviewIsClean(msg)) return fail('words', 'Your review has words that are not allowed. Please change them and send it again.');
+  const id = await R.addReview(stars, msg, iph);
+  await note(env, 'message', 'A visitor', 'New review: ' + stars + (stars === 1 ? ' star' : ' stars') + (msg ? ' - ' + msg.slice(0, 80) : ''));
+  return json({ ok: true, id });
+}
+async function reviewsDelete(request, env) { const R = reg(env), iph = await ipHash(request); if (!(await R.reviewMine(iph))) return fail('gone', 'You have no review to delete', 404); await R.reviewDelMine(iph); return json({ ok: true, wait: 3600000 }); }
 // A sender checks for replies with the private token their browser kept. Nobody else can read a message or its reply.
 async function contactCheck(request, env) {
   const R = reg(env); let b; try { b = JSON.parse(await request.text()); } catch (e) { return fail('bad', 'That request was not understood'); }
@@ -251,6 +276,9 @@ export default {
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
       if (path === '/api/contact' && request.method === 'POST') return await contactSubmit(request, env);
+      if (path === '/api/reviews' && request.method === 'GET') return await reviewsGet(request, env, url);
+      if (path === '/api/reviews' && request.method === 'POST') return await reviewsPost(request, env);
+      if (path === '/api/reviews/delete' && request.method === 'POST') return await reviewsDelete(request, env);
       if (path === '/api/contact/check' && request.method === 'POST') return await contactCheck(request, env);
       if (path === '/api/icon') {   // a public world's favicon
         const R = reg(env), id = String(url.searchParams.get('w') || '').toUpperCase(); if (!ROOM_RE.test(id)) return new Response('Not found', { status: 404 });
@@ -358,6 +386,13 @@ async function adminApi(request, env, host) {
     const v = { req: { name: q.name === true, email: q.email === true, phone: q.phone === true, ver: q.ver === true }, maxLen, perDay }; await R.setKv('cset', JSON.stringify(v)); await note(env, 'server', 'Server admin', 'Contact form settings changed'); return json({ ok: true, ...(await getCset(R)) });
   }
   if (b.action === 'cmsgs') { const d = b.dest === 'srv' || b.dest === 'all' ? b.dest : String(b.dest || '').toUpperCase(); if (d !== 'srv' && d !== 'all' && !ROOM_RE.test(d)) return fail('bad', 'That request was not understood'); return json({ msgs: await R.contacts(d) }); }
+  if (b.action === 'rvlist') { const st = await R.reviewStats(); return json({ ...st, items: await R.reviewPage(0, 500) }); }
+  if (b.action === 'rvdel') { const id = Number(b.id); if (!Number.isInteger(id)) return fail('bad', 'That request was not understood'); await R.reviewDelId(id); return json({ ok: true }); }
+  if (b.action === 'rvreply') {
+    const id = Number(b.id), text = String(b.text == null ? '' : b.text).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 500);
+    if (!Number.isInteger(id) || !(await R.reviewById(id))) return fail('gone', 'That review no longer exists', 404); if (!text) return fail('empty', 'Write a reply first');
+    await R.reviewReply(id, text, cleanText(b.by, 40, 'Server admin')); return json({ ok: true });
+  }
   if (b.action === 'cdel') { const id = Number(b.id); if (!Number.isInteger(id)) return fail('bad', 'That request was not understood'); await R.delContact(id); return json({ ok: true }); }
   if (b.action === 'creply') {
     const id = Number(b.id), text = String(b.text == null ? '' : b.text).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 1000);

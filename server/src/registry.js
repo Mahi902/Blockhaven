@@ -25,6 +25,9 @@ export class Registry extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
     // contact messages from the landing page (to the server or to one world). Only a hash of the sender's private token is kept, never the token itself.
     this.sql.exec('CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, dest TEXT, name TEXT, email TEXT, phone TEXT, ver TEXT, msg TEXT, th TEXT, reply TEXT, rt INTEGER, rby TEXT)');
+    // server reviews: one per sender (a hash of the IP is kept, never the IP), plus a one-hour wait after a sender deletes theirs
+    this.sql.exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, stars INTEGER, msg TEXT, iph TEXT UNIQUE, reply TEXT, rt INTEGER, rby TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS rvcool (iph TEXT PRIMARY KEY, until INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS climit (iph TEXT, day INTEGER, n INTEGER, PRIMARY KEY (iph, day))');
     // status page history: one row per 5 minutes - the most players at once, the players at the end, and how many joins/leaves happened
     this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
@@ -121,6 +124,15 @@ export class Registry extends DurableObject {
   delContact(id) { this.sql.exec('DELETE FROM contacts WHERE id=?', id); }
   replyContact(id, text, by) { this.sql.exec('UPDATE contacts SET reply=?, rt=?, rby=? WHERE id=?', text, Date.now(), by, id); }
   contactByHash(th) { return this.one('SELECT id, t, dest, msg, reply, rt, rby FROM contacts WHERE th=?', th) || null; }
+  addReview(stars, msg, iph) { this.sql.exec('INSERT INTO reviews (t, stars, msg, iph) VALUES (?, ?, ?, ?)', Date.now(), stars, msg, iph); return this.one('SELECT last_insert_rowid() AS id').id; }
+  reviewMine(iph) { return this.one('SELECT id, t, stars, msg, reply, rt, rby FROM reviews WHERE iph=?', iph) || null; }
+  reviewDelMine(iph) { this.sql.exec('DELETE FROM reviews WHERE iph=?', iph); this.sql.exec('INSERT OR REPLACE INTO rvcool (iph, until) VALUES (?, ?)', iph, Date.now() + 3600000); }
+  reviewWait(iph) { this.sql.exec('DELETE FROM rvcool WHERE until < ?', Date.now()); const r = this.one('SELECT until FROM rvcool WHERE iph=?', iph); return r ? Math.max(0, r.until - Date.now()) : 0; }
+  reviewStats() { const d = [0, 0, 0, 0, 0]; let n = 0, sum = 0; for (const r of this.sql.exec('SELECT stars, COUNT(*) AS c FROM reviews GROUP BY stars')) { d[r.stars - 1] = r.c; n += r.c; sum += r.c * r.stars; } return { count: n, avg: n ? Math.round(sum / n * 10) / 10 : 0, dist: d.reverse() }; }   // dist is 5 stars first
+  reviewPage(before, limit) { return [...this.sql.exec('SELECT id, t, stars, msg, reply, rt, rby FROM reviews WHERE id < ? ORDER BY id DESC LIMIT ?', before || 2147483647, limit)]; }
+  reviewById(id) { return this.one('SELECT id FROM reviews WHERE id=?', id) || null; }
+  reviewDelId(id) { this.sql.exec('DELETE FROM reviews WHERE id=?', id); }
+  reviewReply(id, text, by) { this.sql.exec('UPDATE reviews SET reply=?, rt=?, rby=? WHERE id=?', text, Date.now(), by, id); }
   hit(iph, day, max) {   // one more message for this sender today? false once they are at the limit
     this.sql.exec('DELETE FROM climit WHERE day < ?', day - 2);
     const r = this.one('SELECT n FROM climit WHERE iph=? AND day=?', iph, day); if (r && r.n >= max) return false;
