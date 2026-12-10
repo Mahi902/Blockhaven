@@ -56,7 +56,7 @@ async function contactSubmit(request, env) {
   if (b.hp) return json({ ok: true, id: 0, token: '' });   // a bot filled the hidden field: pretend it worked
   if (!(Number(b.el) >= 2500)) return fail('fast', 'Please take a moment to fill the form in, then send it again.');
   const t = (v, m) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, m);
-  const name = t(b.name, 60), email = t(b.email, 120), phone = t(b.phone, 30), ver = t(b.ver, 40);
+  const name = t(b.name, 60), email = t(b.email, 120), phone = t(b.phone, 30), ver = t(b.ver, 40).replace(/[^0-9.]/g, '');
   const msg = String(b.msg == null ? '' : b.msg).replace(/\r/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
   if (cs.req.name && !name) return fail('name', 'Please type your name');
   if (cs.req.email && !email) return fail('email', 'Please type your email');
