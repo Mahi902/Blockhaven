@@ -161,7 +161,7 @@ async function announce(env, host, force) {
 }
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const page = (host, name, desc) => STATUS_HTML.replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(name)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{LOGO_JS}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV));
+const page = (host, name, desc, iv) => STATUS_HTML.replaceAll('{{ICONS}}', iv ? '<link rel="icon" href="/favicon.png?v=' + iv + '" type="image/png"><link rel="shortcut icon" href="/favicon.ico?v=' + iv + '"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=' + iv + '">' : '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="shortcut icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">').replaceAll('{{OGIMG}}', iv ? 'https://' + esc(host) + '/icon.png?v=' + iv : '/logo.png').replaceAll('{{HOST}}', esc(host)).replaceAll('{{NAME}}', esc(name)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{LOGO_JS}}', LOGO_SVG).replaceAll('{{CV}}', esc(CV));
 
 export default {
   async fetch(request, env, ctx) {
@@ -183,9 +183,13 @@ export default {
         }
         return env.ROOM.get(env.ROOM.idFromName(id)).fetch(request);
       }
+      if (path === '/favicon.png' || path === '/favicon.ico' || path === '/icon.png' || path === '/apple-touch-icon.png') {   // the server's own favicon, if the admins set one
+        const d = await reg(env).getKv('icon:srv'), m = d && /^data:(image\/(?:webp|png));base64,(.+)$/.exec(d);
+        if (m) { const bin = atob(m[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new Response(bytes, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=86400', ...cors() } }); }
+      }
       if (path === '/favicon.svg' || path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', ...cors() } });
       if (path === '/apple-touch-icon.png' || path === '/logo.png') { const b = atob(path === '/logo.png' ? OG_PNG_B64 : APPLE_PNG_B64); return new Response(Uint8Array.from(b, c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', ...cors() } }); }
-      if (path === '/') return new Response(page(host, ...(await nameDesc(env))), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
+      if (path === '/') return new Response(page(host, ...(await nameDesc(env)), +(await reg(env).getKv('iconv:srv')) || 0), { headers: { 'content-type': 'text/html; charset=utf-8', ...cors() } });
       if (path === '/api/mine' && request.method === 'POST') {   // the worlds this player made here, private ones too (their key proves it)
         let b; try { b = await request.json(); } catch (e) { return fail('bad', 'That request was not understood'); }
         if (!b || typeof b.key !== 'string' || !KEY_RE.test(b.key)) return fail('key', 'Your player key is not valid');
@@ -299,11 +303,12 @@ async function adminApi(request, env, host) {
     return json({ ok: true, shots, max: SHOT_MAX });
   }
   if (b.action === 'iconset' || b.action === 'icondel' || b.action === 'wicons') {   // a world favicon: square image, kept small
-    if (b.action === 'wicons') { const m = {}; for (const r of await R.all()) { const d = await R.getKv('icon:' + r.id); if (d) m[r.id] = d; } return json({ icons: m }); }
-    const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
-    if (b.action === 'icondel') { await R.setKv('icon:' + id, ''); await R.setKv('iconv:' + id, ''); await note(env, 'server', 'Server admin', 'World favicon removed', id); return json({ ok: true }); }
-    const img = String(b.img || ''); if (!ICON_RE.test(img)) return fail('bad', 'That is not a usable image'); if (img.length > ICON_BYTES) return fail('big', 'That image is too big');
-    const v = Date.now(); await R.setKv('icon:' + id, img); await R.setKv('iconv:' + id, v); await note(env, 'server', 'Server admin', 'World favicon set', id);
+    if (b.action === 'wicons') { const m = {}; for (const r of await R.all()) { const d = await R.getKv('icon:' + r.id); if (d) m[r.id] = d; } const sd = await R.getKv('icon:srv'); if (sd) m.srv = sd; return json({ icons: m }); }
+    const srv = b.id === 'srv', id = srv ? 'srv' : String(b.id || '').toUpperCase(); if (!srv && (!ROOM_RE.test(id) || !(await R.get(id)))) return fail('gone', 'That world does not exist', 404);   // 'srv' is the server's own favicon
+    const what = srv ? 'Server favicon' : 'World favicon', wid = srv ? undefined : id;
+    if (b.action === 'icondel') { await R.setKv('icon:' + id, ''); await R.setKv('iconv:' + id, ''); await note(env, 'server', 'Server admin', what + ' removed', wid); return json({ ok: true }); }
+    const img = String(b.img || ''); if (!ICON_RE.test(img)) return fail('bad', 'That is not a usable image'); if (img.length > (srv ? 300000 : ICON_BYTES)) return fail('big', 'That image is too big');
+    const v = Date.now(); await R.setKv('icon:' + id, img); await R.setKv('iconv:' + id, v); await note(env, 'server', 'Server admin', what + ' set', wid);
     return json({ ok: true, v });
   }
   if (b.action === 'contactget') return json(await getContact(R));

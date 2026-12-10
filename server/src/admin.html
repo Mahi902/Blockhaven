@@ -244,7 +244,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- loading ----------
   function loadList() {
     return api({ action: 'list' }).then(function (j) {
-      S.worlds = j.rooms; var ivs = j.rooms.map(function (r) { return r.id + ':' + (r.iv || 0); }).join(','); if (ivs !== S.ivs) { S.ivs = ivs; api({ action: 'wicons' }).then(function (q) { S.icons = q.icons || {}; drawList(); }).catch(function () {}); }
+      S.worlds = j.rooms; var ivs = j.rooms.map(function (r) { return r.id + ':' + (r.iv || 0); }).join(','); if (ivs !== S.ivs) { S.ivs = ivs; api({ action: 'wicons' }).then(function (q) { S.icons = q.icons || {}; drawList(); drawIcBoxes(); }).catch(function () {}); }
       S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
       // The page refreshes every few seconds, but it only redraws when something it shows changed, and never while you type or scroll (it catches up right after).
@@ -910,7 +910,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- world favicon: a square image, 1 MB at most, transparent backgrounds are kept ----------
   function icBox(id) {
     var d = S.icons && S.icons[id];
-    return '<div class="icbox"><div class="pv">' + (d ? '<img src="' + esc(d) + '" alt="World favicon">' : '<span class="mut">None</span>') + '</div><div><div class="row"><button class="btn gold" type="button" data-icadd="' + esc(id) + '">' + (d ? 'Change favicon' : 'Upload favicon') + '</button>' + (d ? '<button class="btn sm red" type="button" data-icdel="' + esc(id) + '">Remove</button>' : '') + '<input type="file" accept="image/png,image/webp,image/jpeg,image/gif" hidden data-icfile="' + esc(id) + '"></div><div class="mut" style="margin-top:6px">Must be exactly square (1:1), up to 1 MB. A transparent background is kept. It shows next to the world in the sidebar and in the public worlds list.</div></div></div>';
+    var sv = id === 'srv';
+    return '<div class="icbox"><div class="pv">' + (d ? '<img src="' + esc(d) + '" alt="Favicon">' : '<span class="mut">None</span>') + '</div><div><div class="row"><button class="btn gold" type="button" data-icadd="' + esc(id) + '">' + (d ? 'Change favicon' : 'Upload favicon') + '</button>' + (d ? '<button class="btn sm red" type="button" data-icdel="' + esc(id) + '">Remove</button>' : '') + '<input type="file" accept="image/png,image/webp,image/jpeg,image/gif" hidden data-icfile="' + esc(id) + '"></div><div class="mut" style="margin-top:6px">Must be exactly square (1:1), up to 1 MB. A transparent background is kept. ' + (sv ? 'It is the icon of this server: the browser tab, search results, bookmarks, home-screen shortcuts and link previews.' : 'It shows next to the world in the sidebar and in the public worlds list.') + '</div></div></div>';
   }
   function drawIcBoxes() { Array.prototype.forEach.call(document.querySelectorAll('[data-icon]'), function (el) { el.innerHTML = icBox(el.getAttribute('data-icon')); }); }
   document.addEventListener('click', function (e) {
@@ -928,8 +929,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       var im = new Image(); im.onerror = function () { toast('That is not a usable image', false); };
       im.onload = function () {
         if (im.naturalWidth !== im.naturalHeight) return toast('The image must be exactly square (1:1). This one is ' + im.naturalWidth + ' x ' + im.naturalHeight + '.', false);
-        var c = document.createElement('canvas'); c.width = c.height = Math.min(128, im.naturalWidth); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        var d = c.toDataURL('image/webp', 0.9); if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/png');
+        var sv = id === 'srv', c = document.createElement('canvas'); c.width = c.height = Math.min(sv ? 192 : 128, im.naturalWidth); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var d = sv ? c.toDataURL('image/png') : c.toDataURL('image/webp', 0.9); if (!sv && d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/png');
         api({ action: 'iconset', id: id, img: d }).then(function () { S.icons = S.icons || {}; S.icons[id] = d; S.ivs = ''; drawIcBoxes(); drawList(); toast('Favicon saved', true); }).catch(function (er) { toast(er.message, false); });
       }; im.src = fr.result;
     };
@@ -1007,7 +1008,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
       '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
       '<div class="mut" style="margin-top:8px">This server has ' + S.worlds.length + ' world' + (S.worlds.length === 1 ? '' : 's') + ' now, so the most worlds cannot go below that.</div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button></div></div>';
+      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button></div></div>' +
+      '<h3>Server favicon</h3><div class="panel" data-icon="srv">' + icBox('srv') + '</div>';
   }
   function tOwnerArea(c) {
     var lo = Math.max(1, S.worlds.length);
