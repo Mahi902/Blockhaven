@@ -37,6 +37,7 @@ const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const PERIODS = [0, 2, 4, 6, 12, 24, 48];   // hours between full reports (0 = off). The cron runs every 2 hours, so these are its steps.
 const SNOTE_MAX = 600000;
+const ICON_RE = /^data:image\/(webp|png);base64,[A-Za-z0-9+\/=]+$/, ICON_BYTES = 90000;
 const SHOT_MAX = 10, SHOT_BYTES = 450000, SHOT_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
 const shotScope = s => s === 'srv' ? 'srv' : (ROOM_RE.test(String(s || '').toUpperCase()) ? String(s).toUpperCase() : null);
 async function shotUids(R, scope) { try { const a = JSON.parse((await R.getKv('shots:' + scope)) || '[]'); return Array.isArray(a) ? a.filter(u => /^[a-z0-9]{6,24}$/.test(u)) : []; } catch (e) { return []; } }
@@ -208,6 +209,13 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
+      if (path === '/api/icon') {   // a public world's favicon
+        const R = reg(env), id = String(url.searchParams.get('w') || '').toUpperCase(); if (!ROOM_RE.test(id)) return new Response('Not found', { status: 404 });
+        const w = await R.get(id); if (!w || !w.public) return new Response('Not found', { status: 404 });
+        const d = await R.getKv('icon:' + id), m = d && /^data:(image\/(?:webp|png));base64,(.+)$/.exec(d); if (!m) return new Response('Not found', { status: 404 });
+        const bin = atob(m[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Response(bytes, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable' } });
+      }
       if (path === '/api/shot') {   // a server or public-world screenshot (private worlds never show theirs here)
         const R = reg(env), sc = shotScope(url.searchParams.get('s')), u = String(url.searchParams.get('u') || '');
         if (!sc || !/^[a-z0-9]{6,24}$/.test(u)) return new Response('Not found', { status: 404 });
@@ -222,7 +230,7 @@ export default {
         const creator = c.creator || cleanText(o.creator, 40, ''), admins = c.admins;   // no creator saved: the owner of the oldest world is shown
         return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
           now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
-          rooms: await Promise.all(o.rooms.map(async r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked, shots: shotUrls(r.id, await shotUids(reg(env), r.id)) }))), note: await getSnote(env),
+          rooms: await Promise.all(o.rooms.map(async r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked, shots: shotUrls(r.id, await shotUids(reg(env), r.id)), icon: ((await reg(env).getKv('iconv:' + r.id)) ? '/api/icon?w=' + r.id + '&v=' + (await reg(env).getKv('iconv:' + r.id)) : '') }))), note: await getSnote(env),
           shots: shotUrls('srv', await shotUids(reg(env), 'srv')), contact: await getContact(reg(env)) });
       }
       if (path === '/api/info') {
@@ -289,6 +297,14 @@ async function adminApi(request, env, host) {
     }
     const shots = []; for (const u of l) shots.push({ u, d: (await R.getKv('shot:' + sc + ':' + u)) || '' });
     return json({ ok: true, shots, max: SHOT_MAX });
+  }
+  if (b.action === 'iconset' || b.action === 'icondel' || b.action === 'wicons') {   // a world favicon: square image, kept small
+    if (b.action === 'wicons') { const m = {}; for (const r of await R.all()) { const d = await R.getKv('icon:' + r.id); if (d) m[r.id] = d; } return json({ icons: m }); }
+    const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+    if (b.action === 'icondel') { await R.setKv('icon:' + id, ''); await R.setKv('iconv:' + id, ''); await note(env, 'server', 'Server admin', 'World favicon removed', id); return json({ ok: true }); }
+    const img = String(b.img || ''); if (!ICON_RE.test(img)) return fail('bad', 'That is not a usable image'); if (img.length > ICON_BYTES) return fail('big', 'That image is too big');
+    const v = Date.now(); await R.setKv('icon:' + id, img); await R.setKv('iconv:' + id, v); await note(env, 'server', 'Server admin', 'World favicon set', id);
+    return json({ ok: true, v });
   }
   if (b.action === 'contactget') return json(await getContact(R));
   if (b.action === 'contactset') {   // up to 3 phone numbers, 3 emails and 3 links
@@ -362,7 +378,7 @@ async function adminApi(request, env, host) {
     return json({ ok: true, recoveryKey: key, role, world: id, host, expires });
   }
   const rooms = await R.all(), out = [];
-  for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite }); }
+  for (const r of rooms) { let invite = null; try { invite = await env.ROOM.get(env.ROOM.idFromName(r.id)).adminInvite(); } catch (e) { /* skip */ } out.push({ ...r, invite, iv: +(await R.getKv('iconv:' + r.id)) || 0 }); }
   const an = await R.announceInfo(), T2 = 2 * 60 * 60 * 1000, nowT = Date.now();   // the cron runs on every even hour (UTC)
   return json({ rooms: out, announce: { next: (Math.floor(nowT / T2) + 1) * T2, last: an.last || 0, on: c.announce && c.on, now: nowT } });
 }

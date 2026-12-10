@@ -183,6 +183,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 .ed .oryn em{font:800 14px system-ui;font-style:normal;background:#fff;color:#0b3a8f;padding:10px 18px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}.ed .oryn .ad{position:absolute;top:8px;right:12px;z-index:1;font:700 10px system-ui;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:5px;padding:1px 6px;opacity:.85}
 .shgrid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.shgrid .sh{position:relative;width:150px;height:96px;border-radius:10px;overflow:hidden;border:1px solid #334155;background:#0f172a}.shgrid .sh img{width:100%;height:100%;object-fit:cover;display:block}.shgrid .sh button{position:absolute;top:4px;right:4px;border:0;border-radius:6px;background:rgba(15,23,42,.85);color:#fca5a5;font:700 12px system-ui;padding:3px 7px;cursor:pointer}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.cgrid .cc{display:grid;gap:6px;align-content:start}.cgrid .cc b{font-size:13px}
+.w .ltr img{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}.icbox{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.icbox .pv{width:72px;height:72px;border-radius:14px;border:1px dashed #475569;background:repeating-conic-gradient(#1e293b 0 25%,#0f172a 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center;overflow:hidden}.icbox .pv img{width:100%;height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -243,7 +244,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- loading ----------
   function loadList() {
     return api({ action: 'list' }).then(function (j) {
-      S.worlds = j.rooms; S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
+      S.worlds = j.rooms; var ivs = j.rooms.map(function (r) { return r.id + ':' + (r.iv || 0); }).join(','); if (ivs !== S.ivs) { S.ivs = ivs; api({ action: 'wicons' }).then(function (q) { S.icons = q.icons || {}; drawList(); }).catch(function () {}); }
+      S.ann = j.announce ? { next: j.announce.next, last: j.announce.last, on: j.announce.on, skew: j.announce.now - Date.now() } : null; var pl = 0; j.rooms.forEach(function (r) { pl += r.players || 0; });
       $('cWorlds').textContent = j.rooms.length + ' worlds'; $('cPlayers').textContent = pl + ' online';
       // The page refreshes every few seconds, but it only redraws when something it shows changed, and never while you type or scroll (it catches up right after).
       var sig = JSON.stringify([j.rooms.map(function (r) { var o = {}; for (var k in r) if (k !== 'active') o[k] = r[k]; return o; }), j.announce && [j.announce.next, j.announce.last, j.announce.on], S.sel, S.creating, S.searching, S.notes, S.ned, S.sn]);
@@ -273,7 +275,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function drawList() {
     var l = S.worlds;
     $('wlist').innerHTML = l.length ? l.map(function (r) {
-      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" title="' + esc(r.name) + '" aria-label="' + esc(r.name) + '" type="button"><em class="ltr">' + esc(Array.from(String(r.name || '?'))[0].toUpperCase()) + '</em><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
+      return '<button class="w' + (r.id === S.sel ? ' sel' : '') + '" data-w="' + esc(r.id) + '" title="' + esc(r.name) + '" aria-label="' + esc(r.name) + '" type="button"><em class="ltr">' + (S.icons && S.icons[r.id] ? '<img src="' + esc(S.icons[r.id]) + '" alt="">' : esc(Array.from(String(r.name || '?'))[0].toUpperCase())) + '</em><i>' + r.players + '/' + r.max + '</i><b>' + esc(r.name) + '</b><span>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + ' &middot; ' + esc(r.owner || 'Owner') + '</span></button>';
     }).join('') : '<div class="empty">No worlds found.</div>';
     document.body.classList.toggle('hasw', !!S.sel); drawNav();
   }
@@ -583,6 +585,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label>Max walls, doors, windows (now ' + d.build.edges + ')<input class="inp" id="lme" type="number" min="1" max="5000000" value="' + d.build.limits.edges + '"></label>' +
       '<label>Max rooms (now ' + d.build.rooms + ')<input class="inp" id="lmr" type="number" min="1" max="120000" value="' + d.build.limits.rooms + '"></label></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="limits" type="button">Save limits</button><button class="btn sm" data-a="deflimits" type="button">Back to 3,000 / 5,000 / 120</button></div></div>' +
+      '<h3>World favicon</h3><div class="panel" data-icon="' + esc(S.sel) + '">' + icBox(S.sel) + '</div>' +
       '<h3>Screenshots <span class="mut" style="font-weight:400;font-size:13px">up to 10, shown under this world on the landing page if it is public</span></h3><div class="panel" data-shots="' + esc(S.sel) + '">' + shotBox(S.sel) + '</div>' +
       '<h3>Background music</h3><div class="panel"><div class="mut" style="margin-bottom:8px">' + (i.music ? 'Playing for everyone in this world: <b>' + esc(i.music.name) + '</b> (' + (i.musicSize / 1048576).toFixed(1) + ' MB). It loops.' : 'No music yet. Players hear the music while they are in this world.') + ' Upload an mp3, 8 MB at most.</div>' +
       '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
@@ -903,6 +906,35 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'delete') { if (!sure(b, 'Really delete?')) return; api({ action: 'delete', id: S.sel }).then(function () { toast('World deleted', true); select(null); loadList(); }).catch(function (er) { toast(er.message, false); }); }
   });
 
+
+  // ---------- world favicon: a square image, 1 MB at most, transparent backgrounds are kept ----------
+  function icBox(id) {
+    var d = S.icons && S.icons[id];
+    return '<div class="icbox"><div class="pv">' + (d ? '<img src="' + esc(d) + '" alt="World favicon">' : '<span class="mut">None</span>') + '</div><div><div class="row"><button class="btn gold" type="button" data-icadd="' + esc(id) + '">' + (d ? 'Change favicon' : 'Upload favicon') + '</button>' + (d ? '<button class="btn sm red" type="button" data-icdel="' + esc(id) + '">Remove</button>' : '') + '<input type="file" accept="image/png,image/webp,image/jpeg,image/gif" hidden data-icfile="' + esc(id) + '"></div><div class="mut" style="margin-top:6px">Must be exactly square (1:1), up to 1 MB. A transparent background is kept. It shows next to the world in the sidebar and in the public worlds list.</div></div></div>';
+  }
+  function drawIcBoxes() { Array.prototype.forEach.call(document.querySelectorAll('[data-icon]'), function (el) { el.innerHTML = icBox(el.getAttribute('data-icon')); }); }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-icadd],[data-icdel]'); if (!t) return;
+    if (t.hasAttribute('data-icadd')) { var f = t.parentNode.querySelector('[data-icfile]'); if (f) f.click(); return; }
+    if (!sure(t, 'Really remove?')) return; var id = t.getAttribute('data-icdel');
+    api({ action: 'icondel', id: id }).then(function () { delete S.icons[id]; S.ivs = ''; drawIcBoxes(); drawList(); toast('Favicon removed', true); }).catch(function (er) { toast(er.message, false); });
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!(t.hasAttribute && t.hasAttribute('data-icfile'))) return; var id = t.getAttribute('data-icfile'), f = t.files[0]; t.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) return toast('That is not an image', false);
+    if (f.size > 1048576) return toast('That image is over 1 MB', false);
+    var fr = new FileReader(); fr.onerror = function () { toast('Could not read that file', false); };
+    fr.onload = function () {
+      var im = new Image(); im.onerror = function () { toast('That is not a usable image', false); };
+      im.onload = function () {
+        if (im.naturalWidth !== im.naturalHeight) return toast('The image must be exactly square (1:1). This one is ' + im.naturalWidth + ' x ' + im.naturalHeight + '.', false);
+        var c = document.createElement('canvas'); c.width = c.height = Math.min(128, im.naturalWidth); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var d = c.toDataURL('image/webp', 0.9); if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/png');
+        api({ action: 'iconset', id: id, img: d }).then(function () { S.icons = S.icons || {}; S.icons[id] = d; S.ivs = ''; drawIcBoxes(); drawList(); toast('Favicon saved', true); }).catch(function (er) { toast(er.message, false); });
+      }; im.src = fr.result;
+    };
+    fr.readAsDataURL(f);
+  });
   // ---------- screenshots (server and per world) and contact info ----------
   S.shots = S.shots || {};
   function shotBox(scope) {
