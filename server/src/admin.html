@@ -181,6 +181,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 .ed .oryn .waves{position:absolute;left:0;right:0;bottom:0;width:100%;height:46px;pointer-events:none}.ed .oryn .waves path{animation:orynw 7s ease-in-out infinite alternate}.ed .oryn .waves path:nth-child(2){animation-duration:5s;animation-direction:alternate-reverse}@keyframes orynw{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
 .ed .oryn>*:not(.waves){position:relative;z-index:1}.ed .oryn .lg{width:84px;height:84px;border-radius:50%;overflow:hidden;flex:none;display:block;box-shadow:0 6px 18px rgba(0,0,0,.35)}.ed .oryn .lg img{width:100%;height:100%;display:block;transform:scale(1.22)}.ed .oryn .t{flex:1;min-width:200px}.ed .oryn b{display:block;font:800 17px system-ui;color:#fff}.ed .oryn span.d{display:block;font:13px/1.5 system-ui;color:#dbeafe;margin-top:3px}
 .ed .oryn em{font:800 14px system-ui;font-style:normal;background:#fff;color:#0b3a8f;padding:10px 18px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}.ed .oryn .ad{position:absolute;top:8px;right:12px;z-index:1;font:700 10px system-ui;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:5px;padding:1px 6px;opacity:.85}
+.shgrid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.shgrid .sh{position:relative;width:150px;height:96px;border-radius:10px;overflow:hidden;border:1px solid #334155;background:#0f172a}.shgrid .sh img{width:100%;height:100%;object-fit:cover;display:block}.shgrid .sh button{position:absolute;top:4px;right:4px;border:0;border-radius:6px;background:rgba(15,23,42,.85);color:#fca5a5;font:700 12px system-ui;padding:3px 7px;cursor:pointer}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.cgrid .cc{display:grid;gap:6px;align-content:start}.cgrid .cc b{font-size:13px}
 </style>
 </head>
 <body>
@@ -306,9 +308,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function drawOverview() {
     var mainEl = $('main'), gi = $('gmsg'), gv = gi ? { v: gi.value, f: document.activeElement === gi, s: gi.selectionStart, e: gi.selectionEnd } : null, keepTop = mainEl ? mainEl.scrollTop : 0;
     var scs = Array.prototype.map.call(mainEl.querySelectorAll('.scroll'), function (x) { return [x.scrollTop, x.scrollLeft]; });
-    var oa0 = $('oa');
+    var ids = ['oa', 'ss', 'shp', 'cnt'], olds = ids.map(function (k) { return $(k); }), fn = { oa: drawOA, ss: drawSS, shp: drawShotBoxes, cnt: drawContact };
     drawOverviewRaw();
-    var oa1 = $('oa'); if (oa0 && oa1) oa1.parentNode.replaceChild(oa0, oa1); else drawOA();   // the owner area keeps what you typed while the page refreshes
+    ids.forEach(function (k, n) { var nw = $(k); if (olds[n] && nw) nw.parentNode.replaceChild(olds[n], nw); else fn[k](); });   // these panels keep what you typed while the page refreshes
     var g2 = $('gmsg'); if (gv && g2) { g2.value = gv.v; if (gv.f) { g2.focus(); try { g2.setSelectionRange(gv.s, gv.e); } catch (e) { /* ignore */ } } }
     mainEl.scrollTop = keepTop;
     Array.prototype.forEach.call(mainEl.querySelectorAll('.scroll'), function (x, i) { if (scs[i]) { x.scrollTop = scs[i][0]; x.scrollLeft = scs[i][1]; } });
@@ -317,8 +319,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var pl = 0, pub = 0; S.worlds.forEach(function (r) { pl += r.players; if (r.public) pub++; });
     $('main').innerHTML = oldBanner() + '<h2>Server overview</h2><div class="cards"><div class="panel"><small>Worlds</small><b>' + S.worlds.length + '</b></div><div class="panel"><small>Players online</small><b>' + pl + '</b></div><div class="panel"><small>Public</small><b>' + pub + '</b></div><div class="panel"><small>Private</small><b>' + (S.worlds.length - pub) + '</b></div></div>' +
       '<div class="panel"><div class="row"><input class="inp" id="gmsg" maxlength="200" placeholder="Global message to every world" style="flex:1;min-width:200px"><button class="btn gold" id="gsend" type="button">Send to all worlds</button></div><div class="mut" style="margin-top:6px">Players see it in their chat as a server message.</div></div>' + snoteHtml() +
-      '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
-        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div><h3>Owner area</h3><div id="oa"></div>';
+      '<h3>In short</h3>' + storyHtml(storyServer()) + '<h3>Screenshots <span class="mut" style="font-weight:400;font-size:13px">up to 10, shown on the landing page</span></h3><div class="panel" id="shp" data-shots="srv"></div><h3>Contact</h3><div class="panel" id="cnt"></div><h3>Every world</h3><div class="panel scroll"><table><tr><th>World</th><th>ID</th><th>Owner</th><th>Online</th><th>Access</th><th>Next announcement</th><th>Last active</th></tr>' + (S.worlds.length ? S.worlds.map(function (r) {
+        return '<tr><td><button class="btn sm blue" data-w="' + esc(r.id) + '" type="button">' + esc(r.name) + '</button></td><td><code>' + esc(r.id) + '</code></td><td>' + esc(r.owner) + '</td><td>' + r.players + '/' + r.max + '</td><td>' + (r.public ? 'Public' : 'Private') + (r.locked ? ' &middot; locked' : '') + (r.wl ? ' &middot; list' : '') + '</td><td>' + annHtml(r) + '</td><td class="mut">' + ago(r.active) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">No worlds on this server.</td></tr>') + '</table></div><h3>Server settings</h3><div id="ss"></div><h3>Owner area</h3><div id="oa"></div>';
   }
 
   // ---------- create a world ----------
@@ -576,6 +578,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label>Max walls, doors, windows (now ' + d.build.edges + ')<input class="inp" id="lme" type="number" min="1" max="5000000" value="' + d.build.limits.edges + '"></label>' +
       '<label>Max rooms (now ' + d.build.rooms + ')<input class="inp" id="lmr" type="number" min="1" max="120000" value="' + d.build.limits.rooms + '"></label></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="limits" type="button">Save limits</button><button class="btn sm" data-a="deflimits" type="button">Back to 3,000 / 5,000 / 120</button></div></div>' +
+      '<h3>Screenshots <span class="mut" style="font-weight:400;font-size:13px">up to 10, shown under this world on the landing page if it is public</span></h3><div class="panel" data-shots="' + esc(S.sel) + '">' + shotBox(S.sel) + '</div>' +
       '<h3>Background music</h3><div class="panel"><div class="mut" style="margin-bottom:8px">' + (i.music ? 'Playing for everyone in this world: <b>' + esc(i.music.name) + '</b> (' + (i.musicSize / 1048576).toFixed(1) + ' MB). It loops.' : 'No music yet. Players hear the music while they are in this world.') + ' Upload an mp3, 8 MB at most.</div>' +
       '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
       '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>' +
@@ -894,22 +897,73 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }
     if (a === 'delete') { if (!sure(b, 'Really delete?')) return; api({ action: 'delete', id: S.sel }).then(function () { toast('World deleted', true); select(null); loadList(); }).catch(function (er) { toast(er.message, false); }); }
   });
+
+  // ---------- screenshots (server and per world) and contact info ----------
+  S.shots = S.shots || {};
+  function shotBox(scope) {
+    var l = S.shots[scope];
+    if (!l) { loadShots(scope); return '<div class="mut">Loading...</div>'; }
+    return (l.length ? '<div class="shgrid">' + l.map(function (x) { return '<div class="sh"><img src="' + esc(x.d) + '" alt="Screenshot"><button type="button" data-shdel="' + esc(scope) + '" data-u="' + esc(x.u) + '" title="Delete">Delete</button></div>'; }).join('') + '</div>' : '<div class="mut" style="margin-bottom:10px">No screenshots yet.</div>') +
+      '<div class="row"><button class="btn gold" type="button" data-shadd="' + esc(scope) + '"' + (l.length >= 10 ? ' disabled' : '') + '>Add screenshots</button><input type="file" accept="image/*" multiple hidden data-shfile="' + esc(scope) + '"><span class="mut">' + l.length + ' / 10</span></div>';
+  }
+  function drawShotBoxes() { Array.prototype.forEach.call(document.querySelectorAll('[data-shots]'), function (el) { el.innerHTML = shotBox(el.getAttribute('data-shots')); }); }
+  function loadShots(scope) {
+    if (S.shotBusy && S.shotBusy[scope]) return; S.shotBusy = S.shotBusy || {}; S.shotBusy[scope] = true;
+    api({ action: 'shots', scope: scope }).then(function (j) { S.shotBusy[scope] = false; S.shots[scope] = j.shots; drawShotBoxes(); }).catch(function (e) { S.shotBusy[scope] = false; S.shots[scope] = []; drawShotBoxes(); toast(e.message, false); });
+  }
+  function shrink(file, max, q) {
+    return new Promise(function (ok, no) {
+      var fr = new FileReader(); fr.onerror = function () { no(new Error('Could not read that file')); };
+      fr.onload = function () { var im = new Image(); im.onerror = function () { no(new Error('That is not a usable image')); }; im.onload = function () {
+        var sc = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); var d = c.toDataURL('image/webp', q); if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/jpeg', q); ok(d);
+      }; im.src = fr.result; }; fr.readAsDataURL(file);
+    });
+  }
+  function addShots(scope, files) {
+    var list = Array.prototype.slice.call(files), room = 10 - (S.shots[scope] || []).length; if (list.length > room) { toast('Only ' + room + ' more fit. Adding the first ' + room + '.', true); list = list.slice(0, room); }
+    var p = Promise.resolve(); list.forEach(function (f) { p = p.then(function () {
+      if (!/^image\//.test(f.type)) throw new Error(f.name + ' is not an image');
+      return shrink(f, 1280, 0.8).then(function (d) { return d.length > 440000 ? shrink(f, 960, 0.6) : d; }).then(function (d) { return api({ action: 'shotadd', scope: scope, img: d }); }).then(function (j) { S.shots[scope] = j.shots; drawShotBoxes(); });
+    }); });
+    p.then(function () { toast('Screenshots saved', true); }).catch(function (e) { toast(e.message, false); loadShots(scope); });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-shadd],[data-shdel]'); if (!t) return;
+    if (t.hasAttribute('data-shadd')) { var f = t.parentNode.querySelector('[data-shfile]'); if (f) f.click(); return; }
+    if (!sure(t, 'Really delete?')) return; var sc = t.getAttribute('data-shdel');
+    api({ action: 'shotdel', scope: sc, u: t.getAttribute('data-u') }).then(function (j) { S.shots[sc] = j.shots; drawShotBoxes(); toast('Screenshot deleted', true); }).catch(function (er) { toast(er.message, false); });
+  });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.hasAttribute && t.hasAttribute('data-shfile')) { addShots(t.getAttribute('data-shfile'), t.files); t.value = ''; } });
+
+  function contactRows(name, label, list, ph) { var h = '<div class="cc"><b>' + label + ' <span class="mut" style="font-weight:400">(up to 3)</span></b>'; for (var i = 0; i < 3; i++) h += '<input class="inp" data-ct="' + name + '" maxlength="120" autocomplete="off" placeholder="' + ph + '" value="' + esc(list[i] || '') + '">'; return h + '</div>'; }
+  function drawContact() {
+    var el = $('cnt'); if (!el) return;
+    if (!S.contact) { el.innerHTML = '<div class="mut">Loading...</div>'; api({ action: 'contactget' }).then(function (j) { S.contact = j; drawContact(); }).catch(function (e) { toast(e.message, false); }); return; }
+    var c = S.contact;
+    el.innerHTML = '<div class="mut" style="margin-bottom:10px">Shown in a Contact section at the bottom of the landing page, under Join this server. Leave everything empty to hide the section.</div><div class="cgrid">' + contactRows('phones', 'Phone numbers', c.phones || [], '+1 555 123 4567') + contactRows('emails', 'Emails', c.emails || [], 'name@example.com') + contactRows('links', 'Website links', c.links || [], 'https://example.com') + '</div><div class="row" style="margin-top:12px"><button class="btn gold" type="button" data-ctsave="1">Save contact info</button></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-ctsave]'); if (!b) return;
+    var g = function (n) { return Array.prototype.map.call(document.querySelectorAll('[data-ct="' + n + '"]'), function (x) { return x.value.trim(); }).filter(Boolean); };
+    api({ action: 'contactset', phones: g('phones'), emails: g('emails'), links: g('links') }).then(function (j) { S.contact = j; drawContact(); toast('Contact info saved', true); }).catch(function (er) { toast(er.message, false); });
+  });
   // ---------- the server Owner Area (server overview): same gate as the owner area inside a world ----------
   function drawOA() {
     var el = $('oa'); if (!el) return;
-    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'Server name, creator, admins, limits and the mega switch live here.'); return; }
-    if (!S.cfg) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
+    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'The mega switch, GitHub sync and resetting the settings live here.'); return; }
+    if (!S.cfg || !S.cfg.owner) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
     el.innerHTML = tOwnerArea(S.cfg);
   }
-  function loadCfg() { api({ action: 'srvcfg' }).then(function (j) { S.cfg = j; S.gh = j.gh || null; drawOA(); }).catch(function (e) { toast(e.message, false); S.sgate = false; S.ok = ''; drawOA(); }); }
-  function tOwnerArea(c) {
+  function loadCfg() { if (S.cfgBusy) return; S.cfgBusy = true; api({ action: 'srvcfg' }).then(function (j) { S.cfgBusy = false; S.cfg = j; S.gh = j.gh || null; drawSS(); drawOA(); }).catch(function (e) { S.cfgBusy = false; toast(e.message, false); if (S.sgate) { S.sgate = false; S.ok = ''; } drawOA(); }); }
+  function drawSS() {
+    var el = $('ss'); if (!el) return;
+    if (!S.cfg) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
+    el.innerHTML = tServerSettings(S.cfg);
+  }
+  function tServerSettings(c) {
     var lo = Math.max(1, S.worlds.length);
-    return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
-      '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
-      (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
-        : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
-      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' +
-      '<h3>Server settings</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">The Owner Area is the only place for these settings: wrangler.jsonc does not hold them. The name, description, creator and admins show on the landing page. Use defaults goes back to the built-in ones (\'' + esc(c.def.name) + '\', no description, ' + c.def.maxWorlds + ' worlds, ' + c.def.maxPerPlayer + ' per player, announcements on, no creator, no admins).</div><div class="grid2">' +
+    return '<div class="panel"><div class="mut" style="margin-bottom:10px">Every admin can change these. The name, description, creator and admins show on the landing page.</div><div class="grid2">' +
       '<label>Server name<input class="inp" id="oname" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
       '<label>Server description<input class="inp" id="odesc" maxlength="140" autocomplete="off" value="' + esc(c.desc) + '"></label>' +
       '<label>Created by (optional, shown on the landing page)<input class="inp" id="ocre" maxlength="40" autocomplete="off" placeholder="Left empty, the owner of the oldest world is shown" value="' + esc(c.creator || '') + '"></label>' +
@@ -919,7 +973,16 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label>Most worlds on this server (' + lo + ' to 1000)<input class="inp" id="omax" type="number" min="' + lo + '" max="1000" value="' + c.maxWorlds + '"></label>' +
       '<label>Most worlds per player (1 to 100)<input class="inp" id="oper" type="number" min="1" max="100" value="' + c.maxPerPlayer + '"></label></div>' +
       '<div class="mut" style="margin-top:8px">This server has ' + S.worlds.length + ' world' + (S.worlds.length === 1 ? '' : 's') + ' now, so the most worlds cannot go below that.</div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div></div>' + tGh(S.gh);
+      '<div class="row" style="margin-top:12px"><button class="btn gold" data-sa="save" type="button">Save settings</button></div></div>';
+  }
+  function tOwnerArea(c) {
+    var lo = Math.max(1, S.worlds.length);
+    return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-sa="lock" type="button">Lock this area again</button></div>' +
+      '<h3>Mega switch ' + (c.on ? '<span class="badge builder">server on</span>' : '<span class="badge warn">server off</span>') + '</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">' +
+      (c.on ? 'Turning the server off closes every world for everybody right away, stops anyone from joining or making worlds, and the landing page says it is switched off. Worlds and their data are kept. This panel keeps working so you can turn it back on.'
+        : 'The server is off. Nobody can join or make worlds and the landing page says it is switched off. Everything is kept. Turn it on to open it again.') +
+      '</div><div class="row"><button class="btn ' + (c.on ? 'red' : 'blue') + '" data-sa="switch" data-on="' + (c.on ? 0 : 1) + '" type="button">' + (c.on ? 'Turn the whole server OFF' : 'Turn the whole server ON') + '</button></div></div>' +
+      '<h3>Reset server settings</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Puts the name, description, creator, admins, limits and announcements back to the built-in defaults. The mega switch is left alone.</div><button class="btn sm" data-sa="reset" type="button">Use defaults</button></div>' + tGh(S.gh);
   }
   function tGh(g) {
     g = g || { repo: '', branch: 'main', path: 'server/bss-settings.jsonc', backupRepo: '', auto: false, hasToken: false, last: null, bkAt: 0, bkMsg: '' };
@@ -940,14 +1003,14 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
 
   function saveOA(body, ok) {
-    api(body).then(function (j) { S.cfg = j; if (j.gh) S.gh = j.gh; drawOA(); if (j.sync) toast(ok + '. GitHub: ' + j.sync.msg, j.sync.ok); else toast(ok, true); return loadList(); }).catch(function (e) { toast(e.message, false); });
+    api(body).then(function (j) { S.cfg = j; if (j.gh) S.gh = j.gh; drawSS(); drawOA(); if (j.sync) toast(ok + '. GitHub: ' + j.sync.msg, j.sync.ok); else toast(ok, true); return loadList(); }).catch(function (e) { toast(e.message, false); });
   }
   function ghCall(body, ok) {
     api(body).then(function (j) { S.gh = j.gh; drawOA(); toast(j.msg || ok, true); if (j.applied) { S.cfg = null; drawOA(); return loadList(); } }).catch(function (e) { toast(e.message, false); loadCfg(); });
   }
   $('main').addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#oa [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
-    if (a === 'lock') { S.sgate = false; S.cfg = null; drawOA(); return; }
+    var b = e.target.closest && e.target.closest('#oa [data-sa], #ss [data-sa]'); if (!b) return; var a = b.getAttribute('data-sa');
+    if (a === 'lock') { S.sgate = false; if (S.cfg) S.cfg.owner = false; S.gh = null; drawOA(); return; }
     if (a === 'save') { saveOA({ action: 'srvset', name: $('oname').value, desc: $('odesc').value, creator: $('ocre').value, admins: $('oadm').value, announce: $('oann').value === '1', maxWorlds: parseInt($('omax').value, 10), maxPerPlayer: parseInt($('oper').value, 10) }, 'Server settings saved'); return; }
     if (a === 'reset') { if (!sure(b, 'Really reset?')) return; saveOA({ action: 'srvset', reset: true }, 'Back to the default settings'); return; }
     if (a === 'ghsave') { ghCall({ action: 'ghsave', repo: $('ghrepo').value, branch: $('ghbr').value, path: $('ghpath').value, backupRepo: $('ghbk').value, token: $('ghtok').value, auto: $('ghauto').value === '1' }, 'GitHub sync saved'); return; }
@@ -973,7 +1036,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function tryUnlock() {
     var k = $('gkey') ? $('gkey').value : ''; if (!k) { toast('Type the server owner key', false); return; } var btn = $('gok'); btn.disabled = true;
     api({ action: 'ownercheck', ownerKey: k }).then(function () {
-      S.ok = k; if (!S.sel) { S.sgate = true; S.cfg = null; drawOA(); return; }   // unlocked from the server overview
+      S.ok = k; if (!S.sel) { S.sgate = true; if (S.cfg) S.cfg.owner = false; drawOA(); return; }   // unlocked from the server overview
       S.gate = S.sel; drawTab(); var item = S.pend, pre = S.prefill; S.pend = ''; S.prefill = null; if (item) goTo(item, pre);
     }).catch(function (e) { btn.disabled = false; toast(e.message, false); var c = $('gcard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } $('gkey').select(); });
   }

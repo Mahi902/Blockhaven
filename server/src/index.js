@@ -37,6 +37,15 @@ const OWNER_ACTS = ['reset', 'import', 'transfer', 'wipe', 'resize'];
 const reg = env => env.REGISTRY.get(env.REGISTRY.idFromName('main'));
 const PERIODS = [0, 2, 4, 6, 12, 24, 48];   // hours between full reports (0 = off). The cron runs every 2 hours, so these are its steps.
 const SNOTE_MAX = 600000;
+const SHOT_MAX = 10, SHOT_BYTES = 450000, SHOT_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
+const shotScope = s => s === 'srv' ? 'srv' : (ROOM_RE.test(String(s || '').toUpperCase()) ? String(s).toUpperCase() : null);
+async function shotUids(R, scope) { try { const a = JSON.parse((await R.getKv('shots:' + scope)) || '[]'); return Array.isArray(a) ? a.filter(u => /^[a-z0-9]{6,24}$/.test(u)) : []; } catch (e) { return []; } }
+const shotUrls = (scope, l) => l.map(u => '/api/shot?s=' + scope + '&u=' + u);
+async function getContact(R) {
+  let c = {}; try { c = JSON.parse((await R.getKv('contact')) || '{}') || {}; } catch (e) { c = {}; }
+  const l = k => (Array.isArray(c[k]) ? c[k] : []).filter(v => typeof v === 'string' && v).slice(0, 3);
+  return { phones: l('phones'), emails: l('emails'), links: l('links') };
+}
 async function getSnote(env) {   // the one pinned server note; gone once it expires
   const R = reg(env), raw = await R.getKv('snote'); if (!raw) return null;
   let n = null; try { n = JSON.parse(raw); } catch (e) { /* bad */ }
@@ -199,13 +208,22 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
+      if (path === '/api/shot') {   // a server or public-world screenshot (private worlds never show theirs here)
+        const R = reg(env), sc = shotScope(url.searchParams.get('s')), u = String(url.searchParams.get('u') || '');
+        if (!sc || !/^[a-z0-9]{6,24}$/.test(u)) return new Response('Not found', { status: 404 });
+        if (sc !== 'srv') { const w = await R.get(sc); if (!w || !w.public) return new Response('Not found', { status: 404 }); }
+        const d = await R.getKv('shot:' + sc + ':' + u), m = d && /^data:(image\/(?:webp|jpeg|png));base64,(.+)$/.exec(d); if (!m) return new Response('Not found', { status: 404 });
+        const bin = atob(m[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Response(bytes, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable' } });
+      }
       if (path === '/api/status') {
         ctx.waitUntil(reg(env).seenHost(host));
         const c = await effCfg(env), t0 = Date.now(), o = await reg(env).overview(url.searchParams.get('range') === '7d' ? 168 : 24), db = Date.now() - t0;
         const creator = c.creator || cleanText(o.creator, 40, ''), admins = c.admins;   // no creator saved: the owner of the oldest world is shown
         return json({ name: c.name, desc: c.desc, off: !c.on, cv: CV, creator, admins: admins.length ? admins : (creator ? [creator] : []),
           now: o.now, since: o.since, step: o.step, start: o.start, worlds: o.worlds, public: o.public, players: o.players, maxWorlds: c.maxWorlds, peak: o.peak, ev: o.ev, db,
-          rooms: o.rooms.map(r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked })), note: await getSnote(env) });
+          rooms: await Promise.all(o.rooms.map(async r => ({ name: r.name, desc: r.desc, owner: r.owner, players: r.players, max: r.max, locked: r.locked, shots: shotUrls(r.id, await shotUids(reg(env), r.id)) }))), note: await getSnote(env),
+          shots: shotUrls('srv', await shotUids(reg(env), 'srv')), contact: await getContact(reg(env)) });
       }
       if (path === '/api/info') {
         ctx.waitUntil(reg(env).seenHost(host));
@@ -255,6 +273,30 @@ async function adminApi(request, env, host) {
     if (!res.ok) { await R.remove(id); return fail('server', 'Could not make the world', 500); }
     await note(env, 'world', 'Server admin', 'World created: ' + name + (b.public ? ' (public)' : ' (private)'), id, name);
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
+  }
+  if (b.action === 'shots' || b.action === 'shotadd' || b.action === 'shotdel') {   // screenshots: up to 10 for the server and up to 10 per world
+    const sc = shotScope(b.scope); if (!sc) return fail('bad', 'That request was not understood');
+    if (sc !== 'srv' && !(await R.get(sc))) return fail('gone', 'That world does not exist', 404);
+    let l = await shotUids(R, sc);
+    if (b.action === 'shotadd') {
+      if (l.length >= SHOT_MAX) return fail('full', 'Up to ' + SHOT_MAX + ' screenshots are allowed here. Delete one first.');
+      const img = String(b.img || ''); if (!SHOT_RE.test(img)) return fail('bad', 'That is not a usable image');
+      if (img.length > SHOT_BYTES) return fail('big', 'That image is too big. Try a smaller one.');
+      const u = crypto.randomUUID().replace(/-/g, '').slice(0, 12); await R.setKv('shot:' + sc + ':' + u, img); l.push(u); await R.setKv('shots:' + sc, JSON.stringify(l));
+      await note(env, 'server', 'Server admin', 'Screenshot added to ' + (sc === 'srv' ? 'the server' : 'a world'), sc === 'srv' ? undefined : sc);
+    } else if (b.action === 'shotdel') {
+      const u = String(b.u || ''); if (l.includes(u)) { l = l.filter(v => v !== u); await R.setKv('shots:' + sc, JSON.stringify(l)); await R.setKv('shot:' + sc + ':' + u, ''); }
+    }
+    const shots = []; for (const u of l) shots.push({ u, d: (await R.getKv('shot:' + sc + ':' + u)) || '' });
+    return json({ ok: true, shots, max: SHOT_MAX });
+  }
+  if (b.action === 'contactget') return json(await getContact(R));
+  if (b.action === 'contactset') {   // up to 3 phone numbers, 3 emails and 3 links
+    const pick = (v, re, name) => { const a = (Array.isArray(v) ? v : []).map(s => String(s || '').trim()).filter(Boolean); if (a.length > 3) return { e: 'Give at most 3 ' + name + '.' }; for (const s of a) if (s.length > 120 || !re.test(s)) return { e: 'This ' + name.replace(/s$/, '') + ' does not look right: ' + s.slice(0, 40) }; return { a }; };
+    const p = pick(b.phones, /^\+?[0-9][0-9 ()\-.]{4,24}$/, 'phone numbers'), m = pick(b.emails, /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/, 'emails'), w = pick(b.links, /^https?:\/\/[^\s<>"']+$/i, 'links');
+    if (p.e || m.e || w.e) return fail('bad', p.e || m.e || w.e);
+    await R.setKv('contact', JSON.stringify({ phones: p.a, emails: m.a, links: w.a })); await note(env, 'server', 'Server admin', 'Contact information updated');
+    return json({ ok: true, phones: p.a, emails: m.a, links: w.a });
   }
   if (b.action === 'snote') return json({ note: await getSnote(env), now: Date.now() });
   if (b.action === 'snoteset') {   // only one note at a time: posting over a live one needs replace:true (the panel asks first)
@@ -327,10 +369,11 @@ async function adminApi(request, env, host) {
 
 // The Owner Area (needs the server owner key on top of the admin key). Reads or changes the settings the server owner may change while it runs.
 async function ownerArea(env, b, R, room, c) {
-  const bad = await ownerCheck(env, b); if (bad) return bad;
+  const bad = await ownerCheck(env, b), isOwner = !bad;   // server settings are for every admin; the mega switch, resetting and GitHub sync need the owner key
+  if (bad && (String(b.action).startsWith('gh') || b.reset === true || b.enabled !== undefined)) return bad;
   const rooms = await R.all(), cnt = rooms.length;
   const view = cf => ({ name: cf.name, desc: cf.desc, creator: cf.creator, admins: cf.admins, announce: cf.announce, maxWorlds: cf.maxWorlds, maxPerPlayer: cf.maxPerPlayer, on: cf.on, worlds: cnt, def: DEFAULTS });
-  if (b.action === 'srvcfg') return json({ ...view(c), gh: ghView(await ghOf(env, R)) });
+  if (b.action === 'srvcfg') return json({ ...view(c), owner: isOwner, gh: isOwner ? ghView(await ghOf(env, R)) : null });
   if (String(b.action).startsWith('gh')) return await ghArea(env, b, R, room, c, cnt);
   let o = { ...c.set };
   if (b.reset === true) { const en = o.enabled; o = { seeded: true }; if (en !== undefined) o.enabled = en; }   // back to the built-in defaults (the mega switch is left alone)
@@ -356,7 +399,7 @@ async function ownerArea(env, b, R, room, c) {
     catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; out.sync = { ok: false, msg: ghMsg(e) }; }
     await ghSave(R, g);
   }
-  out.gh = ghView(g);
+  out.owner = isOwner; if (isOwner) out.gh = ghView(g);
   if (c.on && o.enabled === false) for (const r of rooms) { try { await room(r.id).shutdown(); } catch (e) { /* that world is already quiet */ } }   // the mega switch: everybody out
   return json(out);
 }

@@ -99,15 +99,19 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
 #boot{position:fixed;inset:0;z-index:99;background:#0b0f19;display:flex;align-items:center;justify-content:center}.bootlogo{width:clamp(84px,18vw,128px);height:auto;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}
 
 .md h3,.md h4,.md h5,.md h6{margin:8px 0 4px}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}.md code{background:rgba(2,6,23,.55);color:#fde68a;padding:1px 5px;border-radius:5px}.md pre{background:#020617;color:#e2e8f0;padding:8px 10px;border-radius:8px;overflow:auto}.md pre code{background:none;padding:0}.md blockquote{margin:6px 0;padding:2px 10px;border-left:4px solid #facc15;opacity:.9}.md hr{border:0;border-top:2px solid #475569}.md a{color:#7dd3fc}.md img.mdimg{max-width:100%;height:auto;border-radius:10px;margin:8px 0;display:block;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 2px 10px;margin-top:12px;-webkit-overflow-scrolling:touch}.strip img{height:190px;width:auto;max-width:none;flex:none;border-radius:12px;scroll-snap-align:start;cursor:zoom-in;border:2px solid #334155;background:#0f172a;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.room{flex-wrap:wrap}.room .strip{flex:0 0 100%;margin-top:2px;padding-bottom:4px}.room .strip img{height:130px}
+#lb{position:fixed;inset:0;z-index:50;background:rgba(2,6,23,.92);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}#lb img{max-width:100%;max-height:100%;border-radius:12px}
+.contact{margin-top:14px;display:grid;gap:12px}.contact .cg b{display:block;font:600 13px Fredoka,sans-serif;color:var(--yellow);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}.contact a{color:#7dd3fc;word-break:break-all}.contact .cg div{padding:3px 0}
 </style>
 <link id="rcCss" rel="stylesheet" href="https://api.reactioncount.com/api/counts.css?url=https%3A%2F%2Fmahi902.github.io%2FBlockhaven%2Fplay.html%23rcdc-745179">
 </head>
 <body>
+<div id="lb" style="display:none" aria-hidden="true"><img alt=""></div>
 <div class="hero"><div class="in">
   <p class="kicker">Blockhaven server</p>
   <h1 id="name">{{NAME}}</h1>
   <p class="desc" id="desc">{{DESC}}</p>
-  <div class="panel md" id="snote" style="display:none;margin:14px auto 0;max-width:640px;text-align:left;padding:10px 16px"></div>
   <p class="offnote" id="offnote" style="display:none">This server is switched off right now. Worlds cannot be joined until the owner turns it back on.</p>
   <div class="pill" id="pill"><i class="dot"></i><span id="pillTxt">Checking...</span></div>
 </div></div>
@@ -121,6 +125,8 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     <div class="panel stat"><small>Worlds</small><b id="worlds">-</b><span id="worldsSub">&nbsp;</span></div>
     <div class="panel stat" id="verCard"><small>Blockhaven version</small><b id="verLine">{{CV}}</b><span id="verSub">&nbsp;</span></div>
   </div>
+  <div class="panel md" id="snote" style="display:none;margin:14px 0 0;text-align:left;padding:12px 18px"></div>
+  <div class="strip" id="srvShots" style="display:none"></div>
 
   <h2>Live connection</h2>
   <div class="grid charts">
@@ -155,6 +161,9 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     </ol>
     <p style="margin:14px 0 0"><a class="btn gold" href="https://mahi902.github.io/Blockhaven/">Get Blockhaven</a></p>
   </div>
+
+  <h2 id="contH" style="display:none">Contact</h2>
+  <div class="panel contact" id="cont" style="display:none"></div>
   <footer>Blockhaven server &middot; game version {{CV}} &middot; this page updates by itself<br><a href="https://github.com/Mahi902/Blockhaven" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Blockhaven</a> is copyright &copy; 2026 <a href="https://github.com/Mahi902" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Mohtadi Azad Mahi</a>. All rights reserved. Used under the <a href="https://github.com/Mahi902/Blockhaven/blob/main/LICENSE" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Blockhaven Personal Use License</a>: personal, non-commercial, educational use only. This is not an open-source license.</footer>
   <p class="legal">This server and every world on it run BSS (Blockhaven Server Software). The BSS server code, the Blockhaven name and the Blockhaven game are created and owned by Mahi902, and all rights are reserved. Whoever hosts this server runs it on their own Cloudflare account and is solely responsible for it: its security, its uptime and availability, its data and backups, its players, its moderation and everything that happens on it. Self-hosted servers and worlds are provided as is, with no warranty of any kind, and Blockhaven and Mahi902 do not operate, control, monitor or take responsibility for them, for any content or behaviour on them, or for any loss, downtime or damage that comes from using or hosting one. Join and host at your own risk.</p>
 </div>
@@ -309,6 +318,7 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     var d = data; if (!d) return;
     $('name').textContent = d.name; document.title = d.name + ' - Blockhaven server';
     if (d.desc) $('desc').textContent = d.desc; else $('desc').style.display = 'none';
+    drawExtra(d);
     if (d.note) { $('snote').innerHTML = mdHtml(d.note.md); $('snote').style.display = ''; } else $('snote').style.display = 'none';
     $('creator').textContent = d.creator || 'Not set'; $('admins').textContent = d.admins.length ? d.admins.join(', ') : 'Not set';
     $('uptime').textContent = dur(d.now - d.since); $('since').textContent = 'Since ' + new Date(d.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -325,10 +335,22 @@ footer{margin-top:28px;text-align:center;font-size:12px;color:var(--mut)}
     chart($('cAct'), { name: 'Activity', vals: d.ev, color: C.yellow, bars: true, min: 4, int: true, x0: when(d.start, range), x1: 'now', label: label });
     mini($('actMini'), [['Total', tot], ['Busiest', tot ? when(d.start + busy * d.step, range) : '-']]);
     $('rooms').innerHTML = d.rooms.length ? d.rooms.map(function (r) {
-      return '<div class="room"><div class="n"><b>' + esc(r.name) + (r.locked ? ' (locked)' : '') + '</b><span>by ' + esc(r.owner || 'Owner') + (r.desc ? ' &middot; ' + esc(r.desc) : '') + '</span></div><div class="c">' + r.players + ' / ' + r.max + '</div></div>'; }).join('')
+      return '<div class="room"><div class="n"><b>' + esc(r.name) + (r.locked ? ' (locked)' : '') + '</b><span>by ' + esc(r.owner || 'Owner') + (r.desc ? ' &middot; ' + esc(r.desc) : '') + '</span></div><div class="c">' + r.players + ' / ' + r.max + '</div>' + strip(r.shots) + '</div>'; }).join('')
       : '<div class="empty">No public worlds yet. Worlds are made from inside the game.</div>';
     drawLive();
   }
+  function strip(l) { return l && l.length ? '<div class="strip">' + l.map(function (u) { return '<img loading="lazy" src="' + esc(u) + '" alt="Screenshot">'; }).join('') + '</div>' : ''; }
+  function sig(l) { return (l || []).join('|'); }
+  function drawExtra(d) {
+    var el = $('srvShots'), k = sig(d.shots); if (el.getAttribute('data-k') !== k) { el.setAttribute('data-k', k); el.innerHTML = strip(d.shots).replace(/^<div class="strip">|<\/div>$/g, ''); }
+    el.style.display = d.shots && d.shots.length ? '' : 'none';
+    var c = d.contact || {}, g = [['Phone', c.phones, function (v) { return '<a href="tel:' + esc(v.replace(/[^+0-9]/g, '')) + '">' + esc(v) + '</a>'; }], ['Email', c.emails, function (v) { return '<a href="mailto:' + esc(v) + '">' + esc(v) + '</a>'; }], ['Website', c.links, function (v) { return '<a href="' + esc(v) + '" target="_blank" rel="noopener noreferrer">' + esc(v) + '</a>'; }]].filter(function (x) { return x[1] && x[1].length; });
+    $('contH').style.display = $('cont').style.display = g.length ? '' : 'none';
+    if (g.length) $('cont').innerHTML = g.map(function (x) { return '<div class="cg"><b>' + x[0] + '</b>' + x[1].map(function (v) { return '<div>' + x[2](v) + '</div>'; }).join('') + '</div>'; }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (t.tagName === 'IMG' && t.closest && t.closest('.strip')) { $('lb').firstChild.src = t.src; $('lb').style.display = 'flex'; } else if ($('lb').contains(t)) $('lb').style.display = 'none';
+  });
   function load() {
     fetch('/api/status?range=' + range, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { data = j; render(); }).catch(function () {});
   }
