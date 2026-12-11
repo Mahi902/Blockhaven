@@ -16,7 +16,7 @@ export const TILE = 48;          // world pixels per grid cell
 export const WALL_T = 12;        // wall thickness in world pixels
 export const WORLD_W = 40;       // plot size in cells
 export const WORLD_H = 30;
-export const VERSION = '3.25';
+export const VERSION = '3.26';
 export const REPO = 'mahi902/Blockhaven';   // used by the GitHub-API catalog fallback
 
 export const SAVE_KEY = 'blockhaven.world.v1';
@@ -30,7 +30,7 @@ export const COLOR_NAMES = [
 ];
 export const FLOOR_NAMES = ['water', ...COLOR_NAMES];   // the floor palette; loadFloors() replaces it with everything found in img/floor (new floor svgs show up without a code change)
 export const FLOOR_COLORS = {};                          // floor name -> a representative colour (minimap, loading placeholder)
-export const FLOOR_REV = 'f3';                           // bump when floor art is redrawn, so cached floors refresh
+export const FLOOR_REV = 'f4';                           // bump when floor art is redrawn, so cached floors refresh
 const FLOOR_DIR = new URL('../img/floor/', import.meta.url).href;
 export async function loadFloors() {
   let names = null, cols = {};
