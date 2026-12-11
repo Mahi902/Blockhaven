@@ -6,5 +6,5 @@ One Manifest V3 build for Chrome, Edge (Bing), Yandex, Opera, Brave and Firefox.
 - **Admin tab:** enter the server's `ADMIN_KEY` → loads the admin report via `/api/admin`.
 
 ## Install
-- **Chrome / Edge / Yandex / Opera / Brave:** `chrome://extensions` → Developer mode → *Load unpacked* → pick this `extension` folder.
+- **Chrome / Edge / Yandex / Opera / Brave:** `chrome://extensions` → Developer mode → *Load unpacked* → pick this `extensions` folder.
 - **Firefox:** `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* → pick `manifest.json`.
