@@ -686,7 +686,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function startMap() {
     stopMap(); M.pick = null; var id = S.sel;
     function alive() { return S.sel === id && S.tab === 'map' && $('mapcv'); }
-    function loadMap() { if (document.hidden) return Promise.resolve(); return api({ action: 'map', id: id }).then(function (j) { if (!alive()) return; M.data = j; if (!M.zoom) { M.zoom = Math.max(8, Math.min(32, Math.floor(($('main').clientWidth - 60) / j.w))); $('mzoom').value = M.zoom; } drawMap(); }).catch(function (e) { toast(e.message, false); }); }
+    function loadMap() { if (document.hidden) return Promise.resolve(); return api({ action: 'map', id: id }).then(function (j) { if (!alive()) return; var sig = JSON.stringify(j); if (sig !== M.dsig) { M.dsig = sig; M.dv = (M.dv || 0) + 1; } M.data = j; if (!M.zoom) { M.zoom = Math.max(8, Math.min(32, Math.floor(($('main').clientWidth - 60) / j.w))); $('mzoom').value = M.zoom; } drawMap(); }).catch(function (e) { toast(e.message, false); }); }
     function loadLive() { if (document.hidden || !M.data) return; api({ action: 'live', id: id }).then(function (j) { if (!alive()) { stopMap(); return; } M.live = j.players; drawMap(); }).catch(function () {}); }
     loadMap().then(loadLive);
     M.t1 = setInterval(loadLive, 1000); M.t2 = setInterval(loadMap, 6000);
@@ -695,19 +695,30 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---- map art: the game's own floor / furniture SVGs (or this world's custom ones), cached and redrawn as they arrive
   var MIMG = {}, MRAF = 0, GAME = 'https://mahi902.github.io/Blockhaven/';
   function mapRedraw() { if (!MRAF) MRAF = requestAnimationFrame(function () { MRAF = 0; drawMap(); }); }
-  function mimg(u) { var r = MIMG[u]; if (!r) { r = MIMG[u] = { ok: false, im: new Image() }; r.im.crossOrigin = 'anonymous'; r.im.onload = function () { r.ok = true; mapRedraw(); }; r.im.onerror = function () { r.bad = true; }; r.im.src = u; } return r.ok ? r.im : null; }
+  function mimg(u) { var r = MIMG[u]; if (!r) { r = MIMG[u] = { ok: false, im: new Image() }; r.im.crossOrigin = 'anonymous'; r.im.onload = function () { r.ok = true; M.irev = (M.irev || 0) + 1; mapRedraw(); }; r.im.onerror = function () { r.bad = true; }; r.im.src = u; } return r.ok ? r.im : null; }
   function customTex(t, c) { var x = S.d && S.d.info && (S.d.info.texAll || {})[t]; return x && x.on && x.c && x.c[c] ? '/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(c) + '.svg?v=' + x.c[c] : null; }
   function floorArt(f) { return mimg(customTex('~floor', f) || GAME + 'img/floor/' + encodeURIComponent(f) + '.svg'); }
   function groundArt() { return mimg(customTex('~floor', 'none') || GAME + 'img/ground.svg'); }
   function itemArt(t, c) { return mimg(customTex(t, c) || GAME + 'furniture/' + encodeURIComponent(t) + '/' + encodeURIComponent(c) + '.svg'); }
   function drawMap() {
     var cv = $('mapcv'), D = M.data; if (!cv || !D) return;
-    var T = M.zoom || 14, dpr = Math.min(2, window.devicePixelRatio || 1), names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked;
-    var W2 = D.w * T, H2 = D.h * T; if (cv.width !== Math.round(W2 * dpr) || cv.height !== Math.round(H2 * dpr)) { cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr); cv.style.width = W2 + 'px'; cv.style.height = H2 + 'px'; }
-    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = T < 24; ctx.clearRect(0, 0, W2, H2);
-    // ground: the world's no-floor texture, tiled
-    var g = groundArt(), x, y;
-    if (g) { for (y = 0; y < D.h; y++) for (x = 0; x < D.w; x++) ctx.drawImage(g, x * T, y * T, T, T); } else { ctx.fillStyle = '#2f6b45'; ctx.fillRect(0, 0, W2, H2); }
+    var T = M.zoom || 14, names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked, W2 = D.w * T, H2 = D.h * T;
+    // keep the canvas under ~12 M pixels so big worlds stay smooth (lower sharpness instead of freezing)
+    var dpr = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(12e6 / (W2 * H2))));
+    if (cv.width !== Math.round(W2 * dpr) || cv.height !== Math.round(H2 * dpr)) { cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr); cv.style.width = W2 + 'px'; cv.style.height = H2 + 'px'; M.bkey = ''; }
+    // the world itself (ground, floors, furniture, walls, rooms) only changes when the data, zoom or art does, so it's
+    // painted once into an offscreen canvas; the 1-second live updates just copy it and draw the players on top
+    var key = [M.dv || 0, T, dpr, grid ? 1 : 0, names ? 1 : 0, M.irev || 0, M.pick && M.pick.kind === 'i' ? M.pick.id : ''].join('|');
+    if (key !== M.bkey) { M.bkey = key; M.base = M.base || document.createElement('canvas'); M.base.width = cv.width; M.base.height = cv.height; drawBase(M.base, D, T, dpr, grid, names); }
+    var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(M.base, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawLive(ctx, D, T, names, W2, H2);
+  }
+  function drawBase(bc, D, T, dpr, grid, names) {
+    var ctx = bc.getContext('2d'), W2 = D.w * T, H2 = D.h * T, x, y; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = T < 24; ctx.clearRect(0, 0, W2, H2);
+    // ground: the world's no-floor texture, tiled with one pattern fill instead of a draw per tile
+    var g = groundArt();
+    if (g) { try { var tc = document.createElement('canvas'); tc.width = tc.height = Math.max(1, Math.round(T * dpr)); tc.getContext('2d').drawImage(g, 0, 0, tc.width, tc.height); var pat = ctx.createPattern(tc, 'repeat'); pat.setTransform && pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0])); ctx.fillStyle = pat; } catch (e) { ctx.fillStyle = '#2f6b45'; } } else ctx.fillStyle = '#2f6b45';
+    ctx.fillRect(0, 0, W2, H2);
     // floors (room floors first, then single tiles on top)
     function tileF(f, tx, ty) { var im = f === 'water' ? floorArt('water') : floorArt(f); if (im) ctx.drawImage(im, tx * T, ty * T, T, T); else { ctx.fillStyle = HEX[f] || '#64748b'; ctx.fillRect(tx * T, ty * T, T, T); } }
     D.rooms.forEach(function (r) { if (!r.floor) return; for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) tileF(r.floor, xx, yy); });
@@ -728,6 +739,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     });
     // room labels
     if (names && T >= 8) D.rooms.forEach(function (r) { if (!r.name) return; ctx.font = '700 ' + Math.max(10, Math.min(15, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T, tw = ctx.measureText(r.name).width + 12; ctx.fillStyle = 'rgba(2,6,23,.6)'; ctx.fillRect(cx - tw / 2, cy - 10, tw, 20); ctx.fillStyle = '#fde047'; ctx.fillText(r.name, cx, cy + 1); ctx.textAlign = 'left'; });
+  }
+  function drawLive(ctx, D, T, names, W2, H2) {
     // spawn
     if (D.spawn) { var sx2 = (D.spawn.x + .5) * T, sy2 = (D.spawn.y + .5) * T, sr = Math.max(6, T * .42); ctx.beginPath(); ctx.arc(sx2, sy2, sr, 0, 6.2832); ctx.fillStyle = 'rgba(253,224,71,.25)'; ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#fde047'; ctx.font = '700 ' + Math.max(9, Math.min(14, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', sx2, sy2 + 1); ctx.textAlign = 'left'; }
     // players: role-coloured pins with a shadow and name tag
