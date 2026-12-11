@@ -26,7 +26,7 @@ async function loadPublic() {
     const s = status, rooms = s.rooms || [], nt = noteText(s.note), ct = s.contact || {};
     const contact = [...(ct.emails || []), ...(ct.phones || []), ...(ct.links || [])];
     el.replaceChildren(
-      E('div', { cls: 'hd' }, E('img', { src: base + '/favicon.png', onerror() { this.remove(); } }),
+      E('div', { cls: 'hd' }, E('img', { src: base + '/favicon.png', onerror() { this.onerror = null; this.src = 'icons/icon48.png'; } }),
         E('div', {}, E('h1', {}, E('span', { cls: 'dot' + (s.off ? ' off' : '') }), s.name || 'BSS server'), E('div', { cls: 'mu', textContent: s.desc || '' }))),
       nt ? E('div', { cls: 'note', textContent: nt }) : null,
       E('div', { cls: 'stats' }, stat(players(s), 'online'), stat(rooms.length, 'worlds'), stat(s.maxWorlds, 'max worlds')),
