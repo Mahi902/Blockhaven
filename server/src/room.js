@@ -43,6 +43,7 @@ function cleanSvg(s, d) {
   if (!vb) return { err: 'The SVG needs a viewBox' };
   const w = Math.max(1, Math.round(Number(vb[1]) / TILE)), h = Math.max(1, Math.round(Number(vb[2]) / TILE));
   if (d && (w !== d.w || h !== d.h)) return { err: 'Wrong size: this piece is ' + d.w + 'x' + d.h + ' tiles (viewBox ' + d.w * TILE + ' x ' + d.h * TILE + '), the file is ' + w + 'x' + h };
+  if (!/<svg[^>]*\swidth\s*=/i.test(s.slice(0, s.indexOf('>') + 1))) s = s.replace(/<svg/i, '<svg width="' + Math.round(Number(vb[1])) + '" height="' + Math.round(Number(vb[2])) + '"');   // no size: some browsers draw it as 0x0 (black)
   return { svg: s };
 }
 

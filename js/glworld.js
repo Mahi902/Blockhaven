@@ -25,7 +25,7 @@ let sizeKey = '', worldKey = null, fv = -1, curEnts = null, curEdges = null, ite
 const chunks = new Map(), CH = 8, CW = CH * TILE;
 const texCache = new WeakMap();
 const tex = src => { let t = texCache.get(src); if (!t) { t = P.Texture.from(src); texCache.set(src, t); } return t; };
-const ready = src => src && (src.complete === undefined || (src.complete && src.naturalWidth > 0));
+const ready = src => src && (src.complete === undefined || (src.complete && (src.naturalWidth > 0 || /svg/i.test(src.src || ''))));
 
 export function glActive() { return !!app; }
 export function glFloorFx(fn) { floorFx = fn; }
@@ -92,8 +92,12 @@ function syncWorld(groundImg) {
     border.clear().lineStyle(4, 0x000000, 0.35).drawRect(0, 0, ww, wh);
   }
   if ((!ground.visible || curGround !== groundImg) && ready(groundImg)) {   // the default ground, or this world's custom no-floor texture
-    const t = tex(groundImg); t.baseTexture.wrapMode = P.WRAP_MODES.REPEAT; curGround = groundImg;
-    ground.texture = t; ground.tileScale.set(TILE / (groundImg.naturalWidth || 96)); ground.visible = true;
+    // bake the ground into a 128x128 canvas first: custom no-floor SVGs can have any (or no) intrinsic size, and a
+    // repeating WebGL texture that isn't a power of two, or has no size, renders pure black on many devices
+    let src = groundImg;
+    try { const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(groundImg, 0, 0, 128, 128); src = c; } catch (e) { /* keep the image */ }
+    const t = P.Texture.from(src); t.baseTexture.wrapMode = P.WRAP_MODES.REPEAT; curGround = groundImg;
+    ground.texture = t; ground.tileScale.set(TILE / (src.width || groundImg.naturalWidth || 96)); ground.visible = true;
   }
   ground.width = ww; ground.height = wh;
   const v = W.floorVersion();
