@@ -596,6 +596,28 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   var FLNAME = { none: 'No floor' };
   function floorList(d) { var l = (d && d.info && d.info.floors) || ['water'].concat(['white','light gray','gray','black','brown','red','orange','yellow','lime','green','cyan','light blue','blue','purple','magenta','pink']), o = ['none']; ['water'].concat(l.filter(function (x) { return x !== 'water'; }).sort()).forEach(function (x) { if (l.indexOf(x) >= 0) o.push(x); }); return o; }
   var TEXCOLORS = ['white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink'];
+  // Too big (or not an SVG): draw it to a canvas and wrap it as an embedded image, shrinking until it fits under the 120 KB limit.
+  function shrinkTex(f, txt, done) {
+    var vw = 48, vh = 48, m = txt && /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(txt);
+    if (m) { vw = +m[1]; vh = +m[2]; }
+    var url = URL.createObjectURL(txt ? new Blob([txt], { type: 'image/svg+xml' }) : f), im = new Image();
+    im.onerror = function () { URL.revokeObjectURL(url); done(null); };
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      if (!m) { vw = 48; vh = 48; }
+      var px = Math.min(512, Math.max(im.naturalWidth || 256, 64)), q = 0.9, tries = 0;
+      (function step() {
+        var cw = Math.max(8, Math.round(px)), ch = Math.max(8, Math.round(px * vh / vw)), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+        var cx = cv.getContext('2d'); cx.imageSmoothingEnabled = cw > 64; cx.drawImage(im, 0, 0, cw, ch);
+        var data = cv.toDataURL('image/webp', q); if (data.indexOf('data:image/webp') !== 0) data = cv.toDataURL('image/png');
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + vw + ' ' + vh + '"><image width="' + vw + '" height="' + vh + '" preserveAspectRatio="none" style="image-rendering:pixelated" href="' + data + '"/></svg>';
+        if (svg.length <= 118000) return done(svg);
+        if (++tries > 12) return done(null);
+        if (q > 0.5) q -= 0.15; else px *= 0.75; step();
+      })();
+    };
+    im.src = url;
+  }
   function texPanel(d) {
     var ty = S.tex; if (!ty) return '';
     var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
@@ -845,8 +867,14 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
         var co = one || f.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
         if (ty === '~floor' && /^(no floor|nofloor|no-floor|ground|none)$/.test(co)) co = 'none';
         if (ty === '~floor' ? floorList(S.d).indexOf(co) < 0 : TEXCOLORS.indexOf(co) < 0) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
-        if (f.size > 120000) return res({ skip: f.name + ': too big (max 120 KB)' });
-        var rd = new FileReader(); rd.onload = function () { res({ color: co, svg: String(rd.result) }); }; rd.onerror = function () { res({ skip: f.name + ': could not read it' }); }; rd.readAsText(f);
+        var isSvg = /\.svg$/i.test(f.name) || f.type === 'image/svg+xml';
+        var rd = new FileReader(); rd.onerror = function () { res({ skip: f.name + ': could not read it' }); };
+        rd.onload = function () {
+          var txt = isSvg ? String(rd.result) : '';
+          if (isSvg) { txt = txt.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim(); if (txt.length <= 118000) return res({ color: co, svg: txt }); }
+          shrinkTex(f, txt, function (out) { res(out ? { color: co, svg: out } : { skip: f.name + ': too big and could not be compressed' }); });
+        };
+        if (isSvg) rd.readAsText(f); else rd.readAsArrayBuffer(f);
       }); })).then(function (rs) {
         var items = rs.filter(function (x) { return x.color; }), sk = rs.filter(function (x) { return x.skip; }).map(function (x) { return x.skip; });
         if (sk.length) toast(sk.join(' | '), false);
