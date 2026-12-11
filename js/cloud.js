@@ -364,7 +364,8 @@ function startLoops() {
 export const sendWind = w => { if (C.leader) send({ t: 'wind', w }); };
 export const windAuth = () => C.leader;
 export const sendDuo = (to, msg) => send({ t: 'duo', to, ...msg });
-export const requestNight = v => send({ t: 'night', v: !!v });
+export const envLocked = () => !!(C.info && C.info.envLock);
+export const requestNight = v => send({ t: 'night', v: !!v });   // if the world locks time and weather, the server refuses and snaps it back
 export const requestWeather = v => send({ t: 'weather', v });
 
 // ---- world sync -------------------------------------------------------------------------------------------------------------------

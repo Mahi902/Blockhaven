@@ -308,6 +308,12 @@ export class Room extends DurableObject {
     }
     if (a === 'save') { this.persist(); return r(true, 'World saved'); }
     if (a === 'export') return { ok: true, msg: '', world: this.world.snapshot(meta.nextId), name: meta.name };
+    if (a === 'envlock') {   // lock the current time and weather: nobody in the game can change them, and any change snaps back
+      if (m.on) { meta.envLock = { night: !!meta.night, weather: meta.weather }; } else meta.envLock = null;
+      this.saveMeta(); this.addLog(by, m.on ? 'lock time and weather' : 'unlock time and weather', m.on ? (meta.night ? 'night' : 'day') + ', ' + meta.weather : ''); this.enforceEnv(); this.pushSettings();
+      return r(true, m.on ? 'Time and weather locked: ' + (meta.night ? 'night' : 'day') + ', ' + meta.weather : 'Time and weather unlocked');
+    }
+    if ((a === 'night' || a === 'weather') && meta.envLock) return r(false, 'Time and weather are locked. Unlock them first.');
     if (a === 'night') { meta.night = !!m.on; this.saveMeta(); this.bcast({ t: 'night', v: meta.night }); this.addLog(by, meta.night ? 'night' : 'day'); return r(true, meta.night ? 'It is night' : 'It is day'); }
     if (a === 'weather') { if (!WEATHER.includes(m.v)) return r(false, 'Unknown weather'); meta.weather = m.v; this.saveMeta(); this.bcast({ t: 'weather', v: m.v }); this.addLog(by, 'weather ' + m.v); return r(true, 'Weather: ' + m.v); }
     if (a === 'kickall') {
@@ -505,7 +511,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
-    o.fsnd = m.fsnd && typeof m.fsnd === 'object' ? { ...m.fsnd } : {}; o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
+    o.envLock = m.envLock ? { night: !!m.envLock.night, weather: m.envLock.weather } : null; o.fsnd = m.fsnd && typeof m.fsnd === 'object' ? { ...m.fsnd } : {}; o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
     if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; o.floors = FLOORS.slice(); }
@@ -569,7 +575,7 @@ export class Room extends DurableObject {
     else { this.sql.exec('INSERT INTO members (kh, name, role, seen, first) VALUES (?, ?, ?, ?, ?)', kh, name, finalRole, now, now); mem = { muted: 0 }; }
     Object.assign(s, { state: 'in', id: 'p' + (this.seq++).toString(36), kh, kid: kidOf(kh), name, look, role: finalRole, muted: !!(mem && mem.muted), joined: now, np: true, x: 0, y: 0, dir: 'down', mv: false, seat: null, lock: null, emote: null });
     this.keep(s); this.elect();
-    this.send(ws, { t: 'welcome', id: s.id, role: s.role, room: this.infoOf(rankOf(s.role) >= 3), leader: this.leaderId, players: this.online().filter(o => o !== s).map(o => this.pub(o)), world: this.world.snapshot(this.meta.nextId), night: !!meta.night, weather: meta.weather, wind: this.wind, npc: this.npc, ids: this.grant(), cv: CV });
+    this.send(ws, { t: 'welcome', id: s.id, role: s.role, room: this.infoOf(rankOf(s.role) >= 3), leader: this.leaderId, players: this.online().filter(o => o !== s).map(o => this.pub(o)), world: this.world.snapshot(this.meta.nextId), night: !!meta.night, weather: meta.weather, wind: this.wind, npc: this.npc, ids: this.grant(), cv: CV }); if (this.meta.envLock) this.enforceEnv(ws);
     { const wm = (firstJoin && meta.nwelcome) ? meta.nwelcome : meta.welcome; if (wm) this.send(ws, { t: 'sys', text: 'Server: ' + wm }); }   // New Player Welcome Message > Welcome Message: only one is ever sent
     this.addAct('join', name);
     this.bcast({ t: 'join', p: this.pub(s) }, ws);
@@ -601,8 +607,8 @@ export class Room extends DurableObject {
       case 'ops': return this.onOps(ws, s, m);
       case 'prof': return this.onProf(s, m);
       case 'ids': if (s.bk.ids.take()) this.send(ws, { t: 'ids', ...(() => { const [a, b] = this.grant(); return { a, b }; })() }); return;
-      case 'night': if (rank >= 1 && s.bk.misc.take()) { this.meta.night = !!m.v; this.saveMeta(); this.bcast({ t: 'night', v: this.meta.night }); } return;
-      case 'weather': if (rank >= 1 && WEATHER.includes(m.v) && s.bk.misc.take()) { this.meta.weather = m.v; this.saveMeta(); this.bcast({ t: 'weather', v: m.v }); } return;
+      case 'night': if (this.meta.envLock) { this.enforceEnv(s.ws); this.send(s.ws, { t: 'sys', text: 'Time and weather are locked on this world' }); return; } if (rank >= 1 && s.bk.misc.take()) { this.meta.night = !!m.v; this.saveMeta(); this.bcast({ t: 'night', v: this.meta.night }); } return;
+      case 'weather': if (this.meta.envLock) { this.enforceEnv(s.ws); this.send(s.ws, { t: 'sys', text: 'Time and weather are locked on this world' }); return; } if (rank >= 1 && WEATHER.includes(m.v) && s.bk.misc.take()) { this.meta.weather = m.v; this.saveMeta(); this.bcast({ t: 'weather', v: m.v }); } return;
       case 'wind': {
         if (s.id !== this.leaderId || !m.w || typeof m.w !== 'object' || !s.bk.misc.take()) return;
         const w = {}; for (const k of ['dx', 'dy', 's', 'ox', 'oy']) w[k] = num(m.w[k], -1e6, 1e6);
@@ -885,6 +891,13 @@ export class Room extends DurableObject {
   texGet(type, color) {
     const x = this.meta && this.meta.tex && this.meta.tex[type]; if (!x || !x.on || !x.c || !x.c[color]) return null;
     const row = [...this.sql.exec('SELECT s FROM tex WHERE t=? AND c=?', type, color)][0]; return row ? { svg: row.s, v: x.c[color] } : null;
+  }
+  // put time and weather back to the locked preset (for one player, or everyone); also repairs meta if anything drifted
+  enforceEnv(ws) {
+    const L = this.meta && this.meta.envLock; if (!L) return;
+    if (!!this.meta.night !== !!L.night || this.meta.weather !== L.weather) { this.meta.night = !!L.night; if (WEATHER.includes(L.weather)) this.meta.weather = L.weather; this.saveMeta(); ws = null; }
+    const out = [{ t: 'night', v: !!this.meta.night }, { t: 'weather', v: this.meta.weather }];
+    for (const msg of out) { if (ws) this.send(ws, msg); else this.bcast(msg); }
   }
   pushSettings() { for (const o of this.online()) this.send(o.ws, { t: 'settings', room: this.infoOf(rankOf(o.role) >= 3) }); }
   syncStaff(only) {
