@@ -681,7 +681,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- live map ----------
   function tMap() {
     return '<div class="row" style="margin-bottom:8px"><span class="mut"><b id="mcount">Loading map...</b></span><label class="mut">Zoom <input type="range" id="mzoom" min="6" max="48" value="14"></label><label class="mut"><input type="checkbox" id="mnames" checked> names</label><label class="mut"><input type="checkbox" id="mgrid"> grid</label><span class="mut">Click a player or furniture.</span></div>' +
-      '<div class="panel" id="mapbox" style="overflow:auto;max-height:72vh;padding:0;background:#020617;border-radius:14px;touch-action:pan-x pan-y"><canvas id="mapcv" style="display:block;margin:auto;cursor:grab"></canvas></div><div class="mut" style="margin-top:6px;font-size:12px">Drag to move, scroll to zoom. <span style="color:#f59e0b">&#9679;</span> owner <span style="color:#c084fc">&#9679;</span> admin <span style="color:#38bdf8">&#9679;</span> mod <span style="color:#4ade80">&#9679;</span> player &middot; <span style="color:#f59e0b">&#9473;</span> door <span style="color:#7dd3fc">&#9473;</span> window</div><div id="mpick"></div>';
+      '<div class="panel" id="mapbox" style="overflow:auto;height:72vh;padding:0;background:#020617;border-radius:14px;touch-action:pan-x pan-y"><div id="mapspace" style="position:relative"><canvas id="mapcv" style="display:block;position:sticky;top:0;left:0;cursor:grab"></canvas></div></div><div class="mut" style="margin-top:6px;font-size:12px">Drag to move, scroll to zoom. <span style="color:#f59e0b">&#9679;</span> owner <span style="color:#c084fc">&#9679;</span> admin <span style="color:#38bdf8">&#9679;</span> mod <span style="color:#4ade80">&#9679;</span> player &middot; <span style="color:#f59e0b">&#9473;</span> door <span style="color:#7dd3fc">&#9473;</span> window</div><div id="mpick"></div>';
   }
   function startMap() {
     stopMap(); M.pick = null; var id = S.sel;
@@ -701,32 +701,44 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function groundArt() { return mimg(customTex('~floor', 'none') || GAME + 'img/ground.svg'); }
   function itemArt(t, c) { return mimg(customTex(t, c) || GAME + 'furniture/' + encodeURIComponent(t) + '/' + encodeURIComponent(c) + '.svg'); }
   function drawMap() {
-    var cv = $('mapcv'), D = M.data; if (!cv || !D) return;
+    var cv = $('mapcv'), D = M.data, box = $('mapbox'), sp = $('mapspace'); if (!cv || !D || !box || !sp) return;
     var T = M.zoom || 14, names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked, W2 = D.w * T, H2 = D.h * T;
-    // keep the canvas under ~12 M pixels so big worlds stay smooth (lower sharpness instead of freezing)
-    var dpr = Math.max(0.5, Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(12e6 / (W2 * H2))));
-    if (cv.width !== Math.round(W2 * dpr) || cv.height !== Math.round(H2 * dpr)) { cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr); cv.style.width = W2 + 'px'; cv.style.height = H2 + 'px'; M.bkey = ''; }
-    // the world itself (ground, floors, furniture, walls, rooms) only changes when the data, zoom or art does, so it's
-    // painted once into an offscreen canvas; the 1-second live updates just copy it and draw the players on top
-    var key = [M.dv || 0, T, dpr, grid ? 1 : 0, names ? 1 : 0, M.irev || 0, M.pick && M.pick.kind === 'i' ? M.pick.id : ''].join('|');
-    if (key !== M.bkey) { M.bkey = key; M.base = M.base || document.createElement('canvas'); M.base.width = cv.width; M.base.height = cv.height; drawBase(M.base, D, T, dpr, grid, names); }
-    var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(M.base, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sp.style.width !== W2 + 'px') sp.style.width = W2 + 'px'; if (sp.style.height !== H2 + 'px') sp.style.height = H2 + 'px';
+    var VW = Math.max(1, Math.min(box.clientWidth, W2)), VH = Math.max(1, Math.min(box.clientHeight || 600, H2)), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var vx = Math.max(0, Math.min(box.scrollLeft, W2 - VW)), vy = Math.max(0, Math.min(box.scrollTop, H2 - VH));
+    if (cv.width !== Math.round(VW * dpr) || cv.height !== Math.round(VH * dpr)) { cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; M.bkey = ''; }
+    var pk = M.pick && M.pick.kind === 'i' ? M.pick.id : '';
+    // a low-quality picture of the whole world, made once per change: used when zoomed out, and while scrolling or zooming
+    var L = Math.max(1, Math.min(12, Math.floor(Math.sqrt(4e6 / (D.w * D.h))))), lkey = [M.dv || 0, M.irev || 0, L].join('|');
+    if (lkey !== M.lkey) { M.lkey = lkey; M.low = M.low || document.createElement('canvas'); M.low.width = D.w * L; M.low.height = D.h * L; drawBase(M.low, D, L, 1, false, false, { x0: 0, y0: 0, x1: D.w, y1: D.h, ox: 0, oy: 0 }); }
+    // zoomed in: only the tiles on screen are drawn at full quality, and only once you stop moving for a moment
+    var hi = T * dpr > L * 1.25, busy = Date.now() - (M.moveT || 0) < 140;
+    var key = [M.dv || 0, T, dpr, grid ? 1 : 0, names ? 1 : 0, M.irev || 0, pk, vx, vy, VW, VH, hi && !busy ? 1 : 0].join('|');
+    if (key !== M.bkey) {
+      M.bkey = key; M.base = M.base || document.createElement('canvas'); M.base.width = cv.width; M.base.height = cv.height;
+      if (hi && !busy) drawBase(M.base, D, T, dpr, grid, names, { x0: Math.floor(vx / T), y0: Math.floor(vy / T), x1: Math.ceil((vx + VW) / T), y1: Math.ceil((vy + VH) / T), ox: vx, oy: vy });
+      else { var bx = M.base.getContext('2d'); bx.setTransform(1, 0, 0, 1, 0, 0); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high'; bx.clearRect(0, 0, M.base.width, M.base.height); bx.drawImage(M.low, vx / T * L, vy / T * L, VW / T * L, VH / T * L, 0, 0, M.base.width, M.base.height); }
+      if (hi && busy) { clearTimeout(M.hiT); M.hiT = setTimeout(mapRedraw, 160); }
+    }
+    var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(M.base, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, -vx * dpr, -vy * dpr);
     drawLive(ctx, D, T, names, W2, H2);
   }
-  function drawBase(bc, D, T, dpr, grid, names) {
-    var ctx = bc.getContext('2d'), W2 = D.w * T, H2 = D.h * T, x, y; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = T < 24; ctx.clearRect(0, 0, W2, H2);
+  function drawBase(bc, D, T, dpr, grid, names, v) {
+    var ctx = bc.getContext('2d'), W2 = D.w * T, H2 = D.h * T, x, y, X0 = Math.max(0, v.x0), Y0 = Math.max(0, v.y0), X1 = Math.min(D.w, v.x1), Y1 = Math.min(D.h, v.y1);
+    var inV = function (tx, ty, tw, th) { return tx + tw > X0 - 1 && ty + th > Y0 - 1 && tx < X1 + 1 && ty < Y1 + 1; };
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, bc.width, bc.height); ctx.setTransform(dpr, 0, 0, dpr, -v.ox * dpr, -v.oy * dpr); ctx.imageSmoothingEnabled = T < 24;
     // ground: the world's no-floor texture, tiled with one pattern fill instead of a draw per tile
     var g = groundArt();
     if (g) { try { var tc = document.createElement('canvas'); tc.width = tc.height = Math.max(1, Math.round(T * dpr)); tc.getContext('2d').drawImage(g, 0, 0, tc.width, tc.height); var pat = ctx.createPattern(tc, 'repeat'); pat.setTransform && pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0])); ctx.fillStyle = pat; } catch (e) { ctx.fillStyle = '#2f6b45'; } } else ctx.fillStyle = '#2f6b45';
-    ctx.fillRect(0, 0, W2, H2);
+    ctx.fillRect(X0 * T, Y0 * T, (X1 - X0) * T, (Y1 - Y0) * T);
     // floors (room floors first, then single tiles on top)
     function tileF(f, tx, ty) { var im = f === 'water' ? floorArt('water') : floorArt(f); if (im) ctx.drawImage(im, tx * T, ty * T, T, T); else { ctx.fillStyle = HEX[f] || '#64748b'; ctx.fillRect(tx * T, ty * T, T, T); } }
-    D.rooms.forEach(function (r) { if (!r.floor) return; for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) tileF(r.floor, xx, yy); });
-    Object.keys(D.floors).forEach(function (k) { var p = k.split(','); tileF(D.floors[k], +p[0], +p[1]); });
-    if (grid) { ctx.strokeStyle = 'rgba(2,6,23,.22)'; ctx.lineWidth = 1; ctx.beginPath(); for (x = 0; x <= D.w; x++) { ctx.moveTo(x * T + .5, 0); ctx.lineTo(x * T + .5, H2); } for (y = 0; y <= D.h; y++) { ctx.moveTo(0, y * T + .5); ctx.lineTo(W2, y * T + .5); } ctx.stroke(); }
+    D.rooms.forEach(function (r) { if (!r.floor) return; for (var yy = Math.max(r.y, Y0); yy < Math.min(r.y + r.h, Y1); yy++) for (var xx = Math.max(r.x, X0); xx < Math.min(r.x + r.w, X1); xx++) tileF(r.floor, xx, yy); });
+    Object.keys(D.floors).forEach(function (k) { var p = k.split(','), fx = +p[0], fy = +p[1]; if (fx >= X0 && fx < X1 && fy >= Y0 && fy < Y1) tileF(D.floors[k], fx, fy); });
+    if (grid) { ctx.strokeStyle = 'rgba(2,6,23,.22)'; ctx.lineWidth = 1; ctx.beginPath(); for (x = X0; x <= X1; x++) { ctx.moveTo(x * T + .5, Y0 * T); ctx.lineTo(x * T + .5, Y1 * T); } for (y = Y0; y <= Y1; y++) { ctx.moveTo(X0 * T, y * T + .5); ctx.lineTo(X1 * T, y * T + .5); } ctx.stroke(); }
     // furniture sprites (rotated like in the game); a coloured block until the art loads
     D.items.forEach(function (it) {
-      var f = foot(D, it[1], it[4]), px = it[2] * T, py = it[3] * T, w = f[0] * T, h = f[1] * T, im = itemArt(it[1], it[5]), rot = (it[4] || 0) % 4;
+      var f = foot(D, it[1], it[4]); if (!inV(it[2], it[3], f[0], f[1])) return; var px = it[2] * T, py = it[3] * T, w = f[0] * T, h = f[1] * T, im = itemArt(it[1], it[5]), rot = (it[4] || 0) % 4;
       if (im) { ctx.save(); ctx.translate(px + w / 2, py + h / 2); ctx.rotate(rot * Math.PI / 2); var uw = rot % 2 ? h : w, uh = rot % 2 ? w : h; ctx.drawImage(im, -uw / 2, -uh / 2, uw, uh); ctx.restore(); }
       else { ctx.fillStyle = HEX[it[5]] || '#94a3b8'; ctx.globalAlpha = .85; ctx.fillRect(px + 2, py + 2, w - 4, h - 4); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(2,6,23,.6)'; ctx.lineWidth = 1; ctx.strokeRect(px + 2.5, py + 2.5, w - 5, h - 5); }
       if (M.pick && M.pick.kind === 'i' && M.pick.id === it[0]) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.strokeRect(px + 1.5, py + 1.5, w - 3, h - 3); ctx.setLineDash([]); }
@@ -734,11 +746,11 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     // walls, doors, windows: dark outline under a light core so they read on any floor
     ctx.lineCap = 'round';
     D.edges.forEach(function (e) {
-      var t = e[1].toLowerCase(), col = t.indexOf('door') >= 0 ? '#f59e0b' : t.indexOf('window') >= 0 ? '#7dd3fc' : '#f1f5f9', x1 = e[3] * T, y1 = e[4] * T, x2 = e[2] === 'h' ? x1 + T : x1, y2 = e[2] === 'h' ? y1 : y1 + T, lw = Math.max(3, T / 5);
+      if (!inV(e[3], e[4], 1, 1)) return; var t = e[1].toLowerCase(), col = t.indexOf('door') >= 0 ? '#f59e0b' : t.indexOf('window') >= 0 ? '#7dd3fc' : '#f1f5f9', x1 = e[3] * T, y1 = e[4] * T, x2 = e[2] === 'h' ? x1 + T : x1, y2 = e[2] === 'h' ? y1 : y1 + T, lw = Math.max(3, T / 5);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = 'rgba(2,6,23,.85)'; ctx.lineWidth = lw + 3; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
     });
     // room labels
-    if (names && T >= 8) D.rooms.forEach(function (r) { if (!r.name) return; ctx.font = '700 ' + Math.max(10, Math.min(15, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T, tw = ctx.measureText(r.name).width + 12; ctx.fillStyle = 'rgba(2,6,23,.6)'; ctx.fillRect(cx - tw / 2, cy - 10, tw, 20); ctx.fillStyle = '#fde047'; ctx.fillText(r.name, cx, cy + 1); ctx.textAlign = 'left'; });
+    if (names && T >= 8) D.rooms.forEach(function (r) { if (!r.name || !inV(r.x, r.y, r.w, r.h)) return; ctx.font = '700 ' + Math.max(10, Math.min(15, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T, tw = ctx.measureText(r.name).width + 12; ctx.fillStyle = 'rgba(2,6,23,.6)'; ctx.fillRect(cx - tw / 2, cy - 10, tw, 20); ctx.fillStyle = '#fde047'; ctx.fillText(r.name, cx, cy + 1); ctx.textAlign = 'left'; });
   }
   function drawLive(ctx, D, T, names, W2, H2) {
     // spawn
@@ -757,14 +769,16 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // drag to pan, wheel / pinch-free zoom around the cursor; a drag never counts as a click
   function mapZoom(nz, ax, ay) {
     var box = $('mapbox'); nz = Math.max(6, Math.min(48, Math.round(nz))); var oz = M.zoom || 14; if (nz === oz || !box) return;
-    var wx = (box.scrollLeft + ax) / oz, wy = (box.scrollTop + ay) / oz; M.zoom = nz; if ($('mzoom')) $('mzoom').value = nz; drawMap(); box.scrollLeft = wx * nz - ax; box.scrollTop = wy * nz - ay;
+    var wx = (box.scrollLeft + ax) / oz, wy = (box.scrollTop + ay) / oz; M.zoom = nz; M.moveT = Date.now(); if ($('mzoom')) $('mzoom').value = nz; drawMap(); box.scrollLeft = wx * nz - ax; box.scrollTop = wy * nz - ay;
   }
+  document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'mapbox') { M.moveT = Date.now(); mapRedraw(); } }, true);
+  window.addEventListener('resize', function () { if ($('mapcv')) mapRedraw(); });
   document.addEventListener('wheel', function (e) { var box = e.target.closest && e.target.closest('#mapbox'); if (!box) return; e.preventDefault(); var r = box.getBoundingClientRect(); mapZoom((M.zoom || 14) * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   document.addEventListener('pointerdown', function (e) { if (e.target.id !== 'mapcv' || e.button !== 0 || e.pointerType === 'touch') return; var box = $('mapbox'); M.drag = { x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, moved: false }; });
   document.addEventListener('pointermove', function (e) { var d = M.drag; if (!d) return; var dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; $('mapcv').style.cursor = 'grabbing'; } if (d.moved) { var box = $('mapbox'); box.scrollLeft = d.sl - dx; box.scrollTop = d.st - dy; } });
   document.addEventListener('pointerup', function () { var d = M.drag; if (!d) return; setTimeout(function () { M.drag = null; }, 0); if (d.moved && $('mapcv')) $('mapcv').style.cursor = M.tp ? 'crosshair' : ''; });
   function mapClick(e) {
-    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; if (M.drag && M.drag.moved) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, tx = (e.clientX - rc.left) * (D.w / rc.width), ty = (e.clientY - rc.top) * (D.h / rc.height), hit = null, best = 1.1;
+    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; if (M.drag && M.drag.moved) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, bx0 = $('mapbox'), tx = (e.clientX - rc.left + Math.max(0, bx0.scrollLeft)) / T, ty = (e.clientY - rc.top + Math.max(0, bx0.scrollTop)) / T, hit = null, best = 1.1;
     if (M.tp) { var tk = M.tp; M.tp = null; cv.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return act({ a: 'tp', k: tk, x: Math.floor(tx), y: Math.floor(ty) }); }
     M.live.forEach(function (p) { if (p.np) return; var dd = Math.hypot(p.x - tx, p.y - ty); if (dd < best) { best = dd; hit = { kind: 'p', k: p.k, p: p }; } });
     if (!hit) D.items.forEach(function (it) { var f = foot(D, it[1], it[4]); if (tx >= it[2] && tx < it[2] + f[0] && ty >= it[3] && ty < it[3] + f[1]) hit = { kind: 'i', id: it[0], it: it }; });
@@ -903,7 +917,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (e.target.id === 'fq') { S.fq = e.target.value; if (S.d) drawTab(); }
     if (e.target.id === 'okey') { S.ok = e.target.value; document.querySelectorAll('input[id=okey]').forEach(function (n) { if (n !== e.target) n.value = S.ok; }); }
     if (e.target.id === 'mvol') { var ml = $('mvlab'); if (ml) ml.textContent = e.target.value + '%'; }
-    if (e.target.id === 'mzoom') { M.zoom = +e.target.value; drawMap(); }
+    if (e.target.id === 'mzoom') { M.zoom = +e.target.value; M.moveT = Date.now(); drawMap(); }
   });
   ['dragenter', 'dragover'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.add('drag'); }); });
   ['dragleave', 'drop'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.remove('drag'); }); });
