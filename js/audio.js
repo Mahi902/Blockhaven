@@ -90,6 +90,45 @@ const SOUNDS = {
   snack: () => { tick(800, 0.03, 0.14); tick(700, 0.03, 0.14, 0.06); },
 };
 
+// ---- footsteps: each floor has a step sound. A world's admin panel can pick one per floor; otherwise it's guessed from the name.
+export const STEP_KINDS = ['soft', 'grass', 'wood', 'stone', 'tile', 'carpet', 'gravel', 'sand', 'snow', 'mud', 'metal', 'splash', 'silent'];
+const STEPS = {
+  soft: () => tick(380 + Math.random() * 160, 0.035, 0.28),
+  grass: () => { tick(1400 + Math.random() * 300, 0.05, 0.16); tick(600, 0.04, 0.12, 0.01); },
+  wood: () => { thock(140 + Math.random() * 25, 0.06, 0.2, 0, 100); tick(700, 0.025, 0.14); },
+  stone: () => { tick(1100 + Math.random() * 300, 0.022, 0.26); thock(95, 0.04, 0.1); },
+  tile: () => { tick(1700, 0.014, 0.24); tick(900, 0.02, 0.12, 0.006); },
+  carpet: () => tick(220 + Math.random() * 60, 0.05, 0.22),
+  gravel: () => { for (let i = 0; i < 4; i++) tick(900 + Math.random() * 700, 0.018, 0.15, i * 0.014 + Math.random() * 0.01); },
+  sand: () => { tick(1100, 0.07, 0.12); tick(500, 0.05, 0.1, 0.012); },
+  snow: () => { tick(450 + Math.random() * 120, 0.09, 0.2); tick(1200, 0.04, 0.06, 0.03); },
+  mud: () => { thock(110, 0.09, 0.14, 0, 70); tick(350, 0.08, 0.14, 0.02); },
+  metal: () => { thock(220, 0.05, 0.08); tick(1600, 0.03, 0.18); thock(330, 0.08, 0.04, 0.01); },
+  splash: () => { tick(950, 0.08, 0.2); tick(520, 0.1, 0.12, 0.03); },
+  silent: () => {},
+};
+let stepMap = {};
+export function setStepMap(m) { stepMap = m && typeof m === 'object' ? m : {}; }
+export function guessStep(f) {
+  f = String(f || 'ground');
+  if (f === 'water') return 'splash';
+  if (/grass|turf|moss|ground/.test(f)) return 'grass';
+  if (/wood|plank|parquet|maple|bamboo|deck|laminate|tatami/.test(f)) return 'wood';
+  if (/carpet|rubber|vinyl|linoleum/.test(f)) return 'carpet';
+  if (/gravel|pebble/.test(f)) return 'gravel';
+  if (/sand|dirt|clay/.test(f)) return 'sand';
+  if (/snow/.test(f)) return 'snow';
+  if (/mud/.test(f)) return 'mud';
+  if (/tile|marble|terrazzo|ice|hospital|travertine|checker/.test(f)) return 'tile';
+  if (/stone|brick|slate|granite|concrete|asphalt|paver|sidewalk|cobble|court|sandstone|terracotta/.test(f)) return 'stone';
+  return 'soft';
+}
+export function stepOn(floor) {
+  if (!soundOn) return;
+  const k = stepMap[floor || 'none'] || guessStep(floor);
+  try { (STEPS[k] || STEPS.soft)(); } catch (e) { /* audio blocked */ }
+}
+
 export function sound(name) {
   if (!soundOn) return;
   try { (SOUNDS[name] || SOUNDS.click)(); } catch (e) { /* audio can be blocked until a gesture */ }

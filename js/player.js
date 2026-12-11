@@ -17,7 +17,8 @@ import { hairParts } from './hair.js';
 import { S } from './state.js';
 import { catalog } from './catalog.js';
 import * as W from './world.js';
-import { sound } from './audio.js';
+import { sound, stepOn } from './audio.js';
+const floorUnder = () => { const cx = Math.floor(P.x / TILE), cy = Math.floor(P.y / TILE); return W.world.floors[cx + ',' + cy] || 'none'; };
 import { botDist } from './npc.js';
 import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
@@ -477,7 +478,7 @@ export function updatePlayer(dt) {
       const rate = P.seat.rate || 1;
       P.moving = true; P.walk += dt * 11 * rate;
       stepClock -= dt;
-      if (stepClock <= 0) { sound('step'); stepClock = 0.3 / rate; }
+      if (stepClock <= 0) { stepOn(floorUnder()); stepClock = 0.3 / rate; }
       return;
     }
     P.moving = false;
@@ -522,7 +523,7 @@ export function updatePlayer(dt) {
     stuck = 0; P.moving = true; P.walk += dt * 11;
     if (Math.abs(dx) > Math.abs(dy)) P.dir = dx > 0 ? 'right' : 'left'; else P.dir = dy > 0 ? 'down' : 'up';
     stepClock -= dt;
-    if (stepClock <= 0) { if (!P.swimming) sound('step'); stepClock = 0.3; }   // no footsteps while swimming
+    if (stepClock <= 0) { if (!P.swimming) stepOn(floorUnder()); stepClock = 0.3; }   // no footsteps while swimming
   } else {
     P.moving = false;
     if (S.path && S.path.length && ++stuck > 8) {

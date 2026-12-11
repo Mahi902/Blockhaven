@@ -15,6 +15,7 @@
 // One WebSocket per world. The server owns the world: every change goes up as a small diff, is validated there (role, rate,
 // collisions, bounds, size) and is then sent to everybody else. A change the server refuses is undone on the sender's screen.
 // Players are told apart by a key that never leaves the device in the clear (see keyFor), so bans and roles stick.
+import { setStepMap } from './audio.js';
 import { S } from './state.js';
 import * as W from './world.js';
 import * as Weather from './weather.js';
@@ -271,7 +272,7 @@ function syncMusic() {
     bgm.play().catch(() => { const go = () => { document.removeEventListener('pointerdown', go); if (bgm) bgm.play().catch(() => {}); }; document.addEventListener('pointerdown', go); });
   } catch (e) { bgm = null; }
 }
-const applyTex = () => { S.bfloors = new Set((C.info && C.info.bfloors) || []); setOverrides(httpBase(C.host), C.room, C.info && C.info.tex); };   // this server's custom furniture art
+const applyTex = () => { setStepMap(C.info && C.info.fsnd); S.bfloors = new Set((C.info && C.info.bfloors) || []); setOverrides(httpBase(C.host), C.room, C.info && C.info.tex); };   // this server's custom furniture art
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
   C.id = m.id; C.role = m.role; C.info = m.room; applyTex(); blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();

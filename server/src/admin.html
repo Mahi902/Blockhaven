@@ -618,6 +618,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     };
     im.src = url;
   }
+  var STEPK = ['auto', 'soft', 'grass', 'wood', 'stone', 'tile', 'carpet', 'gravel', 'sand', 'snow', 'mud', 'metal', 'splash', 'silent'];
+  function stepSel(f, cur) { cur = cur || 'auto'; return '<select data-fsnd="' + esc(f) + '" aria-label="Footstep sound for ' + esc(f) + '">' + STEPK.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + (k === 'auto' ? 'Auto (by name)' : k[0].toUpperCase() + k.slice(1)) + '</option>'; }).join('') + '</select>'; }
   function texPanel(d) {
     var ty = S.tex; if (!ty) return '';
     var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
@@ -639,9 +641,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var cat = b.catalog.filter(function (c) { return !q || c.type.toLowerCase().indexOf(q) >= 0; });
     var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
     var FL = floorList(d), fban = d.info.bfloors || [], fx = (d.info.texAll || {})['~floor'] || { on: false, c: {} };
-    var floorsHtml = '<h3>Floors (' + FL.length + ')</h3><div class="panel scroll"><div class="mut" style="margin-bottom:8px">Floor textures: replace the art of any floor for this world, or ban a floor so nobody can lay it. ' + fban.length + ' banned. ' + (fx.on ? 'Custom floors are on.' : '') + '</div><table><tr><th>Floor</th><th>Status</th><th>Actions</th></tr>' + FL.map(function (f) {
+    var floorsHtml = '<h3>Floors (' + FL.length + ')</h3><div class="panel scroll"><div class="mut" style="margin-bottom:8px">Floor textures: replace the art of any floor for this world, or ban a floor so nobody can lay it. ' + fban.length + ' banned. ' + (fx.on ? 'Custom floors are on.' : '') + '</div><table><tr><th>Floor</th><th>Status</th><th>Footsteps</th><th>Actions</th></tr>' + FL.map(function (f) {
       var isb = fban.indexOf(f) >= 0, t = esc(f), cu = fx.c && fx.c[f];
-      return '<tr><td><span class="dot" style="background:' + (HEX[f] || '#38bdf8') + '"></span> <b>' + esc(FLNAME[f] || f) + '</b>' + (cu ? ' <span class="badge">custom texture</span>' : '') + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
+      return '<tr><td><span class="dot" style="background:' + (HEX[f] || '#38bdf8') + '"></span> <b>' + esc(FLNAME[f] || f) + '</b>' + (cu ? ' <span class="badge">custom texture</span>' : '') + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' + stepSel(f, (d.info.fsnd || {})[f]) + '</td><td>' +
         '<button class="btn sm blue" data-a="texopen" data-t="~floor" type="button">Texture' + (fx.on ? ' (custom)' : '') + '</button> ' +
         (f === 'none' ? '<span class="mut">cannot be banned</span>' : isb ? '<button class="btn sm" data-a="allowfloor" data-t="' + t + '" type="button">Allow</button>' : '<button class="btn sm red" data-a="banfloor" data-t="' + t + '" type="button">Ban</button> <button class="btn sm red" data-a="banfloor" data-rm="1" data-t="' + t + '" type="button">Ban + remove placed</button>') + '</td></tr>'; }).join('') + '</table></div>';
     return texPanel(d) + '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Banned types</small><b>' + ban.length + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
@@ -859,6 +861,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   ['dragenter', 'dragover'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.add('drag'); }); });
   ['dragleave', 'drop'].forEach(function (ev) { $('main').addEventListener(ev, function (e) { if (e.target.type === 'file') e.target.classList.remove('drag'); }); });
   $('main').addEventListener('change', function (e) {
+    var fs = e.target.getAttribute && e.target.getAttribute('data-fsnd'); if (fs) return act({ a: 'floorsound', type: fs, sound: e.target.value });
     var tf = e.target.getAttribute && e.target.getAttribute('data-tf');
     if (tf) {
       var inp = e.target, ty = inp.getAttribute('data-t'), one = inp.getAttribute('data-tc'), fl = Array.prototype.slice.call(inp.files || []); inp.value = '';

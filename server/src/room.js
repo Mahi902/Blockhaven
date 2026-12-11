@@ -330,6 +330,12 @@ export class Room extends DurableObject {
       for (const o of this.online()) if (o.emote && o.emote.id === id) { o.emote = null; this.posDirty.add(o); }
       this.pushSettings(); return r(true, id + ' is banned. Nobody can use it here.');
     }
+    if (a === 'floorsound') {   // pick the footstep sound for one floor ('auto' clears it)
+      const f = String(m.type || ''), k = String(m.sound || ''); if (f !== 'none' && !FLOORS.includes(f)) return r(false, 'Unknown floor');
+      if (!['auto', 'soft', 'grass', 'wood', 'stone', 'tile', 'carpet', 'gravel', 'sand', 'snow', 'mud', 'metal', 'splash', 'silent'].includes(k)) return r(false, 'Unknown sound');
+      meta.fsnd = meta.fsnd && typeof meta.fsnd === 'object' ? meta.fsnd : {}; if (k === 'auto') delete meta.fsnd[f]; else meta.fsnd[f] = k;
+      this.saveMeta(); this.addLog(by, 'floor sound', f + ': ' + k); this.pushSettings(); return r(true, (f === 'none' ? 'Bare ground' : f) + ' footsteps: ' + k);
+    }
     if (a === 'banfloor' || a === 'allowfloor') {   // floor textures can be banned like furniture
       const f = String(m.type || ''); if (!FLOORS.includes(f)) return r(false, 'Unknown floor');
       const list = (Array.isArray(meta.bfloors) ? meta.bfloors : []).filter(x => x !== f);
@@ -498,7 +504,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
-    o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
+    o.fsnd = m.fsnd && typeof m.fsnd === 'object' ? { ...m.fsnd } : {}; o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
     if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; o.floors = FLOORS.slice(); }
