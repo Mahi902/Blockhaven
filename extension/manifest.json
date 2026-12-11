@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Blockhaven Server Viewer",
+  "version": "1.0.0",
+  "description": "Look up any public Blockhaven server, or open admin tools with your admin key.",
+  "action": { "default_popup": "popup.html", "default_title": "Blockhaven" },
+  "host_permissions": ["https://*/*"],
+  "permissions": ["storage"],
+  "browser_specific_settings": { "gecko": { "id": "blockhaven-viewer@mahi902", "strict_min_version": "109.0" } }
+}
