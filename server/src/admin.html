@@ -681,7 +681,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- live map ----------
   function tMap() {
     return '<div class="row" style="margin-bottom:8px"><span class="mut"><b id="mcount">Loading map...</b></span><label class="mut">Zoom <input type="range" id="mzoom" min="6" max="48" value="14"></label><label class="mut"><input type="checkbox" id="mnames" checked> names</label><label class="mut"><input type="checkbox" id="mgrid"> grid</label><span class="mut">Click a player or furniture.</span></div>' +
-      '<div class="panel" id="mapbox" style="overflow:auto;height:72vh;padding:0;background:#020617;border-radius:14px;touch-action:pan-x pan-y"><div id="mapspace" style="position:relative"><canvas id="mapcv" style="display:block;position:sticky;top:0;left:0;cursor:grab"></canvas></div></div><div class="mut" style="margin-top:6px;font-size:12px">Drag to move, scroll to zoom. <span style="color:#f59e0b">&#9679;</span> owner <span style="color:#c084fc">&#9679;</span> admin <span style="color:#38bdf8">&#9679;</span> mod <span style="color:#4ade80">&#9679;</span> player &middot; <span style="color:#f59e0b">&#9473;</span> door <span style="color:#7dd3fc">&#9473;</span> window</div><div id="mpick"></div>';
+      '<div class="panel" id="mapbox" style="overflow:auto;height:72vh;padding:0;background:#020617;border-radius:14px;touch-action:pan-x pan-y"><div id="mapspace" style="position:relative"><canvas id="mapcv" style="display:block;position:sticky;top:0;left:0;cursor:grab"></canvas></div></div><div class="mut" style="margin-top:6px;font-size:12px">Drag to move, scroll or pinch to zoom. <span style="color:#f59e0b">&#9679;</span> owner <span style="color:#c084fc">&#9679;</span> admin <span style="color:#38bdf8">&#9679;</span> mod <span style="color:#4ade80">&#9679;</span> player &middot; <span style="color:#f59e0b">&#9473;</span> door <span style="color:#7dd3fc">&#9473;</span> window</div><div id="mpick"></div>';
   }
   function startMap() {
     stopMap(); M.pick = null; var id = S.sel;
@@ -768,17 +768,28 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   // drag to pan, wheel / pinch-free zoom around the cursor; a drag never counts as a click
   function mapZoom(nz, ax, ay) {
-    var box = $('mapbox'); nz = Math.max(6, Math.min(48, Math.round(nz))); var oz = M.zoom || 14; if (nz === oz || !box) return;
+    var box = $('mapbox'); nz = Math.max(6, Math.min(48, Math.round(nz * 2) / 2)); var oz = M.zoom || 14; if (nz === oz || !box) return;
     var wx = (box.scrollLeft + ax) / oz, wy = (box.scrollTop + ay) / oz; M.zoom = nz; M.moveT = Date.now(); if ($('mzoom')) $('mzoom').value = nz; drawMap(); box.scrollLeft = wx * nz - ax; box.scrollTop = wy * nz - ay;
   }
   document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'mapbox') { M.moveT = Date.now(); mapRedraw(); } }, true);
   window.addEventListener('resize', function () { if ($('mapcv')) mapRedraw(); });
+  // pinch to zoom (two fingers), zooming around the point between them; moving both fingers pans too
+  function tDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  function tMid(t, box) { var r = box.getBoundingClientRect(); return { x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top }; }
+  document.addEventListener('touchstart', function (e) { var box = e.target.closest && e.target.closest('#mapbox'); if (!box || e.touches.length !== 2) return; e.preventDefault(); M.pinch = { d: tDist(e.touches) || 1, z: M.zoom || 14, m: tMid(e.touches, box) }; }, { passive: false });
+  document.addEventListener('touchmove', function (e) {
+    var P0 = M.pinch, box = $('mapbox'); if (!P0 || !box || e.touches.length !== 2) return; e.preventDefault();
+    var m = tMid(e.touches, box); box.scrollLeft += P0.m.x - m.x; box.scrollTop += P0.m.y - m.y; P0.m = m;
+    mapZoom(P0.z * tDist(e.touches) / P0.d, m.x, m.y); M.moveT = Date.now(); mapRedraw();
+  }, { passive: false });
+  document.addEventListener('touchend', function (e) { if (M.pinch && e.touches.length < 2) { M.pinch = null; M.pinchEnd = Date.now(); M.moveT = Date.now(); mapRedraw(); } });
+  document.addEventListener('touchcancel', function () { M.pinch = null; });
   document.addEventListener('wheel', function (e) { var box = e.target.closest && e.target.closest('#mapbox'); if (!box) return; e.preventDefault(); var r = box.getBoundingClientRect(); mapZoom((M.zoom || 14) * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   document.addEventListener('pointerdown', function (e) { if (e.target.id !== 'mapcv' || e.button !== 0 || e.pointerType === 'touch') return; var box = $('mapbox'); M.drag = { x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, moved: false }; });
   document.addEventListener('pointermove', function (e) { var d = M.drag; if (!d) return; var dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; $('mapcv').style.cursor = 'grabbing'; } if (d.moved) { var box = $('mapbox'); box.scrollLeft = d.sl - dx; box.scrollTop = d.st - dy; } });
   document.addEventListener('pointerup', function () { var d = M.drag; if (!d) return; setTimeout(function () { M.drag = null; }, 0); if (d.moved && $('mapcv')) $('mapcv').style.cursor = M.tp ? 'crosshair' : ''; });
   function mapClick(e) {
-    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; if (M.drag && M.drag.moved) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, bx0 = $('mapbox'), tx = (e.clientX - rc.left + Math.max(0, bx0.scrollLeft)) / T, ty = (e.clientY - rc.top + Math.max(0, bx0.scrollTop)) / T, hit = null, best = 1.1;
+    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; if ((M.drag && M.drag.moved) || M.pinch || Date.now() - (M.pinchEnd || 0) < 350) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, bx0 = $('mapbox'), tx = (e.clientX - rc.left + Math.max(0, bx0.scrollLeft)) / T, ty = (e.clientY - rc.top + Math.max(0, bx0.scrollTop)) / T, hit = null, best = 1.1;
     if (M.tp) { var tk = M.tp; M.tp = null; cv.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return act({ a: 'tp', k: tk, x: Math.floor(tx), y: Math.floor(ty) }); }
     M.live.forEach(function (p) { if (p.np) return; var dd = Math.hypot(p.x - tx, p.y - ty); if (dd < best) { best = dd; hit = { kind: 'p', k: p.k, p: p }; } });
     if (!hit) D.items.forEach(function (it) { var f = foot(D, it[1], it[4]); if (tx >= it[2] && tx < it[2] + f[0] && ty >= it[3] && ty < it[3] + f[1]) hit = { kind: 'i', id: it[0], it: it }; });
