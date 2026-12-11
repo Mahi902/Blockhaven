@@ -593,19 +593,20 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
       [['import', 'Replace world with a file'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
+  var FLOORCOLORS = ['water'];
   var TEXCOLORS = ['white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink'];
   function texPanel(d) {
     var ty = S.tex; if (!ty) return '';
     var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
-    var cells = TEXCOLORS.map(function (co) {
+    var isF = ty === '~floor', cells = (isF ? FLOORCOLORS.concat(TEXCOLORS) : TEXCOLORS).map(function (co) {
       var v = x.c && x.c[co], cs = esc(co);
-      return '<div class="tcell"><div class="tprev" style="background:' + (HEX[co] || '#334155') + '22">' + (v ? '<img alt="" src="/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(ty) + '/' + encodeURIComponent(co) + '.svg?v=' + v + '">' : '<span class="mut">default</span>') + '</div>' +
+      return '<div class="tcell"><div class="tprev" style="background:' + (HEX[co] || '#334155') + '22">' + (v ? '<img alt="" src="/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(ty) + '/' + encodeURIComponent(co) + '.svg?v=' + v + '">' : (isF ? '<img alt="" src="https://mahi902.github.io/Blockhaven/img/floor/' + encodeURIComponent(co) + '.svg">' : '<span class="mut">default</span>')) + '</div>' +
         '<div style="font-size:12px"><span class="dot" style="background:' + (HEX[co] || '#777') + '"></span>' + cs + '</div>' +
         '<div class="row" style="gap:4px;margin-top:4px"><label class="btn sm blue" style="cursor:pointer;margin:0">' + (v ? 'Replace' : 'Upload') + '<input type="file" accept=".svg,image/svg+xml" data-tf="1" data-t="' + t + '" data-tc="' + cs + '" style="display:none"></label>' + (v ? '<button class="btn sm red" data-a="texdel" data-t="' + t + '" data-tc="' + cs + '" type="button">Remove</button>' : '') + '</div></div>';
     }).join('');
-    return '<div class="panel" style="border-color:#38bdf8;margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Texture: ' + t + '</h3><button class="btn sm" data-a="texclose" type="button">Close</button></div>' +
+    return '<div class="panel" style="border-color:#38bdf8;margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Texture: ' + (isF ? 'floors' : t) + '</h3><button class="btn sm" data-a="texclose" type="button">Close</button></div>' +
       '<div class="mut" style="margin:6px 0">Default uses the game\'s own art. Custom uses the SVGs you upload here, for every player in THIS world only. Any colour you leave empty keeps the default art. Each SVG must match this piece\'s size and have a viewBox.</div>' +
-      '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (x.on ? '' : ' gold') + '" data-a="texmode" data-t="' + t + '" data-on="0" type="button">Default</button><button class="btn sm' + (x.on ? ' gold' : '') + '" data-a="texmode" data-t="' + t + '" data-on="1" type="button">Custom (' + n + ' of 16)</button>' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (x.on ? '' : ' gold') + '" data-a="texmode" data-t="' + t + '" data-on="0" type="button">Default</button><button class="btn sm' + (x.on ? ' gold' : '') + '" data-a="texmode" data-t="' + t + '" data-on="1" type="button">Custom (' + n + ' of ' + (isF ? 17 : 16) + ')</button>' +
       '<label class="btn sm blue" style="cursor:pointer;margin:0">Upload several SVGs<input type="file" accept=".svg,image/svg+xml" multiple data-tf="1" data-t="' + t + '" style="display:none"></label>' + (n ? '<button class="btn sm red" data-a="texclear" data-t="' + t + '" type="button">Remove all custom</button>' : '') + '</div>' +
       '<div class="mut" style="margin-bottom:8px">Tip: when uploading several at once, name each file after its colour, for example <b>light blue.svg</b>.</div>' +
       '<div class="tgrid">' + cells + '</div></div>';
@@ -614,6 +615,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
     var cat = b.catalog.filter(function (c) { return !q || c.type.toLowerCase().indexOf(q) >= 0; });
     var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
+    var FL = FLOORCOLORS.concat(TEXCOLORS), fban = d.info.bfloors || [], fx = (d.info.texAll || {})['~floor'] || { on: false, c: {} };
+    var floorsHtml = '<h3>Floors (' + FL.length + ')</h3><div class="panel scroll"><div class="mut" style="margin-bottom:8px">Floor textures: replace the art of any floor for this world, or ban a floor so nobody can lay it. ' + fban.length + ' banned. ' + (fx.on ? 'Custom floors are on.' : '') + '</div><table><tr><th>Floor</th><th>Status</th><th>Actions</th></tr>' + FL.map(function (f) {
+      var isb = fban.indexOf(f) >= 0, t = esc(f), cu = fx.c && fx.c[f];
+      return '<tr><td><span class="dot" style="background:' + (HEX[f] || '#38bdf8') + '"></span> <b>' + t + '</b>' + (cu ? ' <span class="badge">custom texture</span>' : '') + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
+        '<button class="btn sm blue" data-a="texopen" data-t="~floor" type="button">Texture' + (fx.on ? ' (custom)' : '') + '</button> ' +
+        (isb ? '<button class="btn sm" data-a="allowfloor" data-t="' + t + '" type="button">Allow</button>' : '<button class="btn sm red" data-a="banfloor" data-t="' + t + '" type="button">Ban</button> <button class="btn sm red" data-a="banfloor" data-rm="1" data-t="' + t + '" type="button">Ban + remove placed</button>') + '</td></tr>'; }).join('') + '</table></div>';
     return texPanel(d) + '<div class="cards"><div class="panel"><small>Furniture</small><b>' + b.items + ' / ' + b.limits.items + '</b></div><div class="panel"><small>Walls, doors, windows</small><b>' + b.edges + ' / ' + b.limits.edges + '</b></div><div class="panel"><small>Rooms</small><b>' + b.rooms + ' / ' + b.limits.rooms + '</b></div><div class="panel"><small>Banned types</small><b>' + ban.length + '</b></div><div class="panel"><small>Map size</small><b>' + d.info.w + 'x' + d.info.h + '</b></div></div>' +
       '<div class="panel"><h3 style="margin-top:0">Banned in this world</h3>' + (ban.length ? ban.map(function (t) { return '<span class="chip2">' + esc(t) + ' <button class="btn sm" data-a="unbantype" data-t="' + esc(t) + '" type="button">Allow</button></span>'; }).join('') : '<span class="mut">Nothing is banned. Players can build every piece of furniture.</span>') + '<div class="mut" style="margin-top:6px">A banned piece cannot be placed. Pieces already built stay unless you remove them.</div></div>' +
       '<h3>All furniture (' + cat.length + ')</h3><div class="panel scroll"><table><tr><th>Furniture</th><th>Size</th><th>Placed</th><th>Status</th><th>Actions</th></tr>' + (cat.length ? cat.map(function (c) {
@@ -621,7 +628,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
         return '<tr><td><b>' + t + '</b>' + (c.edge ? ' <span class="badge">wall piece</span>' : '') + '</td><td class="mut">' + c.w + 'x' + c.h + '</td><td>' + n + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
           '<button class="btn sm blue" data-a="texopen" data-t="' + t + '" type="button">Texture' + ((((d.info.texAll || {})[c.type] || {}).on) ? ' (custom)' : '') + '</button> ' +
           (isb ? '<button class="btn sm" data-a="unbantype" data-t="' + t + '" type="button">Allow</button> ' : '<button class="btn sm red" data-a="bantype" data-t="' + t + '" type="button">Ban</button> <button class="btn sm red" data-a="bantype" data-rm="1" data-t="' + t + '" type="button">Ban + remove placed</button> ') + (n ? '<button class="btn sm gold" data-a="deltype" data-t="' + t + '" type="button">Remove all ' + n + '</button>' : '') + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="empty">No furniture matches.</td></tr>') + '</table></div>' +
-      '<h3>Placed furniture (' + items.length + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th><th></th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td><td><button class="btn sm red" data-a="delitem" data-id="' + i.id + '" type="button">Remove</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>' +
+      floorsHtml + '<h3>Placed furniture (' + items.length + ')</h3><div class="panel scroll">' + (items.length ? '<table><tr><th>ID</th><th>Type</th><th>Colour</th><th>Tile</th><th>Turned</th><th></th></tr>' + items.slice(0, 600).map(function (i) { return '<tr><td class="mut">' + i.id + '</td><td>' + esc(i.type) + '</td><td>' + esc(i.color) + '</td><td>' + i.x + ', ' + i.y + '</td><td>' + (i.rot * 90) + '&deg;</td><td><button class="btn sm red" data-a="delitem" data-id="' + i.id + '" type="button">Remove</button></td></tr>'; }).join('') + '</table>' : '<div class="mut">Nothing matches.</div>') + '</div>' +
       '<h3>Rooms</h3><div class="panel">' + (b.roomList.length ? '<table><tr><th>Name</th><th>Spot</th><th>Floor</th><th>Wall</th></tr>' + b.roomList.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + r.x + ',' + r.y + ' (' + r.w + 'x' + r.h + ')</td><td>' + esc(r.floor || '-') + '</td><td>' + esc(r.wall || '-') + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">No rooms yet.</div>') + '</div>';
   }
   function tGate(d) {
@@ -835,7 +842,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       if (!fl.length) return;
       Promise.all(fl.map(function (f) { return new Promise(function (res) {
         var co = one || f.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
-        if (TEXCOLORS.indexOf(co) < 0) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
+        if (TEXCOLORS.indexOf(co) < 0 && !(ty === '~floor' && co === 'water')) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
         if (f.size > 120000) return res({ skip: f.name + ': too big (max 120 KB)' });
         var rd = new FileReader(); rd.onload = function () { res({ color: co, svg: String(rd.result) }); }; rd.onerror = function () { res({ skip: f.name + ': could not read it' }); }; rd.readAsText(f);
       }); })).then(function (rs) {
@@ -894,6 +901,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'addword') { var wi = $('wordin'); return act({ a: 'addword', word: wi ? wi.value : '' }); }
     if (a === 'delword') return act({ a: 'delword', word: ty });
     if (a === 'banemote' || a === 'allowemote') return act({ a: a, id: ty });
+    if (a === 'banfloor') return act({ a: 'banfloor', type: ty, remove: b.getAttribute('data-rm') === '1' });
+    if (a === 'allowfloor') return act({ a: 'allowfloor', type: ty });
     if (a === 'bantype') return act({ a: 'bantype', type: ty, remove: b.getAttribute('data-rm') === '1' });
     if (a === 'unbantype') return act({ a: 'unbantype', type: ty });
     if (a === 'deltype') { if (!sure(b, 'Really remove?')) return; return act({ a: 'deltype', type: ty }); }

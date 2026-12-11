@@ -271,7 +271,7 @@ function syncMusic() {
     bgm.play().catch(() => { const go = () => { document.removeEventListener('pointerdown', go); if (bgm) bgm.play().catch(() => {}); }; document.addEventListener('pointerdown', go); });
   } catch (e) { bgm = null; }
 }
-const applyTex = () => setOverrides(httpBase(C.host), C.room, C.info && C.info.tex);   // this server's custom furniture art
+const applyTex = () => { S.bfloors = new Set((C.info && C.info.bfloors) || []); setOverrides(httpBase(C.host), C.room, C.info && C.info.tex); };   // this server's custom furniture art
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
   C.id = m.id; C.role = m.role; C.info = m.room; applyTex(); blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();

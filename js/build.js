@@ -293,7 +293,7 @@ function renderStrip() {
     el.classList.remove('hidden');
     el.append(
       h('div', { class: 'bh-strip-row' }, h('span', { class: 'bh-label' }, 'Floor'),
-        swatches({ colors: FLOOR_NAMES, kind: 'floor', none: true, value: S.floorChoice, onPick: c => { S.floorChoice = c; } })),
+        swatches({ colors: FLOOR_NAMES.filter(n => !(S.bfloors && S.bfloors.has(n))), kind: 'floor', none: true, value: S.floorChoice, onPick: c => { S.floorChoice = c; } })),
       h('p', { class: 'bh-hint' }, 'Drag over tiles to paint them. Pick the cross to clear the floor.'));
   } else if (S.tool === 'room') {
     el.classList.remove('hidden');
@@ -323,7 +323,7 @@ function renderProps() {
     el.append(head('Room', `${o.w} x ${o.h} tiles`),
       h('label', { class: 'bh-label' }, 'Name'), input,
       h('div', { class: 'bh-label' }, 'Floor'),
-      swatches({ colors: FLOOR_NAMES, kind: 'floor', none: true, value: o.floor, onPick: c => { W.begin(); const b = W.setRoomFloor(o, c); W.touch(); if (b) { sound('error'); toast('You have furniture on top - move it off the floor first.'); refreshPanels(); } } }),
+      swatches({ colors: FLOOR_NAMES.filter(n => !(S.bfloors && S.bfloors.has(n))), kind: 'floor', none: true, value: o.floor, onPick: c => { W.begin(); const b = W.setRoomFloor(o, c); W.touch(); if (b) { sound('error'); toast('You have furniture on top - move it off the floor first.'); refreshPanels(); } } }),
       h('div', { class: 'bh-label' }, 'Walls'),
       swatches({ colors: COLOR_NAMES, none: true, value: o.wall, onPick: c => { W.begin(); W.setRoomWalls(o, c); W.touch(); } }),
       h('div', { class: 'bh-label' }, 'Ceiling'),

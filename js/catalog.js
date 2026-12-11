@@ -30,6 +30,9 @@ export function setOverrides(base, room, manifest) {
   texRev++;
 }
 
+// a world's custom floor art (stored under the pseudo type ~floor); null means use the game's own floor
+export function floorOverride(name) { const o = ovr.get('~floor'); return o && o.c && o.c[name] ? `${o.base}${encodeURIComponent(name)}.svg?v=${o.c[name]}` : null; }
+
 const parseInfo = txt => Object.fromEntries(txt.split(/\r?\n/).map(l => l.match(/^\s*(\w+)\s*=\s*(.*)$/)).filter(Boolean).map(m => [m[1].toLowerCase(), m[2].trim()]));
 
 async function listFolders() {

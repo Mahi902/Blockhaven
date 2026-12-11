@@ -261,7 +261,7 @@ export class Room extends DurableObject {
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
     if (a === 'texmode' || a === 'texset' || a === 'texdel' || a === 'texclear') {   // per-server custom furniture art
-      const ty = String(m.type || ''), d = catalog[ty]; if (!d) return r(false, 'Unknown furniture type');
+      const ty = String(m.type || ''), isF = ty === '~floor', d = isF ? { w: 1, h: 1 } : catalog[ty]; if (!d) return r(false, 'Unknown furniture type');
       meta.tex = meta.tex || {}; const cur = meta.tex[ty] || { on: false, c: {} };
       let msg;
       if (a === 'texmode') { cur.on = !!m.on; msg = ty + (cur.on ? ' uses your custom textures' : ' uses the default textures'); }
@@ -269,7 +269,7 @@ export class Room extends DurableObject {
         const items = (Array.isArray(m.items) ? m.items : []).slice(0, 16); if (!items.length) return r(false, 'Choose an SVG file first');
         let ok = 0; const bad = [];
         for (const it of items) {
-          const co = String((it && it.color) || ''); if (!COLORS.includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
+          const co = String((it && it.color) || ''); if (!(isF ? FLOORS : COLORS).includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
           const v = cleanSvg(it.svg, d); if (v.err) { bad.push(co + ': ' + v.err); continue; }
           this.sql.exec('INSERT OR REPLACE INTO tex (t, c, s) VALUES (?, ?, ?)', ty, co, v.svg); meta.texv = (meta.texv || 0) + 1; cur.c[co] = meta.texv; ok++;
         }
@@ -328,6 +328,14 @@ export class Room extends DurableObject {
       list.push(id); meta.bemotes = list; this.saveMeta(); this.addLog(by, 'ban emote', id);
       for (const o of this.online()) if (o.emote && o.emote.id === id) { o.emote = null; this.posDirty.add(o); }
       this.pushSettings(); return r(true, id + ' is banned. Nobody can use it here.');
+    }
+    if (a === 'banfloor' || a === 'allowfloor') {   // floor textures can be banned like furniture
+      const f = String(m.type || ''); if (!FLOORS.includes(f)) return r(false, 'Unknown floor');
+      const list = (Array.isArray(meta.bfloors) ? meta.bfloors : []).filter(x => x !== f);
+      if (a === 'allowfloor') { meta.bfloors = list; this.saveMeta(); this.addLog(by, 'allow floor', f); this.pushSettings(); return r(true, f + ' floor can be used again'); }
+      list.push(f); meta.bfloors = list; let n = 0;
+      if (m.remove) { for (const [k, v] of [...this.world.floors]) if (v === f) { this.world.floors.delete(k); this.dirty.f.add(k); n++; } this.persistLater(); }
+      this.saveMeta(); this.addLog(by, 'ban floor', f); this.pushSettings(); return r(true, f + ' floor is banned' + (m.remove ? ', ' + n + ' tiles removed (reload the world to see it)' : ''));
     }
     if (a === 'bantype' || a === 'unbantype') {
       const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(catalog, type)) return r(false, 'Unknown furniture');
@@ -489,7 +497,7 @@ export class Room extends DurableObject {
   pub(s) { return { id: s.id, name: s.name, look: s.look, role: s.role, muted: !!s.muted, x: s.x, y: s.y, dir: s.dir, mv: s.mv, seat: s.seat, lock: s.lock, emote: s.emote, np: s.np ? 1 : 0 }; }
   infoOf(admin) {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
-    o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : [];
+    o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
     if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; }
@@ -734,7 +742,7 @@ export class Room extends DurableObject {
     if (d.f && typeof d.f === 'object') {
       for (const [key, v] of Object.entries(d.f)) {
         const mm = /^(\d+),(\d+)$/.exec(key);
-        if (!canBuild || !mm || !W.inBounds(+mm[1], +mm[2]) || (v !== null && !FLOORS.includes(v))) { refuse('f', key); continue; }
+        if (!canBuild || !mm || !W.inBounds(+mm[1], +mm[2]) || (v !== null && !FLOORS.includes(v)) || (v !== null && this.floorBanned(v) && W.floors.get(key) !== v)) { refuse('f', key); continue; }
         if (v === 'water' && W.waterBlocked([[+mm[1], +mm[2]]])) { refuse('f', key); continue; }
         if (v === null) { if (W.floors.delete(key)) { this.dirty.f.add(key); acc.f[key] = null; nacc++; } }
         else if (W.floors.get(key) !== v) { W.floors.set(key, v); this.dirty.f.add(key); acc.f[key] = v; nacc++; }
@@ -745,10 +753,12 @@ export class Room extends DurableObject {
     this.persistLater();
   }
   trim(o) { const r = {}; for (const k of Object.keys(o)) if (Object.keys(o[k]).length) r[k] = o[k]; return r; }
+  floorBanned(f) { return !!(this.meta && Array.isArray(this.meta.bfloors) && this.meta.bfloors.includes(f)); }
   isBanned(t) { return !!(this.meta && Array.isArray(this.meta.banned) && this.meta.banned.includes(t)); }
   allowed(k, c, cur, fix, acc) {
     const W = this.world;
     if ((k === 'i' || k === 'e') && this.isBanned(c.type) && (!cur || cur.type !== c.type)) return false;
+    if (k === 'r' && c.floor && this.floorBanned(c.floor) && (!cur || cur.floor !== c.floor)) return false;
     if (k === 'i') { if (!cur && W.items.size >= this.limits().items) return false; return W.canPlace(c, c.id); }
     if (k === 'e') {
       if (!cur && W.edges.size >= this.limits().edges) return false;
