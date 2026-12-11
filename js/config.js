@@ -30,7 +30,7 @@ export const COLOR_NAMES = [
 ];
 export const FLOOR_NAMES = ['water', ...COLOR_NAMES];   // the floor palette; loadFloors() replaces it with everything found in img/floor (new floor svgs show up without a code change)
 export const FLOOR_COLORS = {};                          // floor name -> a representative colour (minimap, loading placeholder)
-export const FLOOR_REV = 'f2';                           // bump when floor art is redrawn, so cached floors refresh
+export const FLOOR_REV = 'f3';                           // bump when floor art is redrawn, so cached floors refresh
 const FLOOR_DIR = new URL('../img/floor/', import.meta.url).href;
 export async function loadFloors() {
   let names = null, cols = {};
@@ -38,8 +38,8 @@ export async function loadFloors() {
   if (names && names.length) { FLOOR_NAMES.length = 0; FLOOR_NAMES.push(...names); Object.assign(FLOOR_COLORS, cols); }
   // any floor svg added to the folder but missing from index.json still appears (best effort, one request)
   try {
-    const c = JSON.parse(localStorage.getItem('bh_floorapi') || 'null'); let extra = c && Date.now() - c.t < 600000 ? c.n : null;
-    if (!extra) { const r = await fetch('https://api.github.com/repos/Mahi902/Blockhaven/contents/img/floor'); if (r.ok) { const j = await r.json(); extra = Array.isArray(j) ? j.filter(f => /\.svg$/i.test(f.name)).map(f => f.name.slice(0, -4)) : []; localStorage.setItem('bh_floorapi', JSON.stringify({ t: Date.now(), n: extra })); } }
+    const c = JSON.parse(localStorage.getItem('bh_floorapi2') || 'null'); let extra = c && Date.now() - c.t < 600000 ? c.n : null;
+    if (!extra) { const r = await fetch('https://api.github.com/repos/Mahi902/Blockhaven/contents/img/floor'); if (r.ok) { const j = await r.json(); extra = Array.isArray(j) ? j.filter(f => /\.svg$/i.test(f.name)).map(f => f.name.slice(0, -4)) : []; localStorage.setItem('bh_floorapi2', JSON.stringify({ t: Date.now(), n: extra })); } }
     for (const n of extra || []) if (/^[a-z0-9 ]{1,30}$/.test(n) && !FLOOR_NAMES.includes(n)) FLOOR_NAMES.push(n);
   } catch (e) { /* rate limited or offline */ }
 }
