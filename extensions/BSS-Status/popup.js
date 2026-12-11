@@ -32,7 +32,7 @@ async function loadPublic() {
       E('div', { cls: 'stats' }, stat(players(s), 'online'), stat(rooms.length, 'worlds'), stat(s.maxWorlds, 'max worlds')),
       sec('Worlds', rooms.length, true, ...(rooms.length ? rooms.sort((a, b) => b.players - a.players).map(worldRow) : [E('div', { cls: 'mu', textContent: 'No public worlds' })])),
       sec('Server info', null, false, tbl([['Status', s.off ? 'Off' : 'Online'], ['Creator', s.creator], ['Admins', s.admins], ['Version', s.cv], ['Contact', contact]])),
-      E('div', { cls: 'row' }, E('button', { cls: 'g', textContent: 'Open status page', onclick: () => open(base) }), E('button', { cls: 'g', textContent: 'Play', onclick: () => open('https://mahi902.github.io/Blockhaven/play.html') }))
+      E('div', { cls: 'row' }, E('button', { cls: 'g', textContent: 'Mini page', onclick: () => show('pg') }), E('button', { cls: 'g', textContent: 'Play', onclick: () => open('https://mahi902.github.io/Blockhaven/play.html') }))
     );
   } catch (e) { err(el, 'Could not reach that server. Check the address. (' + e.message + ')'); }
 }
@@ -75,14 +75,14 @@ async function loadAdmin() {
         d.ontoggle = () => { if (d.open && !done) { done = true; worldDetail(r.id, box); } }; return d; })),
       sec('Notifications', notes.length, false, E('div', { cls: 'feed' }, ...(notes.length ? notes.slice(0, 60).map(x => E('div', { cls: 'r' },
         E('span', { cls: 'tag', textContent: x.kind || '' }), E('span', { cls: 't', style: 'white-space:normal', textContent: [x.world, x.who, x.text].filter(Boolean).join(' · ') }), E('span', { cls: 'n', textContent: ago(x.t) }))) : [E('div', { cls: 'mu', textContent: 'No events' })]))),
-      E('div', { cls: 'row' }, E('button', { textContent: 'Open full admin panel', onclick: () => open(base) }), E('button', { cls: 'g', textContent: 'Lock', onclick: () => { key = ''; $('#key').value = ''; st.remove('key'); out.replaceChildren(); } }))
+      E('div', { cls: 'row' }, E('button', { textContent: 'Open full admin panel', onclick: () => show('pg') }), E('button', { cls: 'g', textContent: 'Lock', onclick: () => { key = ''; $('#key').value = ''; st.remove('key'); out.replaceChildren(); } }))
     );
   } catch (e) { err(out, /admin key|denied/i.test(e.message) ? 'Wrong admin key' : e.message); }
 }
 
-const show = t => { document.querySelectorAll('#tabs b').forEach(x => x.classList.toggle('on', x.dataset.t === t)); $('#pub').hidden = t !== 'pub'; $('#adm').hidden = t !== 'adm'; };
+const show = t => { document.querySelectorAll('#tabs b').forEach(x => x.classList.toggle('on', x.dataset.t === t)); $('#pub').hidden = t !== 'pub'; $('#adm').hidden = t !== 'adm'; $('#pg').hidden = t !== 'pg'; if (t === 'pg') { const u = base ? base + '/?mini=1' : 'about:blank'; if ($('#fr').src !== u) $('#fr').src = u; } };
 document.querySelectorAll('#tabs b').forEach(b => b.onclick = () => show(b.dataset.t));
-$('#f').onsubmit = e => { e.preventDefault(); const b = norm($('#host').value); if (!b) return; if (b !== base) { status = null; $('#out').replaceChildren(); } base = b; $('#host').value = b; st.set({ host: b }); loadPublic(); };
+$('#f').onsubmit = e => { e.preventDefault(); const b = norm($('#host').value); if (!b) return; if (b !== base) { status = null; $('#out').replaceChildren(); $('#fr').src = 'about:blank'; } base = b; $('#host').value = b; st.set({ host: b }); loadPublic(); };
 $('#af').onsubmit = e => { e.preventDefault(); key = $('#key').value; if (!base) return err($('#out'), 'Enter the server address first'); if (key) loadAdmin(); };
 const init = v => { v = v || {}; if (v.host) { base = v.host; $('#host').value = v.host; loadPublic(); } if (v.key) { key = $('#key').value = v.key; } };
 try { const p = st.get(['host', 'key']); p && p.then ? p.then(init) : null; } catch { st.get(['host', 'key'], init); }
