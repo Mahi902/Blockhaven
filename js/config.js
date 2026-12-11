@@ -28,7 +28,21 @@ export const COLOR_NAMES = [
   'white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow',
   'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink',
 ];
-export const FLOOR_NAMES = ['water', ...COLOR_NAMES];   // the floor palette: Water first, then the 16 colours
+export const FLOOR_NAMES = ['water', ...COLOR_NAMES];   // the floor palette; loadFloors() replaces it with everything found in img/floor (new floor svgs show up without a code change)
+export const FLOOR_COLORS = {};                          // floor name -> a representative colour (minimap, loading placeholder)
+export const FLOOR_REV = 'f2';                           // bump when floor art is redrawn, so cached floors refresh
+const FLOOR_DIR = new URL('../img/floor/', import.meta.url).href;
+export async function loadFloors() {
+  let names = null, cols = {};
+  try { const r = await fetch(FLOOR_DIR + 'index.json?v=' + FLOOR_REV, { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.floors)) { names = j.floors.slice(); cols = j.colors || {}; } } } catch (e) { /* offline: keep the built-in list */ }
+  if (names && names.length) { FLOOR_NAMES.length = 0; FLOOR_NAMES.push(...names); Object.assign(FLOOR_COLORS, cols); }
+  // any floor svg added to the folder but missing from index.json still appears (best effort, one request)
+  try {
+    const c = JSON.parse(localStorage.getItem('bh_floorapi') || 'null'); let extra = c && Date.now() - c.t < 600000 ? c.n : null;
+    if (!extra) { const r = await fetch('https://api.github.com/repos/Mahi902/Blockhaven/contents/img/floor'); if (r.ok) { const j = await r.json(); extra = Array.isArray(j) ? j.filter(f => /\.svg$/i.test(f.name)).map(f => f.name.slice(0, -4)) : []; localStorage.setItem('bh_floorapi', JSON.stringify({ t: Date.now(), n: extra })); } }
+    for (const n of extra || []) if (/^[a-z0-9 ]{1,30}$/.test(n) && !FLOOR_NAMES.includes(n)) FLOOR_NAMES.push(n);
+  } catch (e) { /* rate limited or offline */ }
+}
 export const COLOR_HEX = {
   'water': '#2f8fdc',
   'white': '#f4f4f2', 'light gray': '#c9cdd3', 'gray': '#8b919a', 'black': '#33353c',

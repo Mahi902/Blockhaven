@@ -13,6 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - boot, game loop and top bar
 import { HAIR_STYLES } from './hair.js';
+import { loadFloors } from './config.js';
 import { TILE, PLAYER_KEY, SETTINGS_KEY, SKIN_TONES, HAIR_COLORS, SHIRT_COLORS, PANTS_COLORS, VERSION, GENDERS, BUILDS } from './config.js';
 import * as Wm from './worlds.js';
 import { S } from './state.js';
@@ -266,6 +267,7 @@ async function boot() {
     if (st) { S.settings.clickMove = st.clickMove !== false; if (st.sound === false) setSound(false); }
   } catch (e) { /* ignore */ }
   if (Math.min(window.innerWidth, window.innerHeight) < 600) S.camera.zoom = 0.6;
+  await loadFloors();
   await loadCatalog();
   await loadPlayerTemplates();
   loadCustomCharacters();                    // custom character Easter eggs; resolves in the background

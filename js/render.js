@@ -12,7 +12,7 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - canvas renderer
-import { TILE, COLOR_HEX, VERSION } from './config.js';
+import { TILE, COLOR_HEX, VERSION, FLOOR_REV } from './config.js';
 import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
 import { catalog, getImage, texRev, floorOverride } from './catalog.js';
@@ -66,7 +66,7 @@ function floorImg(name) {
     const img = new Image(); rec = { img, ok: false };
     img.onload = () => { rec.ok = true; };
     if (ov) img.crossOrigin = 'anonymous';
-    img.src = ov || `${FLOOR_BASE}${encodeURIComponent(name)}.svg?v=${VERSION}`;
+    img.src = ov || `${FLOOR_BASE}${encodeURIComponent(name)}.svg?v=${FLOOR_REV}`;
     floorImgs.set(key, rec);
   }
   return rec.ok ? rec.img : null;

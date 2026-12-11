@@ -17,6 +17,7 @@ import { DurableObject } from 'cloudflare:workers';
 import catalog from './catalog.json';
 import { CV } from './version.js';
 import { World, TILE, COLORS, FLOORS, LIMITS, cleanState } from './world.js';
+import { ensureFloors } from './floors.js';
 import { filterChat, cleanWord, MAX_WORDS } from './chatfilter.js';
 import { PROTO, RANKS, rankOf, WEATHER, sha256hex, kidOf, KEY_RE, cleanText, cleanLook, num, Bucket, randomInvite } from './util.js';
 
@@ -48,7 +49,7 @@ function cleanSvg(s, d) {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql;
+    this.sql = ctx.storage.sql; ctx.blockConcurrencyWhile(() => ensureFloors().catch(() => {}));
     this.sess = new Map();                // WebSocket -> session
     this.world = new World(catalog); 
     this.meta = null; this.log = []; this.chat = []; this.chatDirty = false; this.act = []; this.emo = [];
@@ -266,7 +267,7 @@ export class Room extends DurableObject {
       let msg;
       if (a === 'texmode') { cur.on = !!m.on; msg = ty + (cur.on ? ' uses your custom textures' : ' uses the default textures'); }
       else if (a === 'texset') {
-        const items = (Array.isArray(m.items) ? m.items : []).slice(0, 16); if (!items.length) return r(false, 'Choose an SVG file first');
+        const items = (Array.isArray(m.items) ? m.items : []).slice(0, isF ? 64 : 16); if (!items.length) return r(false, 'Choose an SVG file first');
         let ok = 0; const bad = [];
         for (const it of items) {
           const co = String((it && it.color) || ''); if (!(isF ? FLOORS.concat('none') : COLORS).includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
@@ -500,7 +501,7 @@ export class Room extends DurableObject {
     o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
     o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
-    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; }
+    if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; o.floors = FLOORS.slice(); }
     return o;
   }
   grant() { const a = this.meta.nextId; this.meta.nextId += BLOCK; this.saveMeta(); return [a, a + BLOCK]; }
@@ -902,7 +903,7 @@ export class Room extends DurableObject {
   }
   timers() {   // positions go out in batches ten times a second, only while somebody else is there to see them
     const need = this.online().length >= 2;
-    if (need && !this.iv) this.iv = setInterval(() => { try { this.flushPositions(); if (++this.tick % 30 === 0) this.persist(); } catch (e) { console.error(e); } }, 100);
+    if (need && !this.iv) this.iv = setInterval(() => { try { this.flushPositions(); if (++this.tick % 30 === 0) { this.persist(); ensureFloors(); } } catch (e) { console.error(e); } }, 100);
     else if (!need && this.iv) { clearInterval(this.iv); this.iv = 0; }
   }
   schedule() { this.ctx.storage.getAlarm().then(a => { if (!a) this.ctx.storage.setAlarm(Date.now() + 3000); }).catch(() => {}); }

@@ -15,7 +15,7 @@
 // Enabled with ?gl. A transparent 2D canvas stays on top for characters, effects and overlays,
 // and render.js redraws furniture that stands in front of movers, so depth order stays correct.
 import { S } from './state.js';
-import { TILE, COLOR_HEX } from './config.js';
+import { TILE, COLOR_HEX, FLOOR_COLORS } from './config.js';
 import * as W from './world.js';
 import { catalog, getImage } from './catalog.js';
 
@@ -110,7 +110,7 @@ function buildChunk(cx, cy, floorImg) {
     const name = W.world.floors[`${cx * CH + x},${cy * CH + y}`]; if (!name) continue;
     const img = floorImg(name); let s;
     if (img) s = new P.Sprite(tex(img));
-    else { s = new P.Sprite(P.Texture.WHITE); s.tint = parseInt((COLOR_HEX[name] || '#777777').slice(1), 16); r.dirty = true; }   // image still loading: flat colour, retry next frames
+    else { s = new P.Sprite(P.Texture.WHITE); s.tint = parseInt((FLOOR_COLORS[name] || COLOR_HEX[name] || '#777777').slice(1), 16); r.dirty = true; }   // image still loading: flat colour, retry next frames
     s.x = x * TILE; s.y = y * TILE; s.width = s.height = TILE + 0.6; r.c.addChild(s);
   }
   return r;

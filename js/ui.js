@@ -13,7 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - UI helpers built on the game's own CSS (css/game.css).
 // function.js files get these through `api.ui`, so they never need CSS of their own.
-import { COLOR_HEX, COLOR_NAMES, VERSION } from './config.js';
+import { COLOR_HEX, COLOR_NAMES, VERSION, FLOOR_REV } from './config.js';
 import { S } from './state.js';
 import { sound } from './audio.js';
 
@@ -71,7 +71,7 @@ export function swatches({ colors = COLOR_NAMES, value = null, onPick, kind = 'c
   for (const c of items) {
     const el = h('button', { class: `bh-swatch${kind === 'floor' ? ' bh-swatch-tex' : ''}${c === null ? ' bh-swatch-none' : ''}`, type: 'button', title: c === null ? 'None' : String(c) });
     if (c === null) el.appendChild(icon('close'));
-    else if (kind === 'floor') el.style.backgroundImage = `url("${FLOOR_BASE}${encodeURIComponent(c)}.svg")`;
+    else if (kind === 'floor') el.style.backgroundImage = `url("${FLOOR_BASE}${encodeURIComponent(c)}.svg?v=${FLOOR_REV}")`;
     else el.style.background = c.startsWith('#') ? c : (COLOR_HEX[c] || c);
     el.addEventListener('click', () => { sound('click'); mark(c); onPick && onPick(c); });
     els.push([c, el]);

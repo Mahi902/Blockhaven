@@ -17,7 +17,8 @@ import { isInt } from './util.js';
 
 export const TILE = 48;
 export const COLORS = ['white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink'];
-export const FLOORS = ['water', ...COLORS];
+export const FLOORS = ['water', ...COLORS];   // grows by itself: floors.js adds every floor found in the game's img/floor folder
+export function setFloors(names) { const base = ['water', ...COLORS]; FLOORS.length = 0; for (const n of base.concat(names)) if (!FLOORS.includes(n)) FLOORS.push(n); }
 export const LIMITS = { items: 3000, edges: 5000, rooms: 120, stateBytes: 4096 };
 const cellKey = (x, y) => y * 4096 + x;
 

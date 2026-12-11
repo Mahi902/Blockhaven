@@ -12,7 +12,7 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - minimap: the whole plot with every player's position, zoom with +/- / wheel / pinch-free buttons, drag to pan
-import { COLOR_HEX, TILE } from './config.js';
+import { COLOR_HEX, TILE, FLOOR_COLORS } from './config.js';
 import { S } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
@@ -22,7 +22,7 @@ const CW = 320, PPT = 16;               // canvas css width; pixels per tile in 
 let panel, cv, g, base, baseVer = -1, baseAt = 0, raf = 0, open = false, zoom = 1, pan = { x: 0, y: 0 }, drag = null, btn = null;
 
 const hue = s => { let n = 0; for (const ch of String(s)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return n % 360; };
-const floorCol = n => COLOR_HEX[n] || `hsl(${hue(n)},35%,48%)`;
+const floorCol = n => FLOOR_COLORS[n] || COLOR_HEX[n] || `hsl(${hue(n)},35%,48%)`;
 
 function buildBase() {
   const w = W.world.w, hh = W.world.h;

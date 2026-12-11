@@ -593,12 +593,13 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
       [['import', 'Replace world with a file'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
-  var FLOORCOLORS = ['none', 'water'], FLNAME = { none: 'No floor' };
+  var FLNAME = { none: 'No floor' };
+  function floorList(d) { var l = (d && d.info && d.info.floors) || ['water'].concat(['white','light gray','gray','black','brown','red','orange','yellow','lime','green','cyan','light blue','blue','purple','magenta','pink']), o = ['none']; ['water'].concat(l.filter(function (x) { return x !== 'water'; }).sort()).forEach(function (x) { if (l.indexOf(x) >= 0) o.push(x); }); return o; }
   var TEXCOLORS = ['white', 'light gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light blue', 'blue', 'purple', 'magenta', 'pink'];
   function texPanel(d) {
     var ty = S.tex; if (!ty) return '';
     var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
-    var isF = ty === '~floor', cells = (isF ? FLOORCOLORS.concat(TEXCOLORS) : TEXCOLORS).map(function (co) {
+    var isF = ty === '~floor', cells = (isF ? floorList(d) : TEXCOLORS).map(function (co) {
       var v = x.c && x.c[co], cs = esc(co);
       return '<div class="tcell"><div class="tprev" style="background:' + (HEX[co] || '#334155') + '22">' + (v ? '<img alt="" src="/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(ty) + '/' + encodeURIComponent(co) + '.svg?v=' + v + '">' : (isF ? '<img alt="" src="https://mahi902.github.io/Blockhaven/img/' + (co === 'none' ? 'ground' : 'floor/' + encodeURIComponent(co)) + '.svg">' : '<span class="mut">default</span>')) + '</div>' +
         '<div style="font-size:12px"><span class="dot" style="background:' + (HEX[co] || '#2f6b45') + '"></span>' + esc(FLNAME[co] || co) + '</div>' +
@@ -606,7 +607,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     }).join('');
     return '<div class="panel" style="border-color:#38bdf8;margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Texture: ' + (isF ? 'floors' : t) + '</h3><button class="btn sm" data-a="texclose" type="button">Close</button></div>' +
       '<div class="mut" style="margin:6px 0">Default uses the game\'s own art. Custom uses the SVGs you upload here, for every player in THIS world only. Any colour you leave empty keeps the default art. Each SVG must match this piece\'s size and have a viewBox.</div>' +
-      '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (x.on ? '' : ' gold') + '" data-a="texmode" data-t="' + t + '" data-on="0" type="button">Default</button><button class="btn sm' + (x.on ? ' gold' : '') + '" data-a="texmode" data-t="' + t + '" data-on="1" type="button">Custom (' + n + ' of ' + (isF ? 18 : 16) + ')</button>' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (x.on ? '' : ' gold') + '" data-a="texmode" data-t="' + t + '" data-on="0" type="button">Default</button><button class="btn sm' + (x.on ? ' gold' : '') + '" data-a="texmode" data-t="' + t + '" data-on="1" type="button">Custom (' + n + ' of ' + (isF ? floorList(d).length : 16) + ')</button>' +
       '<label class="btn sm blue" style="cursor:pointer;margin:0">Upload several SVGs<input type="file" accept=".svg,image/svg+xml" multiple data-tf="1" data-t="' + t + '" style="display:none"></label>' + (n ? '<button class="btn sm red" data-a="texclear" data-t="' + t + '" type="button">Remove all custom</button>' : '') + '</div>' +
       '<div class="mut" style="margin-bottom:8px">Tip: when uploading several at once, name each file after its colour, for example <b>light blue.svg</b>.</div>' +
       '<div class="tgrid">' + cells + '</div></div>';
@@ -615,7 +616,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var b = d.build, q = S.fq.toLowerCase(), ban = d.info.banned || [], types = b.types, edgeT = b.edgeTypes || {};
     var cat = b.catalog.filter(function (c) { return !q || c.type.toLowerCase().indexOf(q) >= 0; });
     var items = b.itemList.filter(function (i) { return !q || i.type.toLowerCase().indexOf(q) >= 0; });
-    var FL = FLOORCOLORS.concat(TEXCOLORS), fban = d.info.bfloors || [], fx = (d.info.texAll || {})['~floor'] || { on: false, c: {} };
+    var FL = floorList(d), fban = d.info.bfloors || [], fx = (d.info.texAll || {})['~floor'] || { on: false, c: {} };
     var floorsHtml = '<h3>Floors (' + FL.length + ')</h3><div class="panel scroll"><div class="mut" style="margin-bottom:8px">Floor textures: replace the art of any floor for this world, or ban a floor so nobody can lay it. ' + fban.length + ' banned. ' + (fx.on ? 'Custom floors are on.' : '') + '</div><table><tr><th>Floor</th><th>Status</th><th>Actions</th></tr>' + FL.map(function (f) {
       var isb = fban.indexOf(f) >= 0, t = esc(f), cu = fx.c && fx.c[f];
       return '<tr><td><span class="dot" style="background:' + (HEX[f] || '#38bdf8') + '"></span> <b>' + esc(FLNAME[f] || f) + '</b>' + (cu ? ' <span class="badge">custom texture</span>' : '') + '</td><td>' + (isb ? '<span class="badge warn">banned</span>' : '<span class="badge builder">allowed</span>') + '</td><td>' +
@@ -843,7 +844,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       Promise.all(fl.map(function (f) { return new Promise(function (res) {
         var co = one || f.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
         if (ty === '~floor' && /^(no floor|nofloor|no-floor|ground|none)$/.test(co)) co = 'none';
-        if (TEXCOLORS.indexOf(co) < 0 && !(ty === '~floor' && (co === 'water' || co === 'none'))) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
+        if (ty === '~floor' ? floorList(S.d).indexOf(co) < 0 : TEXCOLORS.indexOf(co) < 0) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
         if (f.size > 120000) return res({ skip: f.name + ': too big (max 120 KB)' });
         var rd = new FileReader(); rd.onload = function () { res({ color: co, svg: String(rd.result) }); }; rd.onerror = function () { res({ skip: f.name + ': could not read it' }); }; rd.readAsText(f);
       }); })).then(function (rs) {
