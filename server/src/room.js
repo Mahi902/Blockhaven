@@ -262,7 +262,7 @@ export class Room extends DurableObject {
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
     if (a === 'texmode' || a === 'texset' || a === 'texdel' || a === 'texclear') {   // per-server custom furniture art
-      const ty = String(m.type || ''), isF = ty === '~floor', d = isF ? { w: 1, h: 1 } : catalog[ty]; if (!d) return r(false, 'Unknown furniture type');
+      const ty = String(m.type || ''), isF = ty === '~floor', d = isF ? null : catalog[ty]; if (!isF && !d) return r(false, 'Unknown furniture type');
       meta.tex = meta.tex || {}; const cur = meta.tex[ty] || { on: false, c: {} };
       let msg;
       if (a === 'texmode') { cur.on = !!m.on; msg = ty + (cur.on ? ' uses your custom textures' : ' uses the default textures'); }
