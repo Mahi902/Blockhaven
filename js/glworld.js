@@ -83,6 +83,7 @@ function fit() {
   app.renderer.resolution = V.dpr; app.renderer.resize(V.w, V.h);
 }
 
+let curGround = null;
 function syncWorld(groundImg) {
   const ww = W.world.w * TILE, wh = W.world.h * TILE;
   if (worldKey !== W.world) {
@@ -90,9 +91,9 @@ function syncWorld(groundImg) {
     for (const r of chunks.values()) r.c.destroy({ children: true }); chunks.clear();
     border.clear().lineStyle(4, 0x000000, 0.35).drawRect(0, 0, ww, wh);
   }
-  if (!ground.visible && ready(groundImg)) {
-    const t = tex(groundImg); t.baseTexture.wrapMode = P.WRAP_MODES.REPEAT;
-    ground.texture = t; ground.tileScale.set(0.5); ground.visible = true;
+  if ((!ground.visible || curGround !== groundImg) && ready(groundImg)) {   // the default ground, or this world's custom no-floor texture
+    const t = tex(groundImg); t.baseTexture.wrapMode = P.WRAP_MODES.REPEAT; curGround = groundImg;
+    ground.texture = t; ground.tileScale.set(TILE / (groundImg.naturalWidth || 96)); ground.visible = true;
   }
   ground.width = ww; ground.height = wh;
   const v = W.floorVersion();

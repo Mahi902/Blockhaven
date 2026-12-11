@@ -468,7 +468,7 @@ export function render() {
   mark('grid');
   const SS = staticSet();
   const ex0 = S.camera.x - V.w / 2 / z - 24, ey0 = S.camera.y - V.h / 2 / z - 24, ex1 = S.camera.x + V.w / 2 / z + 24, ey1 = S.camera.y + V.h / 2 / z + 24;
-  if (S.gl) { try { glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, ey0, ex1, ey1); } catch (err) { S.gl = false; glFatal(err && err.message || err); } }
+  if (S.gl) { try { glFrame(SS, (floorOverride('none') && floorImg('none')) || groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, ey0, ex1, ey1); } catch (err) { S.gl = false; glFatal(err && err.message || err); } }
   for (const E of SS.edges) { if (!edgeOpen(E.e)) continue;   // open doors are drawn live; everything else is a WebGL sprite
     if (E.x + E.r < ex0 || E.x - E.r > ex1 || E.y + E.r < ey0 || E.y - E.r > ey1) continue; drawEdge(c, E.e); }
   mark('edges');

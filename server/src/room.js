@@ -269,7 +269,7 @@ export class Room extends DurableObject {
         const items = (Array.isArray(m.items) ? m.items : []).slice(0, 16); if (!items.length) return r(false, 'Choose an SVG file first');
         let ok = 0; const bad = [];
         for (const it of items) {
-          const co = String((it && it.color) || ''); if (!(isF ? FLOORS : COLORS).includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
+          const co = String((it && it.color) || ''); if (!(isF ? FLOORS.concat('none') : COLORS).includes(co)) { bad.push((co || '?') + ': unknown colour'); continue; }
           const v = cleanSvg(it.svg, d); if (v.err) { bad.push(co + ': ' + v.err); continue; }
           this.sql.exec('INSERT OR REPLACE INTO tex (t, c, s) VALUES (?, ?, ?)', ty, co, v.svg); meta.texv = (meta.texv || 0) + 1; cur.c[co] = meta.texv; ok++;
         }
