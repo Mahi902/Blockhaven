@@ -46,6 +46,7 @@ function rooms() {   // cells of rooms that have a roof: only those are sheltere
 }
 const shelteredCell = (cx, cy) => rooms().has(cx + ',' + cy);
 const anyRoomCell = (cx, cy) => { rooms(); return anyRoom.has(cx + ',' + cy); };
+const groundAt = (cx, cy) => { const f = W.world.floors[cx + ',' + cy]; return f || (cx >= 0 && cy >= 0 && cx < W.world.w && cy < W.world.h ? 'ground' : null); };   // no floor set still counts as a floor (bare ground), as long as it is inside the world
 const sheltered = (x, y) => shelteredCell(Math.floor(x / TILE), Math.floor(y / TILE));
 export const isSheltered = e => !!e && sheltered(e.x, e.y);
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -161,7 +162,7 @@ function pileAt(cx, cy) {
   const px = cx - wind.ox, py = cy - wind.oy, h = pileHash(px, py);
   if (h > 0.3 * leaf) return null;
   if (gone.has(px + ',' + py)) return null;
-  const f = W.world.floors[cx + ',' + cy]; if (!f || f === 'water' || shelteredCell(cx, cy)) return null;
+  const f = groundAt(cx, cy); if (!f || f === 'water' || shelteredCell(cx, cy)) return null;
   return { px, py, h };
 }
 function scatter(e) {
@@ -180,7 +181,7 @@ function stamp(e) {
   const dx = e.x - (e._fx ?? e.x), dy = e.y - (e._fy ?? e.y);
   if (e._fx === undefined) { e._fx = e.x; e._fy = e.y; return; }
   if (Math.hypot(dx, dy) < 15) return;
-  const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE), fl = W.world.floors[cx + ',' + cy];
+  const cx = Math.floor(e.x / TILE), cy = Math.floor(e.y / TILE), fl = groundAt(cx, cy);
   const a = Math.atan2(dy, dx);
   e._fx = e.x; e._fy = e.y; e._fs = !e._fs;
   if (!fl || fl === 'water' || sheltered(e.x, e.y) || snow < 0.3 || litPoint(e.x, e.y)) return;
@@ -232,7 +233,7 @@ export function drawGround(g, x0, y0, x1, y1) {
   if (!snow && !ice && !leaf) return;
   const fl = W.world.floors, rc = rooms();
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-    const name = fl[cx + ',' + cy]; if (!name) continue;
+    const name = groundAt(cx, cy); if (!name) continue;
     const px = cx * TILE, py = cy * TILE, h = hash(cx, cy);
     if (leaf && name !== 'water') {
       const pl = pileAt(cx, cy);
@@ -279,7 +280,7 @@ export function drawGround2D(c, x0, y0, x1, y1) {
   const cx0 = Math.max(0, Math.floor(x0 / TILE)), cy0 = Math.max(0, Math.floor(y0 / TILE)), cx1 = Math.floor(x1 / TILE), cy1 = Math.floor(y1 / TILE);
   const fl = W.world.floors, rc = rooms();
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-    const name = fl[cx + ',' + cy]; if (!name) continue;
+    const name = groundAt(cx, cy); if (!name) continue;
     if (name === 'water') { if (ice && !rc.has(cx + ',' + cy) && !litCell(cx, cy)) { c.fillStyle = `rgba(207,234,255,${0.78 * ice})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); } continue; }
     if (snow && !rc.has(cx + ',' + cy) && !litCell(cx, cy)) { c.fillStyle = `rgba(236,244,252,${0.92 * snow})`; c.fillRect(cx * TILE, cy * TILE, TILE, TILE); }
   }
