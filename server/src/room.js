@@ -466,7 +466,7 @@ export class Room extends DurableObject {
     const W = this.world, cat = {}; for (const [k, d] of Object.entries(catalog)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
     const floors = {}; for (const [k, v] of W.floors) floors[k] = v;
     return { w: W.w, h: W.h, cat, floors, rooms: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor })),
-      items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather, spawn: this.spawnOf() };
+      items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather, spawn: this.spawnOf(), dspawn: this.spawnOf() ? null : W.nearestFree(W.w >> 1, W.h >> 1) };
   }
   async adminLive() {
     if (!this.meta) return null;
