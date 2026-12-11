@@ -1,9 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head><body>
-<form id="f"><input id="host" placeholder="your-server.workers.dev" autocomplete="off" spellcheck="false"><button>Go</button></form>
-<div id="tabs"><b data-t="pub" class="on">Public</b><b data-t="adm">Admin</b><b data-t="pg">Page</b></div>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BSS Status</title><link rel="stylesheet" href="popup.css"></head><body>
+<form id="f"><input id="host" type="text" inputmode="url" placeholder="your-server.workers.dev" aria-label="Server address" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Go</button></form>
+<div id="tabs" role="tablist"><button type="button" role="tab" data-t="pub" class="on">Public</button><button type="button" role="tab" data-t="adm">Admin</button><button type="button" role="tab" data-t="pg">Page</button></div>
 <div id="pub"><div class="mu c">Enter a BSS server address</div></div>
 <div id="adm" hidden>
- <form id="af"><input id="key" type="password" placeholder="Admin key"><button>Unlock</button></form>
+ <form id="af"><input id="key" type="password" placeholder="Admin key" aria-label="Admin key" autocomplete="off"><button>Unlock</button></form>
  <div id="out"></div>
 </div>
 <div id="pg" hidden><iframe id="fr" title="Server page"></iframe></div>

@@ -20,7 +20,7 @@ const worldRow = r => E('div', { cls: 'r' }, r.icon ? E('img', { src: base + r.i
   E('span', { cls: 't', title: r.desc || '', textContent: (r.locked ? '🔒 ' : '') + r.name }), E('span', { cls: 'n', textContent: (r.players || 0) + '/' + r.max }));
 
 async function loadPublic() {
-  const el = $('#pub'); el.replaceChildren(E('div', { cls: 'mu c', textContent: 'Loading…' }));
+  const el = $('#pub'); el.replaceChildren(E('div', { cls: 'mu c' }, E('i', { cls: 'sp' }), 'Loading…'));
   try {
     status = await get('/api/status');
     const s = status, rooms = s.rooms || [], nt = noteText(s.note), ct = s.contact || {};
@@ -38,13 +38,13 @@ async function loadPublic() {
 }
 
 async function worldDetail(id, box) {
-  box.replaceChildren(E('div', { cls: 'mu', textContent: 'Loading…' }));
+  box.replaceChildren(E('div', { cls: 'mu c' }, E('i', { cls: 'sp' }), 'Loading…'));
   try {
     const d = await adm({ action: 'world', id }), i = d.info || {}, mem = d.members || [], role = r => mem.filter(m => m.role === r).length;
     const online = mem.filter(m => m.on || m.online).map(m => m.name);
     box.replaceChildren(
       tbl([['ID', id], ['Owner', i.owner], ['Players', (i.players ?? '-') + '/' + (i.max ?? '-')], ['Public', i.public ?? i.pub], ['Frozen', i.frozen ? 'yes' : null], ['Whitelist', i.wl ? 'on' : null],
-        ['Online', online], ['Members', mem.length + ' (' + role('owner') + ' owner · ' + role('admin') + ' admin · ' + role('mod') + ' mod · ' + role('builder') + ' builder)'], ['Bans', (d.bans || []).length]]),
+        ['Online', online], ['Members', mem.length + (mem.length ? ' (' + ['owner', 'admin', 'mod', 'builder'].filter(k => role(k)).map(k => role(k) + ' ' + k).join(' · ') + ')' : '')], ['Bans', (d.bans || []).length]]),
       (d.chat || []).length ? sec('Recent chat', d.chat.length, false, E('div', { cls: 'feed' }, ...d.chat.slice(-30).reverse().map(c =>
         E('div', { cls: 'r' }, E('span', { cls: 't', style: 'white-space:normal', textContent: (c.name || c.who || '?') + ': ' + (c.text || c.msg || '') }), E('span', { cls: 'n', textContent: ago(c.t) }))))) : null,
       (d.bans || []).length ? sec('Bans', d.bans.length, false, ...d.bans.slice(0, 20).map(b => E('div', { cls: 'r' }, E('span', { cls: 't', textContent: b.name + (b.why ? ' — ' + b.why : '') }), E('span', { cls: 'n', textContent: ago(b.at) })))) : null
@@ -53,7 +53,7 @@ async function worldDetail(id, box) {
 }
 
 async function loadAdmin() {
-  const out = $('#out'); out.replaceChildren(E('div', { cls: 'mu c', textContent: 'Checking key…' }));
+  const out = $('#out'); out.replaceChildren(E('div', { cls: 'mu c' }, E('i', { cls: 'sp' }), 'Checking key…'));
   try {
     const [n] = await Promise.all([adm({ action: 'notes' }), status ? 0 : get('/api/status').then(s => status = s)]);
     st.set({ key });
@@ -80,8 +80,8 @@ async function loadAdmin() {
   } catch (e) { err(out, /admin key|denied/i.test(e.message) ? 'Wrong admin key' : e.message); }
 }
 
-const show = t => { document.querySelectorAll('#tabs b').forEach(x => x.classList.toggle('on', x.dataset.t === t)); $('#pub').hidden = t !== 'pub'; $('#adm').hidden = t !== 'adm'; $('#pg').hidden = t !== 'pg'; if (t === 'pg') { const u = base ? base + '/?mini=1' : 'about:blank'; if ($('#fr').src !== u) $('#fr').src = u; } };
-document.querySelectorAll('#tabs b').forEach(b => b.onclick = () => show(b.dataset.t));
+const show = t => { document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); $('#pub').hidden = t !== 'pub'; $('#adm').hidden = t !== 'adm'; $('#pg').hidden = t !== 'pg'; if (t === 'pg') { const u = base ? base + '/?mini=1' : 'about:blank'; if ($('#fr').src !== u) $('#fr').src = u; } };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
 $('#f').onsubmit = e => { e.preventDefault(); const b = norm($('#host').value); if (!b) return; if (b !== base) { status = null; $('#out').replaceChildren(); $('#fr').src = 'about:blank'; } base = b; $('#host').value = b; st.set({ host: b }); loadPublic(); };
 $('#af').onsubmit = e => { e.preventDefault(); key = $('#key').value; if (!base) return err($('#out'), 'Enter the server address first'); if (key) loadAdmin(); };
 const init = v => { v = v || {}; if (v.host) { base = v.host; $('#host').value = v.host; loadPublic(); } if (v.key) { key = $('#key').value = v.key; } };
