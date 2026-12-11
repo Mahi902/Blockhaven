@@ -678,8 +678,8 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
 
   // ---------- live map ----------
   function tMap() {
-    return '<div class="row" style="margin-bottom:8px"><span class="mut"><b id="mcount">Loading map...</b></span><label class="mut">Zoom <input type="range" id="mzoom" min="6" max="40" value="14"></label><label class="mut"><input type="checkbox" id="mnames" checked> names</label><label class="mut"><input type="checkbox" id="mgrid"> grid</label><span class="mut">Click a player or furniture.</span></div>' +
-      '<div class="panel" style="overflow:auto;max-height:68vh;padding:6px"><canvas id="mapcv" style="display:block"></canvas></div><div id="mpick"></div>';
+    return '<div class="row" style="margin-bottom:8px"><span class="mut"><b id="mcount">Loading map...</b></span><label class="mut">Zoom <input type="range" id="mzoom" min="6" max="48" value="14"></label><label class="mut"><input type="checkbox" id="mnames" checked> names</label><label class="mut"><input type="checkbox" id="mgrid"> grid</label><span class="mut">Click a player or furniture.</span></div>' +
+      '<div class="panel" id="mapbox" style="overflow:auto;max-height:72vh;padding:0;background:#020617;border-radius:14px;touch-action:pan-x pan-y"><canvas id="mapcv" style="display:block;margin:auto;cursor:grab"></canvas></div><div class="mut" style="margin-top:6px;font-size:12px">Drag to move, scroll to zoom. <span style="color:#f59e0b">&#9679;</span> owner <span style="color:#c084fc">&#9679;</span> admin <span style="color:#38bdf8">&#9679;</span> mod <span style="color:#4ade80">&#9679;</span> player &middot; <span style="color:#f59e0b">&#9473;</span> door <span style="color:#7dd3fc">&#9473;</span> window</div><div id="mpick"></div>';
   }
   function startMap() {
     stopMap(); M.pick = null; var id = S.sel;
@@ -690,37 +690,66 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     M.t1 = setInterval(loadLive, 1000); M.t2 = setInterval(loadMap, 6000);
   }
   function foot(D, type, rot) { var c = D.cat[type] || [1, 1]; return rot % 2 === 1 ? [c[1], c[0]] : [c[0], c[1]]; }
+  // ---- map art: the game's own floor / furniture SVGs (or this world's custom ones), cached and redrawn as they arrive
+  var MIMG = {}, MRAF = 0, GAME = 'https://mahi902.github.io/Blockhaven/';
+  function mapRedraw() { if (!MRAF) MRAF = requestAnimationFrame(function () { MRAF = 0; drawMap(); }); }
+  function mimg(u) { var r = MIMG[u]; if (!r) { r = MIMG[u] = { ok: false, im: new Image() }; r.im.crossOrigin = 'anonymous'; r.im.onload = function () { r.ok = true; mapRedraw(); }; r.im.onerror = function () { r.bad = true; }; r.im.src = u; } return r.ok ? r.im : null; }
+  function customTex(t, c) { var x = S.d && S.d.info && (S.d.info.texAll || {})[t]; return x && x.on && x.c && x.c[c] ? '/tex/' + encodeURIComponent(S.sel) + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(c) + '.svg?v=' + x.c[c] : null; }
+  function floorArt(f) { return mimg(customTex('~floor', f) || GAME + 'img/floor/' + encodeURIComponent(f) + '.svg'); }
+  function groundArt() { return mimg(customTex('~floor', 'none') || GAME + 'img/ground.svg'); }
+  function itemArt(t, c) { return mimg(customTex(t, c) || GAME + 'furniture/' + encodeURIComponent(t) + '/' + encodeURIComponent(c) + '.svg'); }
   function drawMap() {
     var cv = $('mapcv'), D = M.data; if (!cv || !D) return;
-    var T = M.zoom || 14, ctx = cv.getContext('2d'), names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked;
-    cv.width = D.w * T; cv.height = D.h * T;
-    ctx.fillStyle = D.night ? '#0b1220' : '#1e293b'; ctx.fillRect(0, 0, cv.width, cv.height);
-    D.rooms.forEach(function (r) { if (r.floor) { ctx.fillStyle = HEX[r.floor] || '#334155'; ctx.globalAlpha = 0.55; ctx.fillRect(r.x * T, r.y * T, r.w * T, r.h * T); ctx.globalAlpha = 1; } });
-    Object.keys(D.floors).forEach(function (k) { var p = k.split(','); ctx.fillStyle = HEX[D.floors[k]] || '#334155'; ctx.fillRect(p[0] * T, p[1] * T, T, T); });
-    if (grid) { ctx.strokeStyle = 'rgba(148,163,184,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (var x = 0; x <= D.w; x++) { ctx.moveTo(x * T + .5, 0); ctx.lineTo(x * T + .5, D.h * T); } for (var y = 0; y <= D.h; y++) { ctx.moveTo(0, y * T + .5); ctx.lineTo(D.w * T, y * T + .5); } ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(253,224,71,.55)'; ctx.lineWidth = 2; ctx.fillStyle = '#fde047'; ctx.font = '600 ' + Math.max(9, Math.min(13, T * .8)) + 'px Fredoka,sans-serif'; ctx.textBaseline = 'top';
-    D.rooms.forEach(function (r) { ctx.strokeRect(r.x * T + 1, r.y * T + 1, r.w * T - 2, r.h * T - 2); if (names && T >= 10) ctx.fillText(r.name, r.x * T + 4, r.y * T + 3); });
+    var T = M.zoom || 14, dpr = Math.min(2, window.devicePixelRatio || 1), names = $('mnames') && $('mnames').checked, grid = $('mgrid') && $('mgrid').checked;
+    var W2 = D.w * T, H2 = D.h * T; if (cv.width !== Math.round(W2 * dpr) || cv.height !== Math.round(H2 * dpr)) { cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr); cv.style.width = W2 + 'px'; cv.style.height = H2 + 'px'; }
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = T < 24; ctx.clearRect(0, 0, W2, H2);
+    // ground: the world's no-floor texture, tiled
+    var g = groundArt(), x, y;
+    if (g) { for (y = 0; y < D.h; y++) for (x = 0; x < D.w; x++) ctx.drawImage(g, x * T, y * T, T, T); } else { ctx.fillStyle = '#2f6b45'; ctx.fillRect(0, 0, W2, H2); }
+    // floors (room floors first, then single tiles on top)
+    function tileF(f, tx, ty) { var im = f === 'water' ? floorArt('water') : floorArt(f); if (im) ctx.drawImage(im, tx * T, ty * T, T, T); else { ctx.fillStyle = HEX[f] || '#64748b'; ctx.fillRect(tx * T, ty * T, T, T); } }
+    D.rooms.forEach(function (r) { if (!r.floor) return; for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) tileF(r.floor, xx, yy); });
+    Object.keys(D.floors).forEach(function (k) { var p = k.split(','); tileF(D.floors[k], +p[0], +p[1]); });
+    if (grid) { ctx.strokeStyle = 'rgba(2,6,23,.22)'; ctx.lineWidth = 1; ctx.beginPath(); for (x = 0; x <= D.w; x++) { ctx.moveTo(x * T + .5, 0); ctx.lineTo(x * T + .5, H2); } for (y = 0; y <= D.h; y++) { ctx.moveTo(0, y * T + .5); ctx.lineTo(W2, y * T + .5); } ctx.stroke(); }
+    // furniture sprites (rotated like in the game); a coloured block until the art loads
     D.items.forEach(function (it) {
-      var f = foot(D, it[1], it[4]); ctx.fillStyle = HEX[it[5]] || '#94a3b8'; ctx.fillRect(it[2] * T + 1, it[3] * T + 1, f[0] * T - 2, f[1] * T - 2);
-      ctx.strokeStyle = 'rgba(2,6,23,.75)'; ctx.lineWidth = 1; ctx.strokeRect(it[2] * T + 1.5, it[3] * T + 1.5, f[0] * T - 3, f[1] * T - 3);
-      if (M.pick && M.pick.kind === 'i' && M.pick.id === it[0]) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.strokeRect(it[2] * T + 1, it[3] * T + 1, f[0] * T - 2, f[1] * T - 2); }
-      if (T >= 16) { ctx.fillStyle = 'rgba(2,6,23,.85)'; ctx.font = '600 ' + Math.max(8, T * .45) + 'px Plus Jakarta Sans,sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(it[1].slice(0, Math.max(2, Math.floor(f[0] * 3))), it[2] * T + 3, it[3] * T + T / 2); }
+      var f = foot(D, it[1], it[4]), px = it[2] * T, py = it[3] * T, w = f[0] * T, h = f[1] * T, im = itemArt(it[1], it[5]), rot = (it[4] || 0) % 4;
+      if (im) { ctx.save(); ctx.translate(px + w / 2, py + h / 2); ctx.rotate(rot * Math.PI / 2); var uw = rot % 2 ? h : w, uh = rot % 2 ? w : h; ctx.drawImage(im, -uw / 2, -uh / 2, uw, uh); ctx.restore(); }
+      else { ctx.fillStyle = HEX[it[5]] || '#94a3b8'; ctx.globalAlpha = .85; ctx.fillRect(px + 2, py + 2, w - 4, h - 4); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(2,6,23,.6)'; ctx.lineWidth = 1; ctx.strokeRect(px + 2.5, py + 2.5, w - 5, h - 5); }
+      if (M.pick && M.pick.kind === 'i' && M.pick.id === it[0]) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.strokeRect(px + 1.5, py + 1.5, w - 3, h - 3); ctx.setLineDash([]); }
     });
+    // walls, doors, windows: dark outline under a light core so they read on any floor
     ctx.lineCap = 'round';
     D.edges.forEach(function (e) {
-      var t = e[1].toLowerCase(); ctx.strokeStyle = t.indexOf('door') >= 0 ? '#d97706' : t.indexOf('window') >= 0 ? '#7dd3fc' : '#e2e8f0'; ctx.lineWidth = Math.max(2, T / 6);
-      ctx.beginPath(); if (e[2] === 'h') { ctx.moveTo(e[3] * T, e[4] * T); ctx.lineTo((e[3] + 1) * T, e[4] * T); } else { ctx.moveTo(e[3] * T, e[4] * T); ctx.lineTo(e[3] * T, (e[4] + 1) * T); } ctx.stroke();
+      var t = e[1].toLowerCase(), col = t.indexOf('door') >= 0 ? '#f59e0b' : t.indexOf('window') >= 0 ? '#7dd3fc' : '#f1f5f9', x1 = e[3] * T, y1 = e[4] * T, x2 = e[2] === 'h' ? x1 + T : x1, y2 = e[2] === 'h' ? y1 : y1 + T, lw = Math.max(3, T / 5);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = 'rgba(2,6,23,.85)'; ctx.lineWidth = lw + 3; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
     });
+    // room labels
+    if (names && T >= 8) D.rooms.forEach(function (r) { if (!r.name) return; ctx.font = '700 ' + Math.max(10, Math.min(15, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var cx = (r.x + r.w / 2) * T, cy = (r.y + r.h / 2) * T, tw = ctx.measureText(r.name).width + 12; ctx.fillStyle = 'rgba(2,6,23,.6)'; ctx.fillRect(cx - tw / 2, cy - 10, tw, 20); ctx.fillStyle = '#fde047'; ctx.fillText(r.name, cx, cy + 1); ctx.textAlign = 'left'; });
+    // spawn
+    if (D.spawn) { var sx2 = (D.spawn.x + .5) * T, sy2 = (D.spawn.y + .5) * T, sr = Math.max(6, T * .42); ctx.beginPath(); ctx.arc(sx2, sy2, sr, 0, 6.2832); ctx.fillStyle = 'rgba(253,224,71,.25)'; ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#fde047'; ctx.font = '700 ' + Math.max(9, Math.min(14, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', sx2, sy2 + 1); ctx.textAlign = 'left'; }
+    // players: role-coloured pins with a shadow and name tag
     M.live.forEach(function (p) {
-      if (p.np) return; var cx = p.x * T, cy = p.y * T, rad = Math.max(4, T * .3);
-      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.2832); ctx.fillStyle = p.role === 'owner' ? '#f59e0b' : p.role === 'admin' ? '#c084fc' : p.role === 'mod' ? '#38bdf8' : '#4ade80'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = (M.pick && M.pick.kind === 'p' && M.pick.k === p.k) ? '#fde047' : '#020617'; ctx.stroke();
-      if (names) { ctx.font = '700 ' + Math.max(10, Math.min(13, T * .8)) + 'px Fredoka,sans-serif'; ctx.textBaseline = 'bottom'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#020617'; var lab = p.name + (p.emote ? '  [' + p.emote + (p.emoteWith ? ' + ' + p.emoteWith : '') + ']' : ''); ctx.strokeText(lab, cx, cy - rad - 2); ctx.fillStyle = p.emote ? '#f9a8d4' : '#fff'; ctx.fillText(lab, cx, cy - rad - 2); ctx.textAlign = 'left'; }
+      if (p.np) return; var cx = p.x * T, cy = p.y * T, rad = Math.max(5, T * .32), sel = M.pick && M.pick.kind === 'p' && M.pick.k === p.k;
+      ctx.beginPath(); ctx.ellipse(cx, cy + rad * .9, rad * .9, rad * .35, 0, 0, 6.2832); ctx.fillStyle = 'rgba(2,6,23,.35)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.2832); ctx.fillStyle = p.role === 'owner' ? '#f59e0b' : p.role === 'admin' ? '#c084fc' : p.role === 'mod' ? '#38bdf8' : '#4ade80'; ctx.fill(); ctx.lineWidth = sel ? 3 : 2; ctx.strokeStyle = sel ? '#fde047' : '#020617'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx - rad * .3, cy - rad * .3, rad * .3, 0, 6.2832); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fill();
+      if (names) { ctx.font = '700 ' + Math.max(11, Math.min(14, T * .8)) + 'px Fredoka,sans-serif'; ctx.textBaseline = 'bottom'; ctx.textAlign = 'center'; var lab = p.name + (p.emote ? '  [' + p.emote + (p.emoteWith ? ' + ' + p.emoteWith : '') + ']' : ''), tw = ctx.measureText(lab).width + 10, ly = cy - rad - 4; ctx.fillStyle = 'rgba(2,6,23,.75)'; ctx.fillRect(cx - tw / 2, ly - 17, tw, 18); ctx.fillStyle = p.emote ? '#f9a8d4' : '#fff'; ctx.fillText(lab, cx, ly); ctx.textAlign = 'left'; }
     });
-    if (D.spawn) { var sx2 = (D.spawn.x + .5) * T, sy2 = (D.spawn.y + .5) * T; ctx.beginPath(); ctx.arc(sx2, sy2, Math.max(5, T * .42), 0, 6.2832); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#fde047'; ctx.font = '700 ' + Math.max(9, Math.min(13, T * .7)) + 'px Fredoka,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', sx2, sy2); ctx.textAlign = 'left'; }
+    if (D.night) { ctx.fillStyle = 'rgba(15,23,42,.35)'; ctx.fillRect(0, 0, W2, H2); }
     var n = M.live.filter(function (p) { return !p.np; }).length; if ($('mcount')) $('mcount').textContent = D.w + 'x' + D.h + ' tiles, ' + D.items.length + ' furniture, ' + n + ' player' + (n === 1 ? '' : 's') + ' live, ' + (D.night ? 'night' : 'day') + ', ' + D.weather;
   }
+  // drag to pan, wheel / pinch-free zoom around the cursor; a drag never counts as a click
+  function mapZoom(nz, ax, ay) {
+    var box = $('mapbox'); nz = Math.max(6, Math.min(48, Math.round(nz))); var oz = M.zoom || 14; if (nz === oz || !box) return;
+    var wx = (box.scrollLeft + ax) / oz, wy = (box.scrollTop + ay) / oz; M.zoom = nz; if ($('mzoom')) $('mzoom').value = nz; drawMap(); box.scrollLeft = wx * nz - ax; box.scrollTop = wy * nz - ay;
+  }
+  document.addEventListener('wheel', function (e) { var box = e.target.closest && e.target.closest('#mapbox'); if (!box) return; e.preventDefault(); var r = box.getBoundingClientRect(); mapZoom((M.zoom || 14) * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  document.addEventListener('pointerdown', function (e) { if (e.target.id !== 'mapcv' || e.button !== 0 || e.pointerType === 'touch') return; var box = $('mapbox'); M.drag = { x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, moved: false }; });
+  document.addEventListener('pointermove', function (e) { var d = M.drag; if (!d) return; var dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; $('mapcv').style.cursor = 'grabbing'; } if (d.moved) { var box = $('mapbox'); box.scrollLeft = d.sl - dx; box.scrollTop = d.st - dy; } });
+  document.addEventListener('pointerup', function () { var d = M.drag; if (!d) return; setTimeout(function () { M.drag = null; }, 0); if (d.moved && $('mapcv')) $('mapcv').style.cursor = M.tp ? 'crosshair' : ''; });
   function mapClick(e) {
-    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, tx = (e.clientX - rc.left) * (cv.width / rc.width) / T, ty = (e.clientY - rc.top) * (cv.height / rc.height) / T, hit = null, best = 1.1;
+    var cv = $('mapcv'), D = M.data; if (!cv || !D) return; if (M.drag && M.drag.moved) return; var rc = cv.getBoundingClientRect(), T = M.zoom || 14, tx = (e.clientX - rc.left) * (D.w / rc.width), ty = (e.clientY - rc.top) * (D.h / rc.height), hit = null, best = 1.1;
     if (M.tp) { var tk = M.tp; M.tp = null; cv.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return act({ a: 'tp', k: tk, x: Math.floor(tx), y: Math.floor(ty) }); }
     M.live.forEach(function (p) { if (p.np) return; var dd = Math.hypot(p.x - tx, p.y - ty); if (dd < best) { best = dd; hit = { kind: 'p', k: p.k, p: p }; } });
     if (!hit) D.items.forEach(function (it) { var f = foot(D, it[1], it[4]); if (tx >= it[2] && tx < it[2] + f[0] && ty >= it[3] && ty < it[3] + f[1]) hit = { kind: 'i', id: it[0], it: it }; });
