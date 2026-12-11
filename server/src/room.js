@@ -169,13 +169,37 @@ export class Room extends DurableObject {
   /** Global admin search: everything in this world that matches q (already lowercase). */
   async adminSearch(q) {
     if (!this.meta) return [];
-    const hits = [], has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0, add = (kind, tab, text, sub) => { if (hits.length < 30) hits.push({ kind, tab, text: String(text).slice(0, 120), sub: sub ? String(sub).slice(0, 120) : '' }); };
-    for (const r of this.sql.exec('SELECT name, role, kh FROM members ORDER BY seen DESC LIMIT 500')) if (has(r.name)) add('Player', 'players', r.name, r.kh === this.meta.owner ? 'owner' : r.role);
-    for (const r of this.sql.exec('SELECT name, why FROM bans LIMIT 200')) if (has(r.name) || has(r.why)) add('Ban', 'players', r.name, r.why);
+    const hits = [], seenK = new Set(), SKIP = /^(kh|okh|owner|invite|ip|iph|key|token|secret|hash|pw|pass|password|b|nextId)$/i;
+    const add = (kind, tab, text, sub) => { text = String(text == null ? '' : text); if (hits.length >= 400) return; const k = kind + '|' + tab + '|' + text + '|' + sub; if (seenK.has(k)) return; seenK.add(k); hits.push({ kind, tab, text: text.slice(0, 160), sub: sub ? String(sub).slice(0, 160) : '' }); };
+    const has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0;
+    // walks any value (so new fields and new features are found automatically) and reports every text that contains q
+    const walk = (v, kind, tab, path, depth) => {
+      if (hits.length >= 400 || depth > 6 || v == null) return;
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') { const t = String(v); if (t.length < 4000 && has(t)) add(kind, tab, t, path); return; }
+      if (Array.isArray(v)) { for (let i = 0; i < v.length && i < 5000; i++) walk(v[i], kind, tab, path, depth + 1); return; }
+      if (typeof v === 'object') for (const k of Object.keys(v)) { if (SKIP.test(k)) continue; if (has(k)) add(kind, tab, k, path); walk(v[k], kind, tab, (path ? path + ' / ' : '') + k, depth + 1); }
+    };
+    const tabOf = t => /^(members|bans)$/.test(t) ? 'players' : t === 'tex' || t === 'flr' || t === 'ent' ? 'world' : 'settings';
+    try {
+      for (const t of this.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name<>'music'")) {
+        const tn = String(t.name); if (!/^[a-z_]+$/i.test(tn)) continue;
+        for (const row of this.sql.exec('SELECT * FROM "' + tn + '" LIMIT 5000')) {
+          const o = {}; for (const k of Object.keys(row)) { const v = row[k]; if (v instanceof ArrayBuffer || (v && v.byteLength != null)) continue; o[k] = v; }
+          if (tn === 'members') { if (has(o.name) || has(o.role)) add('Player', 'players', o.name, row.kh === this.meta.owner ? 'owner' : o.role); continue; }
+          if (tn === 'bans') { if (has(o.name) || has(o.why) || has(o.by)) add('Ban', 'players', o.name, o.why); continue; }
+          if (tn === 'kv' && /^(meta|log|chat|act)$/.test(String(o.k))) continue;
+          if (tn === 'ent') { let j = null; try { j = JSON.parse(o.v); } catch (e) { j = o.v; } walk(j, 'Data', 'world', o.k, 0); continue; }
+          if (tn === 'kv') { let j = null; try { j = JSON.parse(o.v); } catch (e) { j = o.v; } walk(j, 'Setting', 'settings', o.k, 0); continue; }
+          walk(o, 'Data', tabOf(tn), tn, 0);
+        }
+      }
+    } catch (e) { /* keep going with the rest */ }
+    walk(this.meta, 'Setting', 'settings', 'world', 0);
     for (const c of this.chat) if (has(c.name) || has(c.text)) add('Chat', 'chat', c.name + ': ' + c.text);
-    for (const l of this.log) if (has(l.by) || has(l.a) || has(l.to) || has(l.why)) add('Log', 'logs', l.by + ' ' + l.a + (l.to ? ' ' + l.to : ''), l.why);
-    for (const rm of this.world.rooms.values()) if (has(rm.name)) add('Room', 'world', rm.name);
-    const seen = {}; for (const it of this.world.items.values()) if (has(it.type)) seen[it.type] = (seen[it.type] || 0) + 1;
+    for (const l of this.log) if (has(l.by) || has(l.a) || has(l.to) || has(l.why) || has(l.text)) add('Log', 'logs', l.by + ' ' + l.a + (l.to ? ' ' + l.to : ''), l.why);
+    for (const l of (this.act || [])) walk(l, 'Activity', 'logs', '', 0);
+    for (const rm of this.world.rooms.values()) { if (has(rm.name)) add('Room', 'world', rm.name); }
+    const seen = {}; for (const it of this.world.items.values()) { if (has(it.type)) seen[it.type] = (seen[it.type] || 0) + 1; for (const k of ['text', 'name', 'label', 'msg']) if (typeof it[k] === 'string' && has(it[k])) add('Furniture text', 'furniture', it[k], it.type); }
     for (const t in seen) add('Furniture', 'furniture', t, seen[t] + ' placed');
     return hits;
   }

@@ -129,6 +129,17 @@ export class Registry extends DurableObject {
   reviewDelMine(iph) { this.sql.exec('DELETE FROM reviews WHERE iph=?', iph); this.sql.exec('INSERT OR REPLACE INTO rvcool (iph, until) VALUES (?, ?)', iph, Date.now() + 3600000); }
   reviewWait(iph) { this.sql.exec('DELETE FROM rvcool WHERE until < ?', Date.now()); const r = this.one('SELECT until FROM rvcool WHERE iph=?', iph); return r ? Math.max(0, r.until - Date.now()) : 0; }
   reviewStats() { const d = [0, 0, 0, 0, 0]; let n = 0, sum = 0; for (const r of this.sql.exec('SELECT stars, COUNT(*) AS c FROM reviews GROUP BY stars')) { d[r.stars - 1] = r.c; n += r.c; sum += r.c * r.stars; } return { count: n, avg: n ? Math.round(sum / n * 10) / 10 : 0, dist: d.reverse() }; }   // dist is 5 stars first
+  /** Server-level search: messages, reviews and notifications that contain q (already lowercase). */
+  adminSearch(q) {
+    const out = [], skip = /^(iph|ip|key|token|secret|hash|th)$/i, has = t => String(t == null ? '' : t).toLowerCase().indexOf(q) >= 0;
+    for (const [tbl, kind, go] of [['contacts', 'Message', 'mailbtn'], ['reviews', 'Review', 'rvbtn'], ['notes', 'Notification', 'bell']]) {
+      try { for (const row of this.sql.exec('SELECT * FROM ' + tbl + ' ORDER BY id DESC LIMIT 2000')) {
+        const ks = Object.keys(row).filter(k => !skip.test(k) && typeof row[k] === 'string' && has(row[k]));
+        if (ks.length && out.length < 100) out.push({ kind, go, text: String(row[ks[0]]).slice(0, 160), sub: String(ks.length > 1 ? row[ks[1]] : (row.name || row.who || '')).slice(0, 160) });
+      } } catch (e) { /* skip */ }
+    }
+    return out;
+  }
   reviewPage(before, limit) { return [...this.sql.exec('SELECT id, t, stars, msg, reply, rt, rby FROM reviews WHERE id < ? ORDER BY id DESC LIMIT ?', before || 2147483647, limit)]; }
   reviewById(id) { return this.one('SELECT id FROM reviews WHERE id=?', id) || null; }
   reviewDelId(id) { this.sql.exec('DELETE FROM reviews WHERE id=?', id); }

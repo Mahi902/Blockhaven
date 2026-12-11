@@ -433,7 +433,10 @@ async function adminApi(request, env, host) {
       try { for (const h of await room(r.id).adminSearch(q)) hits.push(h); } catch (e) { /* skip */ }
       return hits.length ? { id: r.id, name: r.name, players: r.players, max: r.max, hits } : null;
     }))).filter(Boolean);
-    return json({ results });
+    const sh = []; try { for (const h of await R.adminSearch(q)) sh.push(h); } catch (e) { /* skip */ }
+    try { const sn = await getSnote(env); if (sn && has(JSON.stringify(sn))) sh.push({ kind: 'Server note', go: 'home', text: String(sn.text || sn.msg || '').slice(0, 160), sub: '' }); } catch (e) { /* skip */ }
+    { const c0 = await effCfg(env); if (has(c0.name) || has(c0.desc)) sh.push({ kind: 'Server', go: 'home', text: String(c0.name || ''), sub: String(c0.desc || '').slice(0, 160) }); }
+    return json({ results, server: sh });
   }
   if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);

@@ -714,9 +714,10 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('wlist').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (b) select(b.getAttribute('data-w')); });
   $('home').addEventListener('click', function () { select(null); });
   function hl(t, q) { var s = String(t), i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); }
-  function drawSearch(q, res) {
-    var n = 0; res.forEach(function (w) { n += w.hits.length; });
-    $('sdb').innerHTML = (!res.length && $('sqa').innerHTML) ? '' : '<div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + (res.length ? res.map(function (w) {
+  function drawSearch(q, res, srv) {
+    srv = srv || []; var n = srv.length; res.forEach(function (w) { n += w.hits.length; });
+    var sv = srv.length ? '<div class="panel" style="margin-bottom:10px"><b>Server</b>' + srv.map(function (h) { return '<button class="w" data-qgo="' + esc(h.go) + '" type="button" style="margin-top:6px"><span class="badge">' + esc(h.kind) + '</span> <b style="display:inline">' + hl(h.text, q) + '</b>' + (h.sub ? ' <span>' + hl(h.sub, q) + '</span>' : '') + '</button>'; }).join('') + '</div>' : '';
+    $('sdb').innerHTML = (!res.length && !srv.length && $('sqa').innerHTML) ? '' : '<div class="mut" style="margin-bottom:10px">' + n + (n === 1 ? ' result' : ' results') + ' in ' + res.length + (res.length === 1 ? ' world' : ' worlds') + '</div>' + ((res.length || srv.length) ? sv + res.map(function (w) {
       return '<div class="panel" style="margin-bottom:10px"><button class="btn sm blue" data-sr="' + esc(w.id) + '" data-st="players" type="button">' + esc(w.name) + '</button> <span class="mut">' + w.players + '/' + w.max + ' online</span>' + w.hits.map(function (h) {
         return '<button class="w" data-sr="' + esc(w.id) + '" data-st="' + esc(h.tab) + '" type="button" style="margin-top:6px"><span class="badge">' + esc(h.kind) + '</span> <b style="display:inline">' + hl(h.text, q) + '</b>' + (h.sub ? ' <span>' + hl(h.sub, q) + '</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('') : '<div class="empty">Nothing matches.</div>');
   }
@@ -756,6 +757,15 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     [['lock panel', 'logout', 'log out', 'sign out', 'exit', 'leave'], function () { return qCard('Lock the panel', 'Slide the handle down to lock this panel.', [['Lock panel', 'qgo', 'lock', 'red']]); }],
     [['message', 'broadcast', 'tell', 'say', 'announce to'], function () { return qCard('Send a message', haveW() ? 'Use the message box at the top of the world Overview.' : 'Use the message box on the server overview to reach every world.', [[haveW() ? 'Open Overview' : 'Server overview', haveW() ? 'qtab' : 'qgo', haveW() ? 'overview' : 'home']]); }]
   ];
+  // pages and everything currently on screen: every nav button, tab and visible text block, so new pages are found without any extra code
+  function pagesHit(q) {
+    var o = [], seen = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#main h1,#main h2,#main h3,#main b,#main .mut,#main label,#main button,#main .panel,.nb,#nav button,#nav a'), function (el) {
+      if (o.length >= 8 || el.closest('#sm')) return; var t = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim(); if (t.length < 2 || t.length > 160 || t.toLowerCase().indexOf(q) < 0 || seen[t]) return; seen[t] = 1; o.push(t);
+    });
+    if (S.sel) TABS.forEach(function (t) { if (o.length < 12 && t[1].toLowerCase().indexOf(q) >= 0 && !seen[t[1]]) { seen[t[1]] = 1; o.push(t[1]); } });
+    return o.length ? '<div class="qa"><div class="qh">On this page</div><div class="qb">' + o.map(function (t) { return '<span class="badge">' + hl(t, q) + '</span>'; }).join(' ') + '</div></div>' : '';
+  }
   function quick(q) {
     var out = [], pad = ' ' + q + ' ';
     QA.forEach(function (e) { if (out.length >= 3) return; if (e[0].some(function (k) { return k.indexOf(q) === 0 || pad.indexOf(' ' + k + ' ') >= 0; })) out.push(e[1]()); });
@@ -765,7 +775,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function setRes() { $('sres').classList.toggle('on', !!($('sqa').innerHTML || $('sdb').innerHTML)); }
   function runSearch(q) {
     var id = ++S.sq; $('sdb').innerHTML = '<div class="empty">Searching...</div>'; setRes();
-    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && $('sm').style.display === 'flex') drawSearch(q, j.results || []); setRes(); }).catch(function (er) { if (id === S.sq) { $('sdb').innerHTML = ''; setRes(); toast(er.message, false); } });
+    api({ action: 'search', q: q }).then(function (j) { if (id === S.sq && $('sm').style.display === 'flex') drawSearch(q, j.results || [], j.server || []); setRes(); }).catch(function (er) { if (id === S.sq) { $('sdb').innerHTML = ''; setRes(); toast(er.message, false); } });
   }
   function openSearch() { var m = $('sm'); m.style.display = 'flex'; $('q').value = ''; S.q = ''; $('sqa').innerHTML = ''; $('sdb').innerHTML = ''; setRes(); setTimeout(function () { $('q').focus(); }, 0); }
   function closeSearch() { $('sm').style.display = 'none'; S.sq++; clearTimeout(S.qt); }
@@ -776,12 +786,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('sres').addEventListener('click', function (e) {
     var qt = e.target.closest('[data-qtab]'); if (qt) { closeSearch(); if (S.sel) goTab(qt.getAttribute('data-qtab')); return; }
     var qc = e.target.closest('[data-qcopy]'); if (qc) { var v = qc.getAttribute('data-qcopy'); copyText(v).then(function (ok) { toast(ok ? 'Copied' : 'Could not copy', !!ok); }); return; }
-    var qg = e.target.closest('[data-qgo]'); if (qg) { var g = qg.getAttribute('data-qgo'); closeSearch(); if (g === 'home') select(null); else if (g === 'create') drawCreate(); else if (g === 'lock') lockMode(true); return; }
+    var qg = e.target.closest('[data-qgo]'); if (qg) { var g = qg.getAttribute('data-qgo'); closeSearch(); if (g === 'home') select(null); else if (g === 'create') drawCreate(); else if (g === 'lock') lockMode(true); else if ($(g)) $(g).click(); return; }
     var b = e.target.closest('[data-sr]'); if (!b) return; var id = b.getAttribute('data-sr'), tb = b.getAttribute('data-st') || 'players'; closeSearch(); select(id); S.tab = tb; drawNav(); });
   $('q').addEventListener('input', function (e) {
     S.q = e.target.value.trim().toLowerCase(); clearTimeout(S.qt);
     if (S.q.length < 2) { S.sq++; $('sqa').innerHTML = ''; $('sdb').innerHTML = S.q.length ? '<div class="empty">Keep typing, at least 2 letters.</div>' : ''; setRes(); return; }
-    $('sqa').innerHTML = quick(S.q); setRes();
+    $('sqa').innerHTML = quick(S.q) + pagesHit(S.q); setRes();
     S.qt = setTimeout(function () { runSearch(S.q); }, 250);
   });
   $('main').addEventListener('click', function (e) { var b = e.target.closest('[data-sr]'); if (!b) return; select(b.getAttribute('data-sr')); S.tab = b.getAttribute('data-st') || 'players'; drawNav(); });
