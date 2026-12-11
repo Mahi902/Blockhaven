@@ -864,7 +864,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       var inp = e.target, ty = inp.getAttribute('data-t'), one = inp.getAttribute('data-tc'), fl = Array.prototype.slice.call(inp.files || []); inp.value = '';
       if (!fl.length) return;
       Promise.all(fl.map(function (f) { return new Promise(function (res) {
-        var co = one || f.name.replace(/\.svg$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
+        var co = one || f.name.replace(/\.(svg|png|jpe?g|jfif|webp|gif|bmp|avif)$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
         if (ty === '~floor' && /^(no floor|nofloor|no-floor|ground|none)$/.test(co)) co = 'none';
         if (ty === '~floor' ? floorList(S.d).indexOf(co) < 0 : TEXCOLORS.indexOf(co) < 0) return res({ skip: f.name + ': name it after a colour (for example light blue.svg)' });
         var isSvg = /\.svg$/i.test(f.name) || f.type === 'image/svg+xml';
