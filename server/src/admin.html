@@ -28,7 +28,10 @@
 :root{--bg:#0b0f19;--p1:#1e293b;--p2:#0f172a;--line:#020617;--mut:#94a3b8;--txt:#f1f5f9;--green:#4ade80;--yellow:#fde047;--blue:#38bdf8;--purple:#c084fc;--red:#f87171}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-button,input,select{font:inherit}
+button,input,select{font:inherit}.fsel{-webkit-appearance:none;appearance:none;border:3px solid #0f172a;border-radius:10px;background:#1e293b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;box-shadow:0 4px 0 #020617,inset 0 2px 0 rgba(255,255,255,.08);color:#e2e8f0;font:600 14px Fredoka,sans-serif;padding:4px 30px 4px 10px;cursor:pointer;min-width:132px;transition:border-color .15s,background-color .15s}
+.fsel:hover{background-color:#273449;border-color:#38bdf8}.fsel:focus-visible{outline:none;border-color:#38bdf8;box-shadow:0 4px 0 #020617,0 0 0 3px rgba(56,189,248,.35)}.fsel:active{transform:translateY(2px);box-shadow:0 2px 0 #020617}
+.fsel.set{border-color:#fde047;color:#fde047}.fsel option{background:#0f172a;color:#e2e8f0}
+
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(#0ea5e9,#38bdf8);border-bottom:4px solid var(--line)}
 .mob{display:none}.top h1{margin:0;font:700 22px Fredoka,sans-serif;color:#fff;text-shadow:0 2px 0 #0f172a;flex:1;min-width:160px}
 .chip{background:#0f172a;color:#fff;border-radius:99px;padding:3px 12px;font:600 13px Fredoka,sans-serif;border:2px solid var(--line)}
@@ -619,7 +622,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     im.src = url;
   }
   var STEPK = ['auto', 'soft', 'grass', 'wood', 'stone', 'tile', 'carpet', 'gravel', 'sand', 'snow', 'mud', 'metal', 'splash', 'silent'];
-  function stepSel(f, cur) { cur = cur || 'auto'; return '<select data-fsnd="' + esc(f) + '" aria-label="Footstep sound for ' + esc(f) + '">' + STEPK.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + (k === 'auto' ? 'Auto (by name)' : k[0].toUpperCase() + k.slice(1)) + '</option>'; }).join('') + '</select>'; }
+  function stepSel(f, cur) { cur = cur || 'auto'; return '<select class="fsel' + (cur !== 'auto' ? ' set' : '') + '" data-fsnd="' + esc(f) + '" aria-label="Footstep sound for ' + esc(f) + '">' + STEPK.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + (k === 'auto' ? 'Auto (by name)' : k[0].toUpperCase() + k.slice(1)) + '</option>'; }).join('') + '</select>'; }
   function texPanel(d) {
     var ty = S.tex; if (!ty) return '';
     var x = (d.info.texAll || {})[ty] || { on: false, c: {} }, t = esc(ty), n = Object.keys(x.c || {}).length;
