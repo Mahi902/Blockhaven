@@ -56,6 +56,6 @@ You should see a block of JSON (`name`, `players`, `worlds`, `ps`, `r1`, ...). A
 - Allow notifications for Weblet (Android 13 and newer) and set its battery use to **Unrestricted**. The animations run through a small background service while the screen is on.
 - **Unreachable** in red: the address is wrong, or the server is down.
 - **Switched off** in yellow: the owner's mega switch is off in the Owner Area.
-- Graphs show as boxes or gaps: your phone's font lacks the block characters. Tell me and I'll switch the graph style.
+- Graphs show as boxes or gaps: your phone's font lacks the block characters.
 - **Test fetch gives 404**: the server doesn't have `/api/widget` yet (see step 1).
 - Tap zones not found in the editor: update Weblet to 1.2.0 or newer.
