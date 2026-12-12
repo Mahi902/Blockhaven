@@ -16,6 +16,8 @@
 //   GET  /api/status     the numbers behind that page
 //   GET  /api/ping       a tiny reply, so the page can time the connection
 //   GET  /api/info       what this server is
+//   GET  /api/widget     a flat summary for home-screen widgets (the same public numbers as /api/status)
+//   GET  /api/widget/join   sends a tap to the game, to the busiest open public world
 //   GET  /api/rooms      the public worlds
 //   POST /api/rooms      make a world
 //   GET  /api/room/:id   one world
@@ -309,6 +311,18 @@ export default {
         ctx.waitUntil(reg(env).seenHost(host));
         const st = await reg(env).stats(), c = await effCfg(env);
         return json({ blockhaven: 1, proto: PROTO, cv: CV, name: c.name, off: !c.on, worlds: st.worlds, players: st.players, maxWorlds: c.maxWorlds, needsKey: !!env.CREATE_KEY });
+      }
+      if (path === '/api/widget') {   // one flat JSON of plain values for home-screen widgets: they cannot read lists, so the history is squeezed into 20 comma separated numbers
+        const c = await effCfg(env), t0 = Date.now(), o = await reg(env).overview(24), db = Date.now() - t0;
+        const squeeze = (a, f) => { const k = a.length / 20, out = []; for (let i = 0; i < 20; i++) { const part = a.slice(Math.round(i * k), Math.round((i + 1) * k)).filter(v => v != null); out.push(part.length ? f(part) : 0); } return out.join(','); };
+        const w = { name: c.name, off: !c.on, cv: CV, players: o.players, worlds: o.worlds, public: o.public, maxWorlds: c.maxWorlds, db,
+          peak: Math.max(0, ...o.peak.filter(v => v != null)), ps: squeeze(o.peak, p => Math.max(...p)), as: squeeze(o.ev, p => p.reduce((x, y) => x + y, 0)) };
+        for (let i = 0; i < 4; i++) { const r = o.rooms[i]; w['r' + (i + 1)] = r ? cleanText(r.name, 22, 'World') + '\t' + r.players + '\t' + r.max + '\t' + (r.locked ? 1 : 0) : ''; }
+        return json(w);
+      }
+      if (path === '/api/widget/join') {   // the widget's tap: the busiest public world that still has room, else just the game
+        const c = await effCfg(env), rs = c.on ? await reg(env).list() : [], r = rs.find(x => !x.locked && x.players < x.max) || rs.find(x => !x.locked);
+        return new Response(null, { status: 302, headers: { location: 'https://mahi902.github.io/Blockhaven/' + (r ? 'invite.html?join=' + r.id + '@' + host : 'play.html'), 'cache-control': 'no-store', ...cors() } });
       }
       if (path === '/api/rooms' && request.method === 'GET') { ctx.waitUntil(reg(env).seenHost(host)); const c = await effCfg(env); return json({ rooms: c.on ? await reg(env).list() : [], off: !c.on }); }
       if (path === '/api/rooms' && request.method === 'POST') return await createRoom(request, env, ctx, host);
