@@ -493,7 +493,7 @@ function renderWorlds() {
     box.append(row);
   }
   for (const w of Wm.list()) {
-    const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
+    const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name, h('span', { class: 'lan-stamp mode-stamp' }, Wm.modeOf(w.id) === 'survival' ? 'Survival' : 'Creative')), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
     const cov = h('div', { class: 'world-cov' }); if (w.cover) cov.style.backgroundImage = `url(${w.cover})`;
     const row = h('div', { class: 'world', tabindex: '0' }, cov, main,
       button('', { kind: 'dark', small: true, icon: 'info', title: 'Info and options', onClick: () => openInfo(w.id) }));
