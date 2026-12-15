@@ -37,6 +37,9 @@ function mount() {
 function paint() {
   if (!el) return;
   const dn = el.querySelector('.sv-day'); if (dn) dn.textContent = 'Day ' + (Math.floor(stats.time / DAY_S) + 1) + '  (best ' + (Math.floor(stats.best / DAY_S) + 1) + ')';
+  el.classList.toggle('low-health', stats.health < 30);
+  for (const k of ['hunger', 'energy']) { const b = el.querySelector(`i[data-k="${k}"]`); if (b) b.classList.toggle('low', stats[k] < 20); }
+  document.body.classList.toggle('sv-hurt', active() && S.started && stats.health < 30);
   el.classList.toggle('hidden', !(active() && S.started));
   for (const i of el.querySelectorAll('i')) i.style.width = Math.round(stats[i.dataset.k]) + '%';
 }
