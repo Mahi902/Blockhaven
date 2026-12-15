@@ -21,5 +21,5 @@ export default api => {
   api.after(1700, () => api.sound("switch"));
   api.after(5000, () => { api.sound("snack"); api.say("Rinse..."); });
   api.after(6700, () => api.sound("splash"));
-  api.after(9000, () => { api.state._sink = null; api.sound("good"); api.say("Squeaky clean hands!"); });
+  api.after(9000, () => { api.state._sink = null; api.sound("good"); api.say("Squeaky clean hands!"); api.survival && api.survival.heal(5); });
 };

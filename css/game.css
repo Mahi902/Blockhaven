@@ -322,3 +322,4 @@ pre.bh-input{overflow:auto}
 #survHud.hidden{display:none}
 #survHud .sv-row{display:flex;align-items:center;gap:6px}#survHud .sv-row span{width:48px;color:#e2e8f0;text-shadow:0 1px 0 #020617}
 #survHud .sv-bar{width:110px;height:10px;background:#0f172a;border:2px solid #020617;border-radius:6px;overflow:hidden}#survHud .sv-bar i{display:block;height:100%;transition:width .3s}
+#survHud .sv-day{color:#fde68a;text-shadow:0 1px 0 #020617;margin-bottom:2px}
