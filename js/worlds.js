@@ -70,6 +70,7 @@ export const list = () => [...idx.worlds].sort((a, b) => b.played - a.played);
 export const get = id => idx.worlds.find(w => w.id === id) || null;
 export const last = () => idx.last;
 export const modeOf = id => { const w = get(id); return w && w.mode === 'survival' ? 'survival' : 'creative'; };   // worlds saved before modes existed are Creative
+export function setMode(id, m) { const w = get(id); if (w) { w.mode = m === 'survival' ? 'survival' : 'creative'; persist(); } }
 export function setLan(id, v) { const w = get(id); if (w) { w.lan = !!v; persist(); } }
 export function setCover(id, url) { const w = get(id); if (w) { w.cover = url; persist(); } }
 export function setLast(id) { idx.last = id; const w = get(id); if (w) w.played = Date.now(); persist(); }

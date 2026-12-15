@@ -462,7 +462,7 @@ function exitToMenu() {
   if (MPm.isHost()) MPm.stop(true);
   const cover = MPm.isGuest && MPm.isGuest() ? null : captureCover();
   stopMusic(); closeModal(); W.save(); Wm.setLast(curId); if (cover) Wm.setCover(curId, cover);
-  Surv.save(); S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
+  Surv.hide(); S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
   renderWorlds();
   $('intro').classList.remove('hidden');
 }
@@ -519,6 +519,7 @@ function openInfo(id) {
         const want = nameIn.value.trim(); Wm.rename(id, want); renderWorlds(); closeModal();
         const got = Wm.get(id).name; if (want && got.toLowerCase() !== want.slice(0, 24).toLowerCase()) toast(`That name is taken, so it is now "${got}"`, 3200);
       } },
+      { label: inf.mode === 'Survival' ? 'Switch to Creative' : 'Switch to Survival', kind: 'dark', onClick: () => { Wm.setMode(id, inf.mode === 'Survival' ? 'creative' : 'survival'); renderWorlds(); closeModal(); toast('Mode changed to ' + (inf.mode === 'Survival' ? 'Creative' : 'Survival')); } },
       { label: 'Export', kind: 'gold', icon: 'download', onClick: () => { if (inf.fresh) { toast('Play this world once before exporting it'); return; } Wm.exportWorld(id); } },
       { label: 'Delete', kind: 'red', icon: 'trash', onClick: () => {
         if (!confirm(`Delete "${w.name}" forever? Export it first if you want a copy.`)) return;

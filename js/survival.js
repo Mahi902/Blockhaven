@@ -46,6 +46,9 @@ function paint() {
 
 export function save() { if (id) try { localStorage.setItem(KEY + id, JSON.stringify(stats)); } catch (e) { /* storage blocked */ } }
 
+/** Called when leaving a world: hides the bars and the red glow. */
+export function hide() { save(); document.body.classList.remove('sv-hurt'); if (el) el.classList.add('hidden'); }
+
 /** Called when a world is opened. */
 export function begin(worldId) {
   id = worldId; mount();
