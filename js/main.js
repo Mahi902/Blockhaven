@@ -35,6 +35,7 @@ import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
 import * as Weather from './weather.js';
+import * as Surv from './survival.js';
 import { mountMinimap, toggleMinimap } from './minimap.js';
 await (window.__bhGate || null);   // offline installer: wait here while the app is (down)loading, so the game can't be played meanwhile
 
@@ -53,6 +54,7 @@ function placeAtSpawn() {
 
 function toggleBuild() {
   if (!MPm.canEdit()) return;
+  if (S.gameMode === 'survival') { toast('Building is locked in Survival'); return; }
   B.setMode(S.mode === 'build' ? 'play' : 'build');
   if (S.mode === 'build' && S.player.seat) S.player.seat = null;
   syncBar();
@@ -63,7 +65,7 @@ function syncBar() {
   bar.mode.querySelector('img').src = `img/icons/${build ? 'play' : 'build'}.svg?v=${VERSION}`;
   bar.mode.querySelector('span').textContent = build ? 'Play' : 'Build';
   bar.ceil.classList.toggle('hidden', !build);
-  bar.mode.classList.toggle('hidden', !MPm.canEdit());
+  bar.mode.classList.toggle('hidden', !MPm.canEdit() || S.gameMode === 'survival');
   bar.night.classList.toggle('hidden', !MPm.canEdit());
   bar.night.querySelector('img').src = `img/icons/${S.night ? 'sun' : 'moon'}.svg?v=${VERSION}`;
   bar.snd.querySelector('img').src = `img/icons/sound-${soundOn ? 'on' : 'off'}.svg`;
@@ -242,6 +244,7 @@ function frame(t) {
     if (!MPm.canEdit() && S.mode === 'build') { B.setMode('play'); syncBar(); }
     MPm.tickRemote(dt);
     updateNpcs(dt);
+    Surv.tick(dt, () => { S.player.seat = null; placeAtSpawn(); });
     S.bubbles.forEach(b => { b.ttl -= dt; });
     S.bubbles = S.bubbles.filter(b => b.ttl > 0);
   }
@@ -416,7 +419,7 @@ async function start0() {
   savePlayer(); applyCustomName();
   if (!Wm.get(curId)) curId = Wm.list()[0].id;
   Wm.setLast(curId);
-  S.gameMode = Wm.modeOf(curId);
+  S.gameMode = Wm.modeOf(curId); Surv.begin(curId);
   W.useKey(Wm.keyOf(curId));
   if (!W.load()) buildStarter();
   S.player.seat = null; S.player.emote = null; S.path = null; S.pendingInteract = null; S.selected = null;
@@ -459,7 +462,7 @@ function exitToMenu() {
   if (MPm.isHost()) MPm.stop(true);
   const cover = MPm.isGuest && MPm.isGuest() ? null : captureCover();
   stopMusic(); closeModal(); W.save(); Wm.setLast(curId); if (cover) Wm.setCover(curId, cover);
-  S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
+  Surv.save(); S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
   renderWorlds();
   $('intro').classList.remove('hidden');
 }
