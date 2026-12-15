@@ -13,11 +13,11 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven service worker: cache-first from the complete offline copy that js/offline.js downloads and keeps up to date.
 // Anything not stored (yet) falls through to the network. assets.json and this file are never served from the cache.
-const CACHE = 'bh-app';
+const CACHE = 'bh-app2';   // new name forces every device to drop its stale copy and download fresh files
 const base = self.registration.scope;
 const keyOf = rel => base + '__f/' + encodeURIComponent(rel);       // same key scheme as js/offline.js
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('blockhaven-')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });   // drop the old versioned caches
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('blockhaven-') || k === 'bh-app' || k === 'bh-next').map(k => caches.delete(k)))).then(() => self.clients.claim())); });   // drop the old versioned caches
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   if (r.cache === 'reload' || r.cache === 'no-store') return;   // the installer's downloads must always reach the network, never the stored copy

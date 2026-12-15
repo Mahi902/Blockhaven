@@ -16,7 +16,7 @@
 // Later visits / updates: compares assets.json with what is stored and downloads ONLY the changed files, then reloads. Offline: plays from the stored copy (sw.js).
 // Downloads are staged first and swapped in all at once, so an interrupted update never leaves a half-old, half-new game.
 (function () {
-  var CACHE = 'bh-app', STAGE = 'bh-next', META = '__installed.json', SMETA = '__staged.json';
+  var CACHE = 'bh-app2', STAGE = 'bh-next2', META = '__installed.json', SMETA = '__staged.json';
   var base = new URL('./', location.href).href;
   var keyOf = function (p) { return base + '__f/' + encodeURIComponent(p); };       // identical to sw.js
   var never = function () { return new Promise(function () {}); };
