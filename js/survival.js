@@ -24,6 +24,8 @@ const DAY_S = 600;   // one survival day = 10 minutes of play
 let id = null, el = null, saveT = 0, warn = 0;
 
 const clamp = v => Math.max(0, Math.min(100, v));
+/** Walking speed multiplier: tired or starving players move slower. */
+export const speedMul = () => (S.gameMode === 'survival' ? (stats.energy < 15 || stats.hunger < 10 ? 0.6 : stats.energy < 35 || stats.hunger < 25 ? 0.82 : 1) : 1);
 export const active = () => S.gameMode === 'survival';
 
 function mount() {
