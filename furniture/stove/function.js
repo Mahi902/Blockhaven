@@ -26,7 +26,7 @@ export default api => {
     api.glow("#ff8a3c", 2);
     api.sound("snack");
     api.say("Cooking " + t.toLowerCase() + "...");
-    api.after(2600, () => { api.glow(null); api.say(line); api.survival && api.survival.eat(35); });
+    api.after(2600, () => { api.glow(null); api.say(line); });
   })));
   api.modal({ title: "Stove", subtitle: "What are we cooking?", body });
 };

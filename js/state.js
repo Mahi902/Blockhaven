@@ -17,7 +17,6 @@ import { DEFAULT_LOOK, TILE } from './config.js';
 export const S = {
   started: false,
   settings: { clickMove: true },
-  gameMode: 'creative',       // 'creative' | 'survival' (set per world)
   mode: 'play',               // 'play' | 'build'
   tool: 'select',             // select | place | floor | room | erase
   selected: null,             // { kind: 'item'|'edge'|'room', id }

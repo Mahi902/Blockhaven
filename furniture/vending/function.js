@@ -30,7 +30,7 @@ export default api => {
     api.closeModal();
     st.vend = { start: Date.now(), col, line };
     api.sound("switch"); api.say("Bzzzt... one " + t.toLowerCase() + " coming up.");
-    api.after(1800, () => { if (api.exists() && st.vend) { api.sound("good"); api.say("Your drink dropped into the tray."); api.survival && api.survival.eat(10); api.survival && api.survival.rest(5); } });
+    api.after(1800, () => { if (api.exists() && st.vend) { api.sound("good"); api.say("Your drink dropped into the tray."); } });
     api.save();
   })));
   api.modal({ title: "Vending Machine", subtitle: "Pick a drink", body });

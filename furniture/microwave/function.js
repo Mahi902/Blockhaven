@@ -22,7 +22,7 @@ export default api => {
     api.glow("#ffe9a0", 2);
     api.sound("switch");
     api.say("Heating " + t.toLowerCase() + "...");
-    api.after(2400, () => { api.state.busy = false; api.glow(null); api.sound("good"); api.say(line); api.survival && api.survival.eat(25); });
+    api.after(2400, () => { api.state.busy = false; api.glow(null); api.sound("good"); api.say(line); });
   })));
   api.modal({ title: "Microwave", subtitle: "What are we heating?", body });
 };

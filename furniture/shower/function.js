@@ -58,7 +58,7 @@ function finish(api, line) {
   api.scrub(false);
   api.glow(null);
   api.sound("switch");
-  if (line) api.survival && api.survival.heal(20); if (line) { api.state.count = (api.state.count || 0) + 1; api.after(250, () => api.sound("good")); api.say(line); }
+  if (line) { api.state.count = (api.state.count || 0) + 1; api.after(250, () => api.sound("good")); api.say(line); }
   api.save();
 }
 

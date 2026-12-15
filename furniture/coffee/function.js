@@ -22,7 +22,7 @@ export default api => {
     api.glow("#ff9a3c", 2);
     api.sound("switch");
     api.say("Brewing " + t.toLowerCase() + "...");
-    api.after(2400, () => { api.state.busy = false; api.glow(null); api.sound("snack"); api.say(line); api.survival && api.survival.rest(15); api.survival && api.survival.eat(5); });
+    api.after(2400, () => { api.state.busy = false; api.glow(null); api.sound("snack"); api.say(line); });
   })));
   api.modal({ title: "Coffee Machine", subtitle: "What would you like?", body });
 };

@@ -35,7 +35,6 @@ import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
 import * as Weather from './weather.js';
-import * as Surv from './survival.js';
 import { mountMinimap, toggleMinimap } from './minimap.js';
 await (window.__bhGate || null);   // offline installer: wait here while the app is (down)loading, so the game can't be played meanwhile
 
@@ -54,7 +53,6 @@ function placeAtSpawn() {
 
 function toggleBuild() {
   if (!MPm.canEdit()) return;
-  if (S.gameMode === 'survival') { toast('Building is locked in Survival'); return; }
   B.setMode(S.mode === 'build' ? 'play' : 'build');
   if (S.mode === 'build' && S.player.seat) S.player.seat = null;
   syncBar();
@@ -65,7 +63,7 @@ function syncBar() {
   bar.mode.querySelector('img').src = `img/icons/${build ? 'play' : 'build'}.svg?v=${VERSION}`;
   bar.mode.querySelector('span').textContent = build ? 'Play' : 'Build';
   bar.ceil.classList.toggle('hidden', !build);
-  bar.mode.classList.toggle('hidden', !MPm.canEdit() || S.gameMode === 'survival');
+  bar.mode.classList.toggle('hidden', !MPm.canEdit());
   bar.night.classList.toggle('hidden', !MPm.canEdit());
   bar.night.querySelector('img').src = `img/icons/${S.night ? 'sun' : 'moon'}.svg?v=${VERSION}`;
   bar.snd.querySelector('img').src = `img/icons/sound-${soundOn ? 'on' : 'off'}.svg`;
@@ -244,7 +242,6 @@ function frame(t) {
     if (!MPm.canEdit() && S.mode === 'build') { B.setMode('play'); syncBar(); }
     MPm.tickRemote(dt);
     updateNpcs(dt);
-    Surv.tick(dt, () => { S.player.seat = null; placeAtSpawn(); });
     S.bubbles.forEach(b => { b.ttl -= dt; });
     S.bubbles = S.bubbles.filter(b => b.ttl > 0);
   }
@@ -419,7 +416,6 @@ async function start0() {
   savePlayer(); applyCustomName();
   if (!Wm.get(curId)) curId = Wm.list()[0].id;
   Wm.setLast(curId);
-  S.gameMode = Wm.modeOf(curId); Surv.begin(curId);
   W.useKey(Wm.keyOf(curId));
   if (!W.load()) buildStarter();
   S.player.seat = null; S.player.emote = null; S.path = null; S.pendingInteract = null; S.selected = null;
@@ -462,7 +458,7 @@ function exitToMenu() {
   if (MPm.isHost()) MPm.stop(true);
   const cover = MPm.isGuest && MPm.isGuest() ? null : captureCover();
   stopMusic(); closeModal(); W.save(); Wm.setLast(curId); if (cover) Wm.setCover(curId, cover);
-  Surv.hide(); S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
+  S.started = false; S.player.seat = null; S.player.emote = null; B.setMode('play'); syncBar();
   renderWorlds();
   $('intro').classList.remove('hidden');
 }
@@ -493,7 +489,7 @@ function renderWorlds() {
     box.append(row);
   }
   for (const w of Wm.list()) {
-    const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name, h('span', { class: 'lan-stamp mode-stamp' }, Wm.modeOf(w.id) === 'survival' ? 'Survival' : 'Creative')), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
+    const main = h('div', { class: 'world-main' }, h('div', { class: 'world-n' }, w.name), h('div', { class: 'world-s' }, 'Played ' + ago(w.played)));
     const cov = h('div', { class: 'world-cov' }); if (w.cover) cov.style.backgroundImage = `url(${w.cover})`;
     const row = h('div', { class: 'world', tabindex: '0' }, cov, main,
       button('', { kind: 'dark', small: true, icon: 'info', title: 'Info and options', onClick: () => openInfo(w.id) }));
@@ -507,7 +503,7 @@ function openInfo(id) {
   const w = Wm.get(id), inf = Wm.info(id);
   const nameIn = h('input', { class: 'bh-input', type: 'text', maxlength: 24, value: w.name });
   nameIn.addEventListener('keydown', e => e.stopPropagation());
-  const rows = [['Mode', inf.mode], ['Created', fmt(inf.created)], ['Last played', fmt(inf.played)],
+  const rows = [['Created', fmt(inf.created)], ['Last played', fmt(inf.played)],
     ['Furniture', inf.items], ['Walls, doors and windows', inf.edges], ['Rooms', inf.rooms], ['Floor tiles', inf.floors],
     ['Save size', inf.fresh ? 'Not built yet' : inf.kb + ' KB']];
   openModal({
@@ -519,7 +515,6 @@ function openInfo(id) {
         const want = nameIn.value.trim(); Wm.rename(id, want); renderWorlds(); closeModal();
         const got = Wm.get(id).name; if (want && got.toLowerCase() !== want.slice(0, 24).toLowerCase()) toast(`That name is taken, so it is now "${got}"`, 3200);
       } },
-      { label: inf.mode === 'Survival' ? 'Switch to Creative' : 'Switch to Survival', kind: 'dark', onClick: () => { Wm.setMode(id, inf.mode === 'Survival' ? 'creative' : 'survival'); renderWorlds(); closeModal(); toast('Mode changed to ' + (inf.mode === 'Survival' ? 'Creative' : 'Survival')); } },
       { label: 'Export', kind: 'gold', icon: 'download', onClick: () => { if (inf.fresh) { toast('Play this world once before exporting it'); return; } Wm.exportWorld(id); } },
       { label: 'Delete', kind: 'red', icon: 'trash', onClick: () => {
         if (!confirm(`Delete "${w.name}" forever? Export it first if you want a copy.`)) return;
@@ -542,19 +537,13 @@ function openNewWorld() {
 function openCreateWorld() {
   const nameIn = h('input', { class: 'bh-input', type: 'text', maxlength: 24, value: Wm.uniqueName(`World ${Wm.list().length + 1}`) });
   nameIn.addEventListener('keydown', e => e.stopPropagation());
-  let gm = 'creative';
-  const gmRow = h('div', { class: 'bh-row' });
-  const gmBtns = [['creative', 'Creative'], ['survival', 'Survival']].map(([id, label]) => button(label, { kind: id === gm ? 'blue' : 'dark', small: true, onClick: () => { gm = id; gmBtns.forEach((b, i) => { b.className = 'bh-btn bh-' + (['creative', 'survival'][i] === gm ? 'blue' : 'dark') + ' bh-small'; }); gmNote.textContent = gm === 'survival' ? 'Keep your health, hunger and energy up. Building is locked.' : 'Build freely with no limits.'; } }));
-  const gmNote = h('div', { class: 'bh-text' }, 'Build freely with no limits.');
-  gmRow.append(...gmBtns);
   const make = data => {
-    const want = nameIn.value.trim(); curId = Wm.create(nameIn.value, data, gm); renderWorlds(); closeModal();
+    const want = nameIn.value.trim(); curId = Wm.create(nameIn.value, data); renderWorlds(); closeModal();
     const got = Wm.get(curId).name; if (want && got.toLowerCase() !== want.slice(0, 24).toLowerCase()) toast(`That name is taken, so it is now "${got}"`, 3200);
   };
   openModal({
     title: 'Create a new world', subtitle: 'Name it, then pick a starting point',
     body: h('div', { class: 'bh-stack' }, h('div', {}, h('div', { class: 'bh-label' }, 'Name'), nameIn),
-      h('div', {}, h('div', { class: 'bh-label' }, 'Game mode'), gmRow, gmNote),
       choice('Starter apartment', 'Four furnished rooms to explore', () => make(null)),
       choice('Empty plot', 'A blank plot to build from scratch', () => make(Wm.emptyWorld())),
       button('Back', { kind: 'dark', small: true, onClick: openNewWorld })),
