@@ -69,14 +69,15 @@ export function init() {
 export const list = () => [...idx.worlds].sort((a, b) => b.played - a.played);
 export const get = id => idx.worlds.find(w => w.id === id) || null;
 export const last = () => idx.last;
+export const modeOf = id => { const w = get(id); return w && w.mode === 'survival' ? 'survival' : 'creative'; };   // worlds saved before modes existed are Creative
 export function setLan(id, v) { const w = get(id); if (w) { w.lan = !!v; persist(); } }
 export function setCover(id, url) { const w = get(id); if (w) { w.cover = url; persist(); } }
 export function setLast(id) { idx.last = id; const w = get(id); if (w) w.played = Date.now(); persist(); }
 
 /** data = null makes the world start as the starter apartment the first time it is opened. */
-export function create(name, data) {
+export function create(name, data, mode = 'creative') {
   const id = newId(), now = Date.now();
-  idx.worlds.push({ id, name: uniqueName(name), created: now, played: now });
+  idx.worlds.push({ id, name: uniqueName(name), created: now, played: now, mode: mode === 'survival' ? 'survival' : 'creative' });
   if (data) { try { localStorage.setItem(keyOf(id), JSON.stringify(data)); } catch (e) { /* ignore */ } }
   persist(); return id;
 }
@@ -93,7 +94,7 @@ export function info(id) {
   const w = get(id); let d = null, raw = '';
   try { raw = localStorage.getItem(keyOf(id)) || ''; d = raw ? JSON.parse(raw) : null; } catch (e) { /* unreadable */ }
   return {
-    created: w.created, played: w.played, fresh: !d,
+    created: w.created, played: w.played, fresh: !d, mode: w.mode === 'survival' ? 'Survival' : 'Creative',
     items: d ? d.items.length : 0, edges: d ? d.edges.length : 0, rooms: d ? d.rooms.length : 0,
     floors: d ? Object.keys(d.floors || {}).length : 0, kb: Math.max(1, Math.round(raw.length / 1024)),
   };
