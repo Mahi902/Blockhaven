@@ -1,0 +1,4 @@
+name=Log
+description=A fallen log.
+block=1
+function=

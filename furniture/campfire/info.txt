@@ -1,0 +1,4 @@
+name=Campfire
+description=Crackling logs and flames.
+block=1
+function=

@@ -92,11 +92,60 @@ def sprout(c):
     d = shade(c, -.4); b = sh(18) + circ(24, 42, 6, '#6b4a2e', '#4a3220', 1.2) + stem(24, 28, 42)
     b += path('M24 32 C14 32 10 24 12 18 C20 18 24 24 24 32Z', c, d, 1.4) + path('M24 30 C34 30 38 22 36 16 C28 16 24 22 24 30Z', shade(c, .15), d, 1.4)
     return svg(48, 48, b)
+
+def rock(c):
+    d = shade(c, -.45); b = sh(34) + path('M8 40 C6 30 12 20 22 18 C32 16 42 24 40 40 Z', c, d, 2) + path('M22 18 C32 16 42 24 40 40 L28 40 C30 30 28 22 22 18Z', shade(c, -.15)) + path('M13 28 C15 24 19 22 22 22', 'none', '#fff', 1.6).replace('fill="none"', 'fill="none" opacity=".5"')
+    return svg(48, 48, b)
+def boulder(c):
+    d = shade(c, -.45); b = rect(10, 82, 76, 6, '#000', 3, op=.2) + path('M8 84 C4 60 16 30 44 24 C70 18 92 40 88 84 Z', c, d, 2.5) + path('M44 24 C70 18 92 40 88 84 L62 84 C68 56 60 34 44 24Z', shade(c, -.15))
+    b += path('M20 52 C24 42 32 36 40 34', 'none', None) + circ(30, 48, 3, '#fff', op=.25) + circ(52, 40, 2, '#fff', op=.2) + path('M40 60 L48 70 L44 82', 'none', None)
+    return svg(96, 96, b)
+def log(c):
+    d = shade(c, -.5); b = rect(5, 38, 40, 4, '#000', 2, op=.2) + rect(6, 22, 36, 18, c, 5, d, 2) + rect(8, 25, 32, 3, '#fff', 1.5, op=.25)
+    for x in (16, 26, 34): b += rect(x, 30, 5, 1.2, d, .6, op=.6)
+    b += circ(7, 31, 8, shade(c, .35), d, 2) + circ(7, 31, 5, shade(c, .15), d, 1) + circ(7, 31, 2, shade(c, -.15))
+    return svg(48, 48, b)
+def stump(c):
+    d = shade(c, -.5); b = sh(32) + rect(10, 22, 28, 20, c, 6, d, 2) + rect(12, 25, 4, 15, '#fff', 2, op=.2)
+    b += '<ellipse cx="24" cy="22" rx="14" ry="7" fill="%s" stroke="%s" stroke-width="2"/>' % (shade(c, .35), d) + '<ellipse cx="24" cy="22" rx="9" ry="4.2" fill="none" stroke="%s" stroke-width="1"/>' % d + '<ellipse cx="24" cy="22" rx="4" ry="2" fill="none" stroke="%s" stroke-width="1"/>' % d
+    return svg(48, 48, b)
+def mushroom(c):
+    d = shade(c, -.45); b = sh(26) + rect(20, 26, 9, 16, '#f2e8d5', 3, '#b9a98a', 1.5) + path('M7 28 C7 12 41 12 41 28 C41 31 7 31 7 28 Z', c, d, 2)
+    for x, y, r in ((16, 21, 3), (26, 17, 3.4), (33, 24, 2.6), (22, 26, 1.8)): b += circ(x, y, r, '#fff', op=.9)
+    return svg(48, 48, b)
+def fern(c):
+    d = shade(c, -.45); b = sh(30)
+    for ang, x in ((-50, 8), (-25, 14), (0, 24), (25, 34), (50, 40)):
+        b += f'<g transform="rotate({ang} 24 44)">' + path('M24 44 C20 30 22 16 24 6 C26 16 28 30 24 44Z', c, d, 1.4) + rect(23.6, 8, .8, 34, d, .4, op=.6) + '</g>'
+    return svg(48, 48, b)
+def grass(c):
+    d = shade(c, -.4); b = sh(28)
+    for x, h, w in ((12, 22, 5), (18, 30, 5), (24, 36, 6), (30, 28, 5), (36, 20, 5)):
+        b += path(f'M{x-w/2} 44 C{x-w/2} {44-h*.6} {x} {44-h*.9} {x+2} {44-h} C{x+w/2} {44-h*.5} {x+w/2} 44 {x+w/2} 44Z', c, d, 1.2)
+    return svg(48, 48, b)
+def campfire(c):
+    d = shade(c, -.5); b = sh(34) + rect(6, 38, 36, 5, '#6b4a2e', 2.5, '#4a3220', 1.5).replace('<rect', '<rect transform="rotate(-8 24 40)"', 1)
+    b += rect(8, 38, 34, 5, '#8a5a3b', 2.5, '#4a3220', 1.5).replace('<rect', '<rect transform="rotate(8 24 40)"', 1)
+    b += path('M24 6 C34 18 38 26 34 34 C32 40 16 40 14 34 C10 26 18 18 24 6Z', c, d, 1.8) + path('M24 18 C30 26 31 32 28 36 C26 39 21 39 20 36 C17 32 19 26 24 18Z', shade(c, .4)) + path('M24 28 C27 31 27 35 24 36 C21 35 21 31 24 28Z', '#fff7c2')
+    return svg(48, 48, b)
+def haybale(c):
+    d = shade(c, -.5); b = rect(5, 40, 38, 4, '#000', 2, op=.2) + rect(5, 18, 38, 24, c, 5, d, 2)
+    for x in (16, 32): b += rect(x, 18, 2.4, 24, shade(c, -.55), 1, op=.7)
+    for y in (24, 30, 36): b += rect(8, y, 32, 1.1, d, .5, op=.45)
+    return svg(48, 48, b)
+def pond(c):
+    d = shade(c, -.4); b = '<ellipse cx="24" cy="30" rx="21" ry="14" fill="#9a9a8a" stroke="#6a6a5a" stroke-width="2"/><ellipse cx="24" cy="29" rx="18" ry="11.5" fill="%s" stroke="%s" stroke-width="1.5"/>' % (c, d)
+    b += '<ellipse cx="18" cy="26" rx="6" ry="2" fill="#fff" opacity=".4"/>' + circ(32, 32, 4, '#4faa4f', '#2f6b2f', 1) + path('M32 32 L36 30 L35 34Z', c)
+    b += circ(33, 30.5, 1.6, '#f8a5c9')
+    return svg(48, 48, b)
 BATCHES = {
  'trees': {'oak': ('Oak Tree', 'A big leafy tree. Pick any leaf colour, even autumn ones.', 2, oak), 'pine': ('Pine Tree', 'A tall evergreen. Turn it white for a snowy tree.', 2, pine),
            'palm': ('Palm Tree', 'Swaying fronds for a beach plot.', 2, palm), 'sakura': ('Blossom Tree', 'Soft petals all year round.', 2, sakura), 'bush': ('Bush', 'A round, leafy hedge bush.', 1, bush)},
  'flowers': {'tulip': ('Tulip', 'A cheerful spring tulip.', 1, tulip), 'daisy': ('Daisy', 'White petals, your choice of centre.', 1, daisy), 'sunflower': ('Sunflower', 'Always faces the light.', 1, sunflower),
              'rose': ('Rose', 'Pretty, but it does not bite.', 1, rose), 'lavender': ('Lavender', 'Purple spikes for a cottage garden.', 1, lavender), 'flowerbed': ('Flower Bed', 'A little patch of blooms in soil.', 1, flowerbed), 'sprout': ('Sprout', 'A tiny seedling.', 1, sprout)},
+ 'ground': {'rock': ('Rock', 'A small mossy rock.', 1, rock), 'boulder': ('Boulder', 'A big heavy boulder.', 2, boulder), 'log': ('Log', 'A fallen log.', 1, log), 'stump': ('Tree Stump', 'Rings and all.', 1, stump),
+            'mushroom': ('Mushroom', 'Spotted toadstool.', 1, mushroom), 'fern': ('Fern', 'A leafy forest fern.', 1, fern), 'grass': ('Tall Grass', 'A tuft of tall grass.', 1, grass),
+            'campfire': ('Campfire', 'Crackling logs and flames.', 1, campfire), 'haybale': ('Hay Bale', 'Farm fresh.', 1, haybale), 'pond': ('Pond', 'A tiny pond with a lily pad.', 1, pond)},
 }
 
 for batch in BATCHES.values():
