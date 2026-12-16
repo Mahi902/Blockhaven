@@ -59,7 +59,7 @@ P = {
  'projector': ('Projector', 'Slideshows on demand.', 'Present', 2, [['Quarterly report',1,'As you can see on slide 47...','switch','📊',0],['Holiday photos',1,'Me at the beach. Again me.','switch','🏖️',0],['Turn off',0,'Meeting adjourned!','switch','',0]]),
  'serverrack': ('Server Rack', 'Blinking lights mean it works. Probably.', 'Check it', 3, [['Run a diagnostic',1,'All systems green-ish.','good','🖥️',0],['Turn it off',2,'Uh oh. Who needed that?','switch','⚠️',0],['Turn it on again',0,'Fixed!','good','✅',0]]),
 }
-for fid in sys.argv[1:]:
+for fid in (sys.argv[1:] if __name__ == "__main__" else []):
     name, desc, verb, stages, acts = P[fid]; dr = os.path.join(ROOT, 'furniture', fid)
     for cn, c in (COLORS.items() if isinstance(COLORS, dict) else COLORS):
         for st in range(stages):
