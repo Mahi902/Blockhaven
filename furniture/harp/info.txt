@@ -1,0 +1,4 @@
+name=Harp
+description=Soft strings and sweeping glissandos.
+block=1
+function=Pluck it

@@ -1,0 +1,4 @@
+name=Xylophone
+description=Rainbow bars that really chime.
+block=1
+function=Play it
