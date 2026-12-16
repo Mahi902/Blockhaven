@@ -1,0 +1,4 @@
+name=Drum Kit
+description=Kick, snare and a little solo.
+block=1
+function=Drum

@@ -1,0 +1,4 @@
+name=Guitar
+description=Strum chords or play a tune.
+block=1
+function=Play it
