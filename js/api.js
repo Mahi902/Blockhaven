@@ -12,7 +12,6 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - the API handed to every furniture function.js
-import * as Surv from './survival.js';
 import { COLOR_NAMES, COLOR_HEX, SKIN_TONES, HAIR_COLORS, SHIRT_COLORS, PANTS_COLORS } from './config.js';
 import { S } from './state.js';
 import * as W from './world.js';
@@ -69,7 +68,6 @@ function makeApi(kind, obj) {
     flyCloth,
     get clothes() { return { shirt: S.player.look.shirt, pants: S.player.look.pants, skin: S.player.look.skin }; },
     say, toast,
-    survival: { eat: Surv.eat, rest: Surv.rest, heal: Surv.heal, get on() { return Surv.active(); } },   // Survival mode: food, sleep and healing
     setLook,
     setNight: v => { if (MPm.active()) { if (MPm.canEdit() && !!v !== S.night) MPm.requestNight(!!v); return; } S.night = !!v; document.dispatchEvent(new CustomEvent('bh-night')); },
     // --- the furniture

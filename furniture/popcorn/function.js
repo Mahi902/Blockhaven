@@ -30,7 +30,7 @@ export default api => {
     st.pop = { start: Date.now(), dur: ms, col, line };
     api.glow("#ffd27a", 1, ms);
     api.sound("switch"); api.say("Popping " + t.toLowerCase() + " popcorn...");
-    api.after(ms, () => { if (api.exists() && st.pop) { api.sound("good"); api.say("Popcorn is ready."); api.survival && api.survival.eat(15); } });
+    api.after(ms, () => { if (api.exists() && st.pop) { api.sound("good"); api.say("Popcorn is ready."); } });
     api.save();
   })));
   api.modal({ title: "Popcorn Machine", subtitle: "Pick a flavour", body });

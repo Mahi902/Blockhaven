@@ -19,7 +19,7 @@ export default api => {
   const left = typeof api.state.stock === "number" ? api.state.stock : FULL;
   const rows = left > 0
     ? SNACKS.map(([t, what]) => choice(t, left + " left in the fridge", () => {
-        api.state.stock = left - 1; api.closeModal(); api.sound("snack"); api.survival && api.survival.eat(25);
+        api.state.stock = left - 1; api.closeModal(); api.sound("snack");
         api.say("Mmm, " + what + "!" + (left - 1 === 0 ? " ...That was the last one." : ""));
       }))
     : [h("div", { class: "bh-label" }, "The fridge is empty. Just a light bulb and regret.")];

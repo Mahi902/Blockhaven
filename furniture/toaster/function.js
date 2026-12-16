@@ -30,7 +30,7 @@ export default api => {
     st.heat = { start: Date.now(), dur: ms, col, line };
     api.glow("#ff8a3d", 1, ms);
     api.sound("switch"); api.say("Toasting " + t.toLowerCase() + "...");
-    api.after(ms, () => { if (api.exists() && st.heat) { api.sound("good"); api.say("Ding! Toast is up."); api.survival && api.survival.eat(15); } });
+    api.after(ms, () => { if (api.exists() && st.heat) { api.sound("good"); api.say("Ding! Toast is up."); } });
     api.save();
   })));
   api.modal({ title: "Toaster", subtitle: "What are we toasting?", body });
