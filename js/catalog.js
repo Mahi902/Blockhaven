@@ -85,11 +85,19 @@ export const previewUrl = (d, color, stage = 0) => {
   return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col)}.svg${Q}`;
 };
 
+const stagePre = new Set();
 function loadUrl(url) { const img = new Image(); const rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
 
 /** The loaded sprite, or null while it is still loading (the render loop just tries again next frame). */
 export function getImage(d, color, stage = 0) {
-  if (stage > 0 && d.stages >= stage) { const u = previewUrl(d, color, stage), r = images.get(u); if (r && r.ok) return r.img; if (!r) loadUrl(u); }   // until the stage art has loaded, the normal art shows
+  if (d.stages) {   // pieces with stage art: load every stage as soon as the piece is first drawn, so changing stage never waits on a download
+    const col = colorOf(d, color), key = d.id + '|' + col;
+    if (!stagePre.has(key)) { stagePre.add(key); for (let s = 1; s <= d.stages; s++) { const u = previewUrl(d, col, s); if (!images.has(u)) loadUrl(u); } }
+    if (stage > 0 && d.stages >= stage) {
+      for (let s = stage; s > 0; s--) { const r = images.get(previewUrl(d, col, s)); if (r && r.ok) return r.img; }   // not loaded yet: the closest earlier stage, never a flash of the full cake
+      return getImage(d, color, 0);
+    }
+  }
   const url = previewUrl(d, color);
   let rec = images.get(url);
   if (!rec) { const img = new Image(); if (!url.startsWith(BASE)) img.crossOrigin = 'anonymous'; rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
