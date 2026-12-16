@@ -1,0 +1,4 @@
+name=Bamboo
+description=Tall green-ish stalks.
+block=1
+function=

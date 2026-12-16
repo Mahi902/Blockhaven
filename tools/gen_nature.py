@@ -138,6 +138,46 @@ def pond(c):
     b += '<ellipse cx="18" cy="26" rx="6" ry="2" fill="#fff" opacity=".4"/>' + circ(32, 32, 4, '#4faa4f', '#2f6b2f', 1) + path('M32 32 L36 30 L35 34Z', c)
     b += circ(33, 30.5, 1.6, '#f8a5c9')
     return svg(48, 48, b)
+
+def birch(c):
+    d = shade(c, -.45); b = rect(28, 88, 40, 5, '#000', 2.5, op=.2) + rect(42, 40, 12, 50, '#f2f2ee', 4, '#9a9a94', 2)
+    for y in (48, 58, 68, 78): b += rect(42, y, 7, 2.4, '#33353c', 1)
+    for x, y, r in ((34, 30, 16), (62, 30, 16), (48, 18, 18), (48, 38, 14)): b += circ(x, y, r, c, d, 2)
+    for x, y in ((40, 14), (30, 28), (58, 22)): b += circ(x, y, 5, shade(c, .3), op=.7)
+    return svg(96, 96, b)
+def appletree(c):
+    d = shade(c, -.45); b = rect(24, 88, 48, 5, '#000', 2.5, op=.2) + rect(41, 54, 14, 36, '#8a5a3b', 4, '#5e3b24', 2)
+    for x, y, r in ((30, 40, 19), (66, 40, 19), (48, 26, 23), (48, 50, 15)): b += circ(x, y, r, '#4f9d4a', GD, 2)
+    for x, y in ((30, 36), (52, 24), (66, 42), (42, 48), (58, 54), (24, 48)): b += circ(x, y, 4.5, c, shade(c, -.45), 1.4) + circ(x - 1, y - 1.5, 1.1, '#fff', op=.6)
+    return svg(96, 96, b)
+def bamboo(c):
+    d = shade(c, -.5); b = sh(26)
+    for x, h in ((14, 34), (24, 42), (34, 30)):
+        b += rect(x - 2.5, 44 - h, 5, h, c, 2, d, 1.4)
+        for y in range(44 - h + 8, 44, 10): b += rect(x - 3.2, y, 6.4, 2, d, 1)
+        b += path(f'M{x} {44-h+6} C{x+9} {44-h+2} {x+13} {44-h+8} {x+13} {44-h+8} C{x+6} {44-h+10} {x} {44-h+8} {x} {44-h+6}Z', '#5fb85a', GD, .8)
+    return svg(48, 48, b)
+def pumpkin(c):
+    d = shade(c, -.45); b = sh(34)
+    for x, w in ((10, 14), (30, 14), (17, 16)): b += '<ellipse cx="%s" cy="30" rx="%s" ry="13" fill="%s" stroke="%s" stroke-width="1.8"/>' % (x + 7, w / 2 + 2, c if x != 17 else shade(c, .12), d)
+    b += rect(22, 12, 5, 8, '#5a7a3a', 2, '#3a5a22', 1.2) + path('M27 16 C34 12 38 16 36 20 C32 20 29 19 27 16Z', '#5fb85a', GD, 1)
+    return svg(48, 48, b)
+def beehive(c):
+    d = shade(c, -.5); b = sh(28) + rect(12, 40, 24, 4, '#8a5a3b', 1.5, '#5e3b24', 1.2)
+    for i, y in enumerate((34, 26, 18, 10)):
+        w = 26 - i * 4; b += rect(24 - w / 2, y, w, 9, c, 4, d, 1.6)
+    b += '<ellipse cx="24" cy="36" rx="4" ry="3" fill="#33353c"/>' + circ(36, 22, 1.4, '#f6d43c', '#33353c', .6) + circ(38, 26, 1.2, '#f6d43c', '#33353c', .6)
+    return svg(48, 48, b)
+def cattail(c):
+    d = shade(c, -.5); b = sh(26)
+    for x, h in ((16, 34), (24, 40), (32, 30)):
+        b += stem(x, 44 - h, 44) + rect(x - 2.2, 44 - h - 3, 4.4, 12, c, 2.2, d, 1.2) + path(f'M{x} 44 C{x-6} 30 {x-8} 26 {x-9} 22 C{x-3} 28 {x} 36 {x} 44Z', '#5fb85a', GD, .8)
+    return svg(48, 48, b)
+def snowman(c):
+    d = shade(c, -.35); b = sh(30) + circ(24, 34, 11, c, d, 1.8) + circ(24, 18, 8, c, d, 1.8)
+    b += circ(21, 16, 1.3, '#222') + circ(27, 16, 1.3, '#222') + path('M24 18 L31 20 L24 21Z', '#f28a2e') + rect(14, 8, 20, 3, '#33353c', 1) + rect(18, 1, 12, 8, '#33353c', 1.5) + rect(14, 24, 20, 3, '#e03c3c', 1.5)
+    b += circ(24, 31, 1.3, '#222') + circ(24, 37, 1.3, '#222')
+    return svg(48, 48, b)
 BATCHES = {
  'trees': {'oak': ('Oak Tree', 'A big leafy tree. Pick any leaf colour, even autumn ones.', 2, oak), 'pine': ('Pine Tree', 'A tall evergreen. Turn it white for a snowy tree.', 2, pine),
            'palm': ('Palm Tree', 'Swaying fronds for a beach plot.', 2, palm), 'sakura': ('Blossom Tree', 'Soft petals all year round.', 2, sakura), 'bush': ('Bush', 'A round, leafy hedge bush.', 1, bush)},
@@ -146,6 +186,8 @@ BATCHES = {
  'ground': {'rock': ('Rock', 'A small mossy rock.', 1, rock), 'boulder': ('Boulder', 'A big heavy boulder.', 2, boulder), 'log': ('Log', 'A fallen log.', 1, log), 'stump': ('Tree Stump', 'Rings and all.', 1, stump),
             'mushroom': ('Mushroom', 'Spotted toadstool.', 1, mushroom), 'fern': ('Fern', 'A leafy forest fern.', 1, fern), 'grass': ('Tall Grass', 'A tuft of tall grass.', 1, grass),
             'campfire': ('Campfire', 'Crackling logs and flames.', 1, campfire), 'haybale': ('Hay Bale', 'Farm fresh.', 1, haybale), 'pond': ('Pond', 'A tiny pond with a lily pad.', 1, pond)},
+ 'more': {'birch': ('Birch Tree', 'White bark, light leaves.', 2, birch), 'appletree': ('Apple Tree', 'Pick the apple colour: red, green, yellow...', 2, appletree), 'bamboo': ('Bamboo', 'Tall green-ish stalks.', 1, bamboo), 'pumpkin': ('Pumpkin', 'Harvest time.', 1, pumpkin),
+          'beehive': ('Beehive', 'Buzzing quietly.', 1, beehive), 'cattail': ('Cattails', 'A pond-side reed.', 1, cattail), 'snowman': ('Snowman', 'Hat, scarf, carrot nose.', 1, snowman)},
 }
 
 for batch in BATCHES.values():
