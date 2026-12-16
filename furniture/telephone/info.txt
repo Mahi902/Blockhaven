@@ -1,0 +1,4 @@
+name=Desk Phone
+description=Ring ring.
+block=1
+function=Pick up

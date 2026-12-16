@@ -1,0 +1,4 @@
+name=Paper Shredder
+description=Makes problems disappear.
+block=1
+function=Shred
