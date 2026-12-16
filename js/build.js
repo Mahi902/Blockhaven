@@ -267,8 +267,19 @@ export function refreshPanels() {
   renderProps();
 }
 
+let lastStripKey = '';
 function renderStrip() {
-  const el = dom.strip; el.innerHTML = '';
+  const el = dom.strip;
+  const oldCards = el.querySelector('.bh-cards');   // keep the scroll position when picking a card or colour (it used to jump back to the start)
+  const keep = { l: el.scrollLeft, t: el.scrollTop, cl: oldCards ? oldCards.scrollLeft : 0, ct: oldCards ? oldCards.scrollTop : 0 };
+  const key = S.tool + ':' + tab;
+  try { renderStrip0(el); } finally {
+    if (key === lastStripKey) { el.scrollLeft = keep.l; el.scrollTop = keep.t; const c = el.querySelector('.bh-cards'); if (c) { c.scrollLeft = keep.cl; c.scrollTop = keep.ct; } }
+    lastStripKey = key;
+  }
+}
+function renderStrip0(el) {
+  el.innerHTML = '';
   if (S.tool === 'place') {
     el.classList.remove('hidden');
     const tabs = h('div', { class: 'bh-tabs' });
@@ -307,7 +318,10 @@ function renderStrip() {
 }
 
 function renderProps() {
-  const el = dom.props; el.innerHTML = '';
+  const el = dom.props, st = el.scrollTop, sl = el.scrollLeft; el.innerHTML = '';
+  try { renderProps0(el); } finally { el.scrollTop = st; el.scrollLeft = sl; }
+}
+function renderProps0(el) {
   const sel = S.selected;
   if (!sel) { el.classList.add('hidden'); return; }
   const o = W.byId(sel.kind, sel.id);
