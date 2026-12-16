@@ -1,0 +1,4 @@
+name=Bush
+description=A round, leafy hedge bush.
+block=1
+function=
