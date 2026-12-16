@@ -1,0 +1,4 @@
+name=Flower Bed
+description=A little patch of blooms in soil.
+block=1
+function=

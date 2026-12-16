@@ -1,0 +1,4 @@
+name=Daisy
+description=White petals, your choice of centre.
+block=1
+function=

@@ -1,0 +1,4 @@
+name=Lavender
+description=Purple spikes for a cottage garden.
+block=1
+function=

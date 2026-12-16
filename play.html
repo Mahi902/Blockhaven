@@ -67,7 +67,7 @@
   setTimeout(go,2500);
 })();
 </script>
-<script src="js/offline.js?v=3.64"></script>
+<script src="js/offline.js?v=3.74"></script>
 <script>window.__bhGate=window.BHOffline?BHOffline.gate():null;</script>
 <script>/* boot failsafe: never leave the player on the splash screen. If the game has not started in 15s, or a script fails to load, drop the splash and show what went wrong with a Reload button */
 (function(){
@@ -149,6 +149,6 @@
 <script>/* stale-copy guard: if the server has a newer game version than this page is running, reload once to pick it up */
 addEventListener("load",function(){try{if(window.__bhHold)return;var m=document.querySelector('script[src*="main.js"]').src.match(/v=([\d.]+)/);if(!m)return;fetch("play.html?web&_="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var n=t.match(/main\.js\?v=([\d.]+)/);if(n&&n[1]!==m[1]&&sessionStorage.getItem("bh-upd")!==n[1]){sessionStorage.setItem("bh-upd",n[1]);location.reload()}}).catch(function(){})}catch(e){}});
 </script>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=3.64").catch(function(){})});</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=3.74").catch(function(){})});</script>
 </body>
 </html>
