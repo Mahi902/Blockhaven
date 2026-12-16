@@ -1,0 +1,4 @@
+name=Projector
+description=Slideshows on demand.
+block=1
+function=Present

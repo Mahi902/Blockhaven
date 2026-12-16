@@ -1,0 +1,4 @@
+name=Server Rack
+description=Blinking lights mean it works. Probably.
+block=1
+function=Check it
