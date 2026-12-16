@@ -12,7 +12,7 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 export default api => { api.state._t = Date.now(); const s = api.state.stage | 0;
-  if (s >= 7) { delete api.state.stage; api.say("A fresh cake appears!"); api.sound("good"); return; }
+  if (s >= 7) { delete api.state.stage; api.say("Baked a fresh cake!"); api.sound("good"); return; }
   api.state.stage = s + 1;
-  if (s === 0) { api.say("You blow out the candles. Make a wish!"); api.sound("pop"); return; }
-  api.say(s === 6 ? "That was the last slice. Delicious!" : "You eat a slice. Mmm!"); api.sound("snack"); };
+  if (s === 0) { api.say("Wish made, candles out!"); api.sound("pop"); return; }
+  api.say(s === 6 ? "Snatched the last slice!" : ["Mmm, cake!", "Just one more slice...", "Okay, one more...", "Not sharing this one.", "Cake o'clock!"][s - 1]); api.sound("snack"); };

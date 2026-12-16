@@ -168,6 +168,15 @@ def pumpkin(c):
     for x, w in ((10, 14), (30, 14), (17, 16)): b += '<ellipse cx="%s" cy="30" rx="%s" ry="13" fill="%s" stroke="%s" stroke-width="1.8"/>' % (x + 7, w / 2 + 2, c if x != 17 else shade(c, .12), d)
     b += rect(22, 12, 5, 8, '#5a7a3a', 2, '#3a5a22', 1.2) + path('M27 16 C34 12 38 16 36 20 C32 20 29 19 27 16Z', '#5fb85a', GD, 1)
     return svg(48, 48, b)
+def pumpkin_face(c, lit):
+    ink = '#ffd23c' if lit else '#3a2410'; b = pumpkin(c)[:-7] if False else ''
+    f = path('M13 24 L19 24 L16 19Z', ink) + path('M29 24 L35 24 L32 19Z', ink) + path('M24 27 L21.5 31 L26.5 31Z', ink)
+    f += path('M14 34 L18 37 L21 34 L24 37 L27 34 L30 37 L34 34 L32 39 L28 40 L24 38 L20 40 L16 39Z', ink)
+    if lit: f = ell_glow(24, 30, 15) + f
+    return f
+def ell_glow(cx, cy, r): return '<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#ffb347" opacity=".35"/>' % (cx, cy, r + 4, r)
+def pumpkin_stage(c, lit):
+    s = pumpkin(c); return s.replace('</svg>', pumpkin_face(c, lit) + '</svg>')
 def beehive(c):
     d = shade(c, -.5); b = sh(28) + rect(12, 40, 24, 4, '#8a5a3b', 1.5, '#5e3b24', 1.2)
     for i, y in enumerate((34, 26, 18, 10)):
@@ -192,7 +201,7 @@ BATCHES = {
  'ground': {'rock': ('Rock', 'A small mossy rock.', 1, rock), 'boulder': ('Boulder', 'A big heavy boulder.', 2, boulder), 'log': ('Log', 'A long fallen log. Several people can sit on it; use the arrow keys to slide along.', 2, log), 'stump': ('Tree Stump', 'Rings and all. Sit on it.', 1, stump),
             'mushroom': ('Mushroom', 'Spotted toadstool.', 1, mushroom), 'fern': ('Fern', 'A leafy forest fern.', 1, fern), 'grass': ('Tall Grass', 'A tuft of tall grass.', 1, grass),
             'campfire': ('Campfire', 'Crackling logs and flames.', 1, campfire), 'haybale': ('Hay Bale', 'Farm fresh. Sit on it.', 1, haybale), 'bench': ('Park Bench', 'A wooden bench for two or more. Slide along with the arrow keys.', 2, bench), 'pond': ('Pond', 'A tiny pond with a lily pad.', 1, pond)},
- 'more': {'birch': ('Birch Tree', 'White bark, light leaves.', 2, birch), 'appletree': ('Apple Tree', 'Pick the apple colour: red, green, yellow...', 2, appletree), 'bamboo': ('Bamboo', 'Tall green-ish stalks.', 1, bamboo), 'pumpkin': ('Pumpkin', 'Harvest time.', 1, pumpkin),
+ 'more': {'birch': ('Birch Tree', 'White bark, light leaves.', 2, birch), 'appletree': ('Apple Tree', 'Pick the apple colour: red, green, yellow...', 2, appletree), 'bamboo': ('Bamboo', 'Tall green-ish stalks.', 1, bamboo), 'pumpkin': ('Pumpkin', 'Carve a face, then light it up.', 1, pumpkin),
           'beehive': ('Beehive', 'Buzzing quietly.', 1, beehive), 'cattail': ('Cattails', 'A pond-side reed.', 1, cattail), 'snowman': ('Snowman', 'Hat, scarf, carrot nose.', 1, snowman)},
 }
 
@@ -201,31 +210,34 @@ SIT = ('Sit down', 'export default api => api.sit();\n')
 SLIDE = ('Sit down', 'export default api => { api.sit(); api.say("\\u25C0 \\u25B6 to change seats."); };\n')
 def talk(msgs, snd='click'): return 'const L = %s;\nexport default api => { const i = (api.state.i || 0) %% L.length; api.state.i = i + 1; api.say(L[i]); api.sound("%s"); };\n' % (msgs, snd)
 def glowfn(col, r, on, off): return 'export default api => { const on = !api.state.on; api.state.on = on; api.glow(on ? "%s" : null, %d); api.say(on ? "%s" : "%s"); api.sound("switch"); };\n' % (col, r, on, off)
+PUMPKIN_JS = 'export default api => { const s = api.state.stage | 0;\n  if (s === 0) { api.state.stage = 1; api.say("Carved a spooky face!"); api.sound("click"); return; }\n  if (s === 1) { api.state.stage = 2; api.glow("#ffb347", 3); api.say("Lit it up. Perfect!"); api.sound("switch"); return; }\n  delete api.state.stage; api.glow(null, 3); api.say("Blew it out. Time for a fresh one."); api.sound("pop"); };\n'
 FUNCS = {
  'stump': ('Sit down', SIT[1]), 'log': ('Sit down', SLIDE[1]), 'bench': ('Sit down', SLIDE[1]), 'haybale': ('Sit down', SIT[1]), 'rock': ('Sit down', SIT[1]), 'boulder': ('Sit on the boulder', SIT[1]),
- 'campfire': ('Light / put out', glowfn('#ff9a3c', 4, 'The fire crackles.', 'The fire goes out.')),
- 'pumpkin': ('Carve a face', glowfn('#ffb347', 2, 'A jack-o-lantern glows!', 'Lights out.')),
- 'appletree': ('Pick an apple', talk('["You picked an apple. Crunchy!", "Another apple. Yum.", "Plenty more up there."]', 'click')),
- 'sakura': ('Shake the tree', talk('["Petals drift down...", "So pretty."]')),
- 'oak': ('Rest in the shade', talk('["Cool shade under the oak.", "A leaf lands on your head."]')),
- 'pine': ('Sniff the pine', talk('["Smells like the forest.", "Fresh pine needles."]')),
- 'palm': ('Look up', talk('["A coconut sways up high.", "Sunny and breezy."]')),
- 'birch': ('Pat the bark', talk('["Smooth, papery bark.", "Birch leaves whisper."]')),
- 'beehive': ('Listen', talk('["Bzzzz... bzzzz...", "The bees are busy.", "Careful, honey thieves!"]')),
- 'snowman': ('Chat', talk('["Hi! I love hugs. Wait, no, I melt.", "Is it hot in here?", "Have you seen my other carrot?"]')),
- 'mushroom': ('Poke it', talk('["Boing! Squishy.", "Definitely do not eat this."]')),
- 'sunflower': ('Smell', talk('["It follows the sun.", "Seeds for snacking."]')),
- 'rose': ('Smell', talk('["Lovely scent.", "Ouch... thorn!"]')),
- 'lavender': ('Smell', talk('["Calming lavender.", "Smells like a spa."]')),
+ 'campfire': ('Light / put out', glowfn('#ff9a3c', 4, 'Got the fire going!', 'Fire is out. Smells like smoke.')),
+ 'pumpkin': ('Carve / light', PUMPKIN_JS),
+ 'appletree': ('Pick an apple', talk('["Snagged an apple. Crunchy!", "Another apple, why not.", "Plenty more where that came from."]', 'click')),
+ 'sakura': ('Shake the tree', talk('["Petals are falling... so pretty!", "I could stay here all day."]')),
+ 'oak': ('Rest in the shade', talk('["Ahh, nice and shady.", "A leaf just landed on my head."]')),
+ 'pine': ('Sniff the pine', talk('["Mmm, smells like a forest.", "Fresh pine, love it."]')),
+ 'palm': ('Look up', talk('["Is that a coconut up there?", "Beach vibes."]')),
+ 'birch': ('Pat the bark', talk('["Smooth, papery bark.", "Listen to the leaves rustle."]')),
+ 'beehive': ('Listen', talk('["Shh... can you hear the buzzing?", "Busy little bees.", "No honey theft today."]')),
+ 'snowman': ('Chat', talk('["Hello, Mr. Snowman!", "Nice scarf!", "I think he is smiling at me."]')),
+ 'mushroom': ('Poke it', talk('["Boing! So squishy.", "Definitely not eating this."]')),
+ 'sunflower': ('Smell', talk('["Following the sun, just like me.", "Save me some seeds!"]')),
+ 'rose': ('Smell', talk('["Smells lovely.", "Ouch! Thorn."]')),
+ 'lavender': ('Smell', talk('["So calming.", "Smells like a spa."]')),
  'daisy': ('Pick petals', talk('["Loves me...", "Loves me not...", "Loves me!"]')),
- 'tulip': ('Smell', talk('["Fresh spring tulip."]')),
- 'pond': ('Look in', talk('["Ripples and a lily pad.", "A tiny frog hops by."]', 'water')),
+ 'tulip': ('Smell', talk('["Spring has arrived!"]')),
+ 'pond': ('Look in', talk('["Ooh, ripples and a lily pad.", "Did a frog just hop by?"]', 'water')),
 }
 
 for batch in BATCHES.values():
     for key, (nm, desc, blk, fn) in batch.items():
         for n, h in COLORS.items():
             write(os.path.join(ROOT, 'furniture', key, n + '.svg'), fn(h))
+            if key == 'pumpkin':
+                for s, lit in ((1, False), (2, True)): write(os.path.join(ROOT, 'furniture', key, n + f'~{s}.svg'), pumpkin_stage(h, lit))
         with open(os.path.join(ROOT, 'furniture', key, 'info.txt'), 'w') as f:
             fn = FUNCS.get(key)
             f.write(f'name={nm}\ndescription={desc}\nblock={blk}\nfunction={fn[0] if fn else ""}\n')

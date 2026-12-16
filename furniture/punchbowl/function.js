@@ -12,5 +12,5 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 export default api => { api.state._t = Date.now(); const s = api.state.stage | 0;
-  if (s >= 3) { delete api.state.stage; api.say("You refill the punch bowl."); api.sound("water"); return; }
-  api.state.stage = s + 1; api.say(s === 2 ? "The punch bowl is empty." : "Sweet and fruity."); api.sound("water"); };
+  if (s >= 3) { delete api.state.stage; api.say("Refilled the punch bowl!"); api.sound("water"); return; }
+  api.state.stage = s + 1; api.say(s === 2 ? "Drained the whole bowl!" : ["Sweet and fruity!", "Ahh, refreshing."][s]); api.sound("water"); };

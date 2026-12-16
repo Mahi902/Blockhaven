@@ -12,6 +12,6 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 export default api => { api.state._t = Date.now(); const s = api.state.stage | 0;
-  if (s >= 4) { delete api.state.stage; api.say("You tie a fresh balloon."); api.sound("click"); return; }
+  if (s >= 4) { delete api.state.stage; api.say("Tied on a fresh balloon."); api.sound("click"); return; }
   if (s === 3 || (s >= 2 && Math.random() < 0.3)) { api.state.stage = 4; api.say("POP!"); api.sound("pop"); return; }
-  api.state.stage = s + 1; api.say(["You blow a little air in...", "Bigger and bigger...", "It is looking really tight!"][s]); api.sound("click"); };
+  api.state.stage = s + 1; api.say(["Huff... huff...", "Bigger! Keep going...", "Uh-oh, it's getting tight..."][s]); api.sound("click"); };

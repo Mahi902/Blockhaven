@@ -11,5 +11,5 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-const L = ["You picked an apple. Crunchy!", "Another apple. Yum.", "Plenty more up there."];
+const L = ["Snagged an apple. Crunchy!", "Another apple, why not.", "Plenty more where that came from."];
 export default api => { const i = (api.state.i || 0) % L.length; api.state.i = i + 1; api.say(L[i]); api.sound("click"); };

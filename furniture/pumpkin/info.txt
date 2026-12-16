@@ -1,4 +1,4 @@
 name=Pumpkin
-description=Harvest time.
+description=Carve a face, then light it up.
 block=1
-function=Carve a face
+function=Carve / light
