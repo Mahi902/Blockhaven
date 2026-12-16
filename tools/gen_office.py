@@ -65,7 +65,7 @@ for fid in (sys.argv[1:] if __name__ == "__main__" else []):
         for st in range(stages):
             write(os.path.join(dr, cn + (f'~{st}' if st else '') + '.svg'), svg(48, 48, SH + globals()[fid](c, shade(c, -.45), st)))
     write(os.path.join(dr, 'info.txt'), f'name={name}\ndescription={desc}\nblock=1\nfunction={verb}\n')
-    write(os.path.join(dr, 'function.js'), f'''{HDR}// {name}
+    if fid != 'whiteboard': write(os.path.join(dr, 'function.js'), f'''{HDR}// {name}
 const ACTS = {json.dumps(acts, ensure_ascii=False)};
 const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
 

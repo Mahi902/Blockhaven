@@ -12,20 +12,48 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
-// Whiteboard
-const ACTS = [["Draw a growth chart", 1, "Line goes up. Ship it.", "click", "📈", 0], ["Plan a project", 2, "Step one: make a plan. Done!", "click", "💡", 0], ["Wipe it", 0, "A clean slate.", "switch", "🧽", 0]];
-const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
+// Whiteboard: draw on it with mouse or finger. The drawing is saved with the piece.
+const PENS = [["Black", "#1d1f24"], ["Red", "#e03c3c"], ["Blue", "#3166e0"], ["Green", "#2fa953"], ["Orange", "#f28a2e"], ["Eraser", "#ffffff"]];
+const W = 480, H = 320;
 
 export default api => {
-  const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line === "SPIN" ? PLACES[Math.floor(Math.random() * PLACES.length)] : line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Whiteboard", subtitle: "Sketch a big idea.", body: h("div", { class: "bh-list" }, rows) });
+  const { h } = api.ui;
+  const cv = h("canvas", {});
+  cv.width = W; cv.height = H;
+  cv.style.cssText = "width:100%;aspect-ratio:3/2;background:#fff;border:3px solid #8b8f96;border-radius:8px;touch-action:none;cursor:crosshair";
+  const g = cv.getContext("2d");
+  const blank = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); };
+  blank();
+  if (api.state.art) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0); im.src = api.state.art; }
+
+  let color = PENS[0][1], size = 4, last = null;
+  const keep = () => {
+    api.state.art = cv.toDataURL("image/webp", 0.6);
+    api.state.stage = 2; api.save();
+  };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  const stroke = (a, b) => {
+    g.strokeStyle = color; g.lineWidth = color === "#ffffff" ? size * 4 : size; g.lineCap = "round";
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+  };
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); last = pos(e); stroke(last, last); });
+  cv.addEventListener("pointermove", e => { if (!last) return; const p = pos(e); stroke(last, p); last = p; });
+  const end = () => { if (!last) return; last = null; keep(); };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", end);
+
+  const btn = (label, fn, col) => {
+    const b = h("button", {}, label);
+    b.type = "button";
+    b.style.cssText = "padding:6px 10px;border-radius:8px;border:2px solid #8b8f96;background:#fff;font:inherit;cursor:pointer;color:" + (col && col !== "#ffffff" ? col : "#1d1f24");
+    b.addEventListener("click", () => fn(b));
+    return b;
+  };
+  const row = kids => { const r = h("div", {}, kids); r.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"; return r; };
+  const pens = PENS.map(([n, c]) => btn(n, b => { color = c; pens.forEach(x => x.style.borderColor = "#8b8f96"); b.style.borderColor = "#f6b93c"; }, c));
+  pens[0].style.borderColor = "#f6b93c";
+  const sizes = [["Thin", 2], ["Medium", 4], ["Thick", 10]].map(([n, v]) => btn(n, () => { size = v; }));
+  sizes.push(btn("Clear board", () => { blank(); delete api.state.art; delete api.state.stage; api.sound("switch"); api.save(); }));
+
+  api.modal({ title: "Whiteboard", subtitle: "Draw with your mouse or finger. It saves by itself.", body: h("div", {}, [cv, row(pens), row(sizes)]) });
 };
