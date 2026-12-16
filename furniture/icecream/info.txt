@@ -1,0 +1,4 @@
+name=Ice Cream Cone
+description=Three scoops, lick by lick. The colour is the top flavour.
+block=1
+function=Take a lick

@@ -1,0 +1,4 @@
+name=Surfboard
+description=Stuck upright in the sand.
+block=1
+function=Hang ten

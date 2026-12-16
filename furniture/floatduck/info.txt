@@ -1,0 +1,4 @@
+name=Duck Float
+description=A rubber duck pool float.
+block=1
+function=Squeeze

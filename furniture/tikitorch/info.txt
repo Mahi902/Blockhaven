@@ -1,0 +1,4 @@
+name=Tiki Torch
+description=Light it up for evening luaus.
+block=1
+function=Light / put out

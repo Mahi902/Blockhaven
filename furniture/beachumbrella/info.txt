@@ -1,0 +1,4 @@
+name=Beach Umbrella
+description=Shade for the sunny days. Close it up when you are done.
+block=1
+function=Open / close

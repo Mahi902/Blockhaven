@@ -1,0 +1,4 @@
+name=Crab
+description=Scuttles sideways. Pinches when poked.
+block=1
+function=Poke

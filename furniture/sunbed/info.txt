@@ -1,0 +1,4 @@
+name=Sun Lounger
+description=Lie back and soak up the sun.
+block=2
+function=Lie down

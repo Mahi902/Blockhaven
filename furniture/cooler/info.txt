@@ -1,0 +1,4 @@
+name=Cooler Box
+description=Packed with cold drinks.
+block=1
+function=Open / grab a drink

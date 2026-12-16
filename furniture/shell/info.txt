@@ -1,0 +1,4 @@
+name=Seashell
+description=Hold it to your ear.
+block=1
+function=Listen

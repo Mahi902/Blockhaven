@@ -1,0 +1,4 @@
+name=Life Buoy
+description=Safety first at the shore.
+block=1
+function=Check

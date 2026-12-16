@@ -1,0 +1,4 @@
+name=Deck Chair
+description=A striped canvas chair.
+block=1
+function=Sit down

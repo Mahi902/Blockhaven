@@ -13,7 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - party piece animations: balloons float and pop, candles flicker, confetti flies, the disco ball sparkles.
 // Pieces stamp state._t (a temporary, unsaved key) when used; effects here are measured from that moment.
-export const PARTY = new Set(['balloon', 'balloons', 'bdaycake', 'cupcake', 'pizza', 'punchbowl', 'gift', 'pinata', 'discoball', 'popper', 'banner']);
+export const PARTY = new Set(['balloon', 'balloons', 'bdaycake', 'cupcake', 'pizza', 'punchbowl', 'gift', 'pinata', 'discoball', 'popper', 'banner', 'sandcastle', 'beachumbrella', 'icecream', 'cooler', 'beachball', 'surfboard', 'tikitorch', 'crab', 'shell', 'floatduck']);
 const CONF = ['#e03c3c', '#f6d43c', '#3166e0', '#2fa953', '#d63fc0', '#f28a2e'];
 const rnd = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 const phase = it => { let h = 0; for (const ch of String(it.id)) h = (h * 31 + ch.charCodeAt(0)) % 1000; return h / 160; };
@@ -38,6 +38,15 @@ export function partyWobble(it) {
     case 'banner': return { dx: 0, dy: Math.sin(now / 900 + p) * 0.6, rot: Math.sin(now / 1500 + p) * 0.012 };
     case 'gift': return stage === 1 && a < 500 ? { dx: 0, dy: -Math.abs(Math.sin(a / 70)) * 4 * (1 - a / 500), rot: 0 } : null;
     case 'popper': return stage === 1 && a < 250 ? { dx: 0, dy: 0, rot: Math.sin(a / 30) * 0.08 * (1 - a / 250) } : null;
+    case 'sandcastle': return stage === 3 || a > 600 ? null : { dx: 0, dy: Math.sin(a / 45) * (1 - a / 600) * 1.5, rot: 0 };
+    case 'beachumbrella': return { dx: 0, dy: stage ? 0 : Math.sin(now / 800 + p) * 0.5, rot: Math.sin(now / 1500 + p) * 0.025 };
+    case 'icecream': return stage > 0 && a < 300 ? { dx: 0, dy: Math.sin(a / 40) * (1 - a / 300) * 1.4, rot: 0 } : null;
+    case 'cooler': return a < 300 && stage > 0 ? { dx: 0, dy: -Math.sin(a / 300 * Math.PI) * 2, rot: 0 } : null;
+    case 'beachball': { if (a > 1500) return null; const k = Math.exp(-a / 650); return { dx: Math.sin(a / 260) * 4 * k, dy: -Math.abs(Math.sin(a / 190)) * 20 * k, rot: a / 140 * k }; }
+    case 'surfboard': return { dx: 0, dy: 0, rot: Math.sin(now / 1800 + p) * 0.015 };
+    case 'crab': { const sc = Math.sin(now / 1500 + p), mv = Math.abs(Math.cos(now / 1500 + p)); return { dx: sc * 8, dy: -Math.abs(Math.sin(now / 130)) * 0.8 * mv, rot: Math.sin(now / 110) * 0.03 * mv + (stage && a < 500 ? Math.sin(a / 40) * 0.08 : 0) }; }
+    case 'floatduck': return { dx: Math.sin(now / 1700 + p) * 1.2, dy: Math.sin(now / 800 + p) * 1.6 - (a < 500 ? Math.abs(Math.sin(a / 90)) * 6 * (1 - a / 500) : 0), rot: Math.sin(now / 1100 + p) * 0.05 };
+    case 'shell': return a < 600 ? { dx: 0, dy: -Math.sin(a / 600 * Math.PI) * 2, rot: 0 } : null;
     case 'bdaycake': case 'pizza': case 'cupcake': return stage > 0 && a < 300 ? { dx: 0, dy: Math.sin(a / 50) * (1 - a / 300), rot: 0 } : null;
   }
   return null;
@@ -116,6 +125,48 @@ export function drawPartyFx(c, it) {
     }
     case 'popper':
       if (stage === 1 && a < 2300) { if (a < 140) dot(c, 1, -11, 10 + a / 14, '#fff6c2', 0.9 * (1 - a / 140)); burst(c, 34, a, 1, -11, 150, 2300, 81, 190); }
+      break;
+    case 'sandcastle':
+      if (stage < 3 && stage > 0 && a < 600) burst(c, 12, a, 0, 8, 50, 600, 101, 20, ['#e8cf8f', '#b99a55', '#f3e2b0'], 2.4);
+      if (stage === 3) {
+        if (a < 1500) { const x = -40 + a / 1500 * 80; c.save(); c.globalAlpha = 0.55 * Math.sin(Math.min(1, a / 1500) * Math.PI); c.fillStyle = '#4fb8e8'; c.beginPath(); c.moveTo(x - 30, 24); for (let k = 0; k <= 6; k++) c.lineTo(x - 30 + k * 10, 24 - 3 * Math.sin(now / 120 + k * 2)); c.lineTo(x + 30, 24 - 2); c.lineTo(x + 30, 34); c.lineTo(x - 30, 34); c.closePath(); c.fill(); c.restore(); for (let k = 0; k < 5; k++) dot(c, x + 28 - k * 3, 23 + Math.sin(now / 150 + k) * 1.5, 2, '#ffffff', 0.7); }
+        else for (let k = 0; k < 4; k++) { const t = ((now / 2000) + k / 4) % 1; dot(c, -14 + k * 9 + Math.sin(t * 6 + k) * 2, 14 - t * 5, 1.4, '#ffffff', 0.7 * (1 - t)); }
+      }
+      break;
+    case 'beachumbrella':
+      if (a < 500) burst(c, 8, a, 0, -14, 40, 500, 111, 10, ['#ffffff', '#f6d43c'], 2.4);
+      break;
+    case 'icecream': {
+      if (stage < 3) { const t = ((now / 1000) + p) % 6; if (t < 1.3) dot(c, 5 + (stage ? 0 : 1), -4 + t * t * 13 + stage * 6, 2.2 * (1 - t / 3), '#ffffff', 0.9 * (1 - t / 1.3)); }
+      if (stage > 0 && a < 700) burst(c, 8, a, 0, -6 + stage * 4, 40, 700, 121, 25, ['#ffffff', '#e03c3c', '#2bc9d8', '#f6d43c'], 2);
+      break;
+    }
+    case 'cooler':
+      if (stage > 0) for (let k = 0; k < 4; k++) { const t = ((now / 2400) + k / 4 + p) % 1; dot(c, -10 + k * 7 + Math.sin(t * 6 + k * 2) * 3, -4 - t * 18, 3 + t * 4, '#dff4ff', 0.35 * (1 - t)); }
+      if (stage > 0 && a < 600) burst(c, 10, a, 0, -6, 60, 600, 131, 35, ['#dff4ff', '#bfe6f7', '#ffffff'], 2.4);
+      break;
+    case 'beachball':
+      if (a < 1500) { const k = Math.exp(-a / 650), hh = Math.abs(Math.sin(a / 190)) * 20 * k; ring(c, 0, 18, 8 + hh * 0.2, '#000', 0.12 * (1 - hh / 20), 4); }
+      break;
+    case 'tikitorch':
+      if (stage === 1) {
+        const fl = 0.8 + 0.2 * Math.sin(now / 80 + p) + 0.1 * Math.sin(now / 37);
+        const g = c.createRadialGradient(0, -20, 0, 0, -20, 16); g.addColorStop(0, 'rgba(255,170,60,0.5)'); g.addColorStop(1, 'rgba(255,170,60,0)'); c.save(); c.fillStyle = g; c.fillRect(-16, -36, 32, 32); c.restore();
+        c.save(); c.translate(Math.sin(now / 110) * 0.8, -12); c.scale(1, fl); c.fillStyle = '#ffb02e'; c.beginPath(); c.ellipse(0, -7, 3.6, 7, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff0a8'; c.beginPath(); c.ellipse(0, -5, 1.8, 3.6, 0, 0, Math.PI * 2); c.fill(); c.restore();
+        for (let k = 0; k < 3; k++) { const t = ((now / 1400) + k / 3) % 1; dot(c, Math.sin(t * 9 + k * 2) * 5, -16 - t * 20, 1, '#ffd24a', 1 - t); }
+      }
+      else if (a < 1500) for (let k = 0; k < 3; k++) { const t = a / 1500; dot(c, Math.sin(t * 5 + k) * 3, -14 - t * 18 - k * 3, 1.6 + t * 2.6, '#cfd5de', 0.5 * (1 - t)); }
+      break;
+    case 'crab':
+      if (stage === 1 && a < 600) { star(c, -16, -12, 3, '#ffffff', 1 - a / 600); star(c, 16, -12, 3, '#ffffff', 1 - a / 600); }
+      break;
+    case 'shell':
+      if (a < 1600) for (let k = 0; k < 3; k++) { const t = a / 1600 + k * 0.18; if (t > 1) continue; ring(c, 0, -6 - t * 14, 3 + t * 9, '#4fb8e8', 0.6 * (1 - t), 1.6); }
+      else star(c, 6, -8, 2.6, '#ffffff', 0.4 + 0.6 * Math.sin(now / 500 + p) ** 4);
+      break;
+    case 'floatduck':
+      for (let k = 0; k < 2; k++) { const t = ((now / 2200) + k / 2 + p) % 1; c.save(); c.globalAlpha = 0.5 * (1 - t); c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(0, 14, 12 + t * 12, 4 + t * 4, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+      if (a < 500) { star(c, 10, -16, 3, '#fff6c2', 1 - a / 500); star(c, -10, -12, 2.4, '#ffffff', 1 - a / 500); }
       break;
     case 'banner':
       if (a < 2000) for (let i = 0; i < 32; i++) { const t = a / 1000, x = (rnd(i + 5) * 2 - 1) * 44 + Math.sin(t * 3 + i) * 3, y = -22 + t * (22 + rnd(i + 90) * 36); piece(c, x, y, 3, 1.8, CONF[i % 6], 1 - a / 2000, t * 6 + i); }
