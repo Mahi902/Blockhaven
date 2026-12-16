@@ -1,4 +1,4 @@
 name=Snowman
 description=Hat, scarf, carrot nose.
 block=1
-function=
+function=Chat

@@ -1,4 +1,4 @@
 name=Boulder
 description=A big heavy boulder.
 block=2
-function=
+function=Sit on the boulder

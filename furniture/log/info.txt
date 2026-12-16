@@ -1,4 +1,4 @@
 name=Log
-description=A fallen log.
-block=1
-function=
+description=A long fallen log. Several people can sit on it; use the arrow keys to slide along.
+block=2
+function=Sit down

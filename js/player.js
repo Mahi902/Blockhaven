@@ -19,6 +19,7 @@ import { catalog } from './catalog.js';
 import * as W from './world.js';
 import { sound, stepOn } from './audio.js';
 const floorUnder = () => { const P = S.player, cx = Math.floor(P.x / TILE), cy = Math.floor(P.y / TILE); return W.world.floors[cx + ',' + cy] || 'none'; };
+const SLIDERS = new Set(['couch', 'log', 'bench']);   // seats you can slide along with the arrow keys
 import { botDist } from './npc.js';
 import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
@@ -244,7 +245,7 @@ export function sitOn(item, lying = false) {
     }
     sx = best.x; sy = best.y;
   }
-  P.seat = { id: item.id, lying, back, rot: item.rot, shift: item.type === 'couch' };   // couch: arrow keys slide you between seats
+  P.seat = { id: item.id, lying, back, rot: item.rot, shift: SLIDERS.has(item.type) };   // couch: arrow keys slide you between seats
   P.x = sx; P.y = sy; P.dir = FACE[item.rot]; P.moving = false;
   S.path = null; S.pendingInteract = null;
   sound('sit');

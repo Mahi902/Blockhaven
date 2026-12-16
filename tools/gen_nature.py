@@ -100,11 +100,17 @@ def boulder(c):
     d = shade(c, -.45); b = rect(10, 82, 76, 6, '#000', 3, op=.2) + path('M8 84 C4 60 16 30 44 24 C70 18 92 40 88 84 Z', c, d, 2.5) + path('M44 24 C70 18 92 40 88 84 L62 84 C68 56 60 34 44 24Z', shade(c, -.15))
     b += path('M20 52 C24 42 32 36 40 34', 'none', None) + circ(30, 48, 3, '#fff', op=.25) + circ(52, 40, 2, '#fff', op=.2) + path('M40 60 L48 70 L44 82', 'none', None)
     return svg(96, 96, b)
-def log(c):
-    d = shade(c, -.5); b = rect(5, 38, 40, 4, '#000', 2, op=.2) + rect(6, 22, 36, 18, c, 5, d, 2) + rect(8, 25, 32, 3, '#fff', 1.5, op=.25)
-    for x in (16, 26, 34): b += rect(x, 30, 5, 1.2, d, .6, op=.6)
-    b += circ(7, 31, 8, shade(c, .35), d, 2) + circ(7, 31, 5, shade(c, .15), d, 1) + circ(7, 31, 2, shade(c, -.15))
-    return svg(48, 48, b)
+def log(c):   # 96x48: a long log, two seats
+    d = shade(c, -.5); b = rect(5, 40, 86, 4, '#000', 2, op=.2) + rect(8, 20, 84, 20, c, 6, d, 2) + rect(12, 24, 76, 3, '#fff', 1.5, op=.25)
+    for x in (26, 44, 60, 74): b += rect(x, 31, 8, 1.2, d, .6, op=.6)
+    b += rect(40, 8, 3, 4, '#5fb85a', 1.5) + circ(9, 30, 10, shade(c, .35), d, 2) + circ(9, 30, 6.5, shade(c, .15), d, 1) + circ(9, 30, 3, shade(c, -.15))
+    b += path('M62 20 C62 12 70 10 74 12 C72 17 68 20 62 20Z', '#5fb85a', GD, 1)
+    return svg(96, 48, b)
+def bench(c):   # 96x48 park bench
+    d = shade(c, -.5); b = rect(6, 40, 84, 4, '#000', 2, op=.2)
+    for x in (12, 78): b += rect(x, 24, 6, 18, '#4a4f58', 2, '#2d3036', 1.4)
+    b += rect(8, 8, 80, 6, c, 2.5, d, 1.6) + rect(8, 16, 80, 6, c, 2.5, d, 1.6) + rect(8, 26, 80, 8, shade(c, .12), 3, d, 1.8) + rect(10, 27.5, 76, 2.4, '#fff', 1.2, op=.3)
+    return svg(96, 48, b)
 def stump(c):
     d = shade(c, -.5); b = sh(32) + rect(10, 22, 28, 20, c, 6, d, 2) + rect(12, 25, 4, 15, '#fff', 2, op=.2)
     b += '<ellipse cx="24" cy="22" rx="14" ry="7" fill="%s" stroke="%s" stroke-width="2"/>' % (shade(c, .35), d) + '<ellipse cx="24" cy="22" rx="9" ry="4.2" fill="none" stroke="%s" stroke-width="1"/>' % d + '<ellipse cx="24" cy="22" rx="4" ry="2" fill="none" stroke="%s" stroke-width="1"/>' % d
@@ -183,11 +189,37 @@ BATCHES = {
            'palm': ('Palm Tree', 'Swaying fronds for a beach plot.', 2, palm), 'sakura': ('Blossom Tree', 'Soft petals all year round.', 2, sakura), 'bush': ('Bush', 'A round, leafy hedge bush.', 1, bush)},
  'flowers': {'tulip': ('Tulip', 'A cheerful spring tulip.', 1, tulip), 'daisy': ('Daisy', 'White petals, your choice of centre.', 1, daisy), 'sunflower': ('Sunflower', 'Always faces the light.', 1, sunflower),
              'rose': ('Rose', 'Pretty, but it does not bite.', 1, rose), 'lavender': ('Lavender', 'Purple spikes for a cottage garden.', 1, lavender), 'flowerbed': ('Flower Bed', 'A little patch of blooms in soil.', 1, flowerbed), 'sprout': ('Sprout', 'A tiny seedling.', 1, sprout)},
- 'ground': {'rock': ('Rock', 'A small mossy rock.', 1, rock), 'boulder': ('Boulder', 'A big heavy boulder.', 2, boulder), 'log': ('Log', 'A fallen log.', 1, log), 'stump': ('Tree Stump', 'Rings and all.', 1, stump),
+ 'ground': {'rock': ('Rock', 'A small mossy rock.', 1, rock), 'boulder': ('Boulder', 'A big heavy boulder.', 2, boulder), 'log': ('Log', 'A long fallen log. Several people can sit on it; use the arrow keys to slide along.', 2, log), 'stump': ('Tree Stump', 'Rings and all. Sit on it.', 1, stump),
             'mushroom': ('Mushroom', 'Spotted toadstool.', 1, mushroom), 'fern': ('Fern', 'A leafy forest fern.', 1, fern), 'grass': ('Tall Grass', 'A tuft of tall grass.', 1, grass),
-            'campfire': ('Campfire', 'Crackling logs and flames.', 1, campfire), 'haybale': ('Hay Bale', 'Farm fresh.', 1, haybale), 'pond': ('Pond', 'A tiny pond with a lily pad.', 1, pond)},
+            'campfire': ('Campfire', 'Crackling logs and flames.', 1, campfire), 'haybale': ('Hay Bale', 'Farm fresh. Sit on it.', 1, haybale), 'bench': ('Park Bench', 'A wooden bench for two or more. Slide along with the arrow keys.', 2, bench), 'pond': ('Pond', 'A tiny pond with a lily pad.', 1, pond)},
  'more': {'birch': ('Birch Tree', 'White bark, light leaves.', 2, birch), 'appletree': ('Apple Tree', 'Pick the apple colour: red, green, yellow...', 2, appletree), 'bamboo': ('Bamboo', 'Tall green-ish stalks.', 1, bamboo), 'pumpkin': ('Pumpkin', 'Harvest time.', 1, pumpkin),
           'beehive': ('Beehive', 'Buzzing quietly.', 1, beehive), 'cattail': ('Cattails', 'A pond-side reed.', 1, cattail), 'snowman': ('Snowman', 'Hat, scarf, carrot nose.', 1, snowman)},
+}
+
+LEAD = "// Blockhaven nature piece function\n"
+SIT = ('Sit down', 'export default api => api.sit();\n')
+SLIDE = ('Sit down', 'export default api => { api.sit(); api.say("\\u25C0 \\u25B6 to change seats."); };\n')
+def talk(msgs, snd='click'): return 'const L = %s;\nexport default api => { const i = (api.state.i || 0) %% L.length; api.state.i = i + 1; api.say(L[i]); api.sound("%s"); };\n' % (msgs, snd)
+def glowfn(col, r, on, off): return 'export default api => { const on = !api.state.on; api.state.on = on; api.glow(on ? "%s" : null, %d); api.say(on ? "%s" : "%s"); api.sound("switch"); };\n' % (col, r, on, off)
+FUNCS = {
+ 'stump': ('Sit down', SIT[1]), 'log': ('Sit down', SLIDE[1]), 'bench': ('Sit down', SLIDE[1]), 'haybale': ('Sit down', SIT[1]), 'rock': ('Sit down', SIT[1]), 'boulder': ('Sit on the boulder', SIT[1]),
+ 'campfire': ('Light / put out', glowfn('#ff9a3c', 4, 'The fire crackles.', 'The fire goes out.')),
+ 'pumpkin': ('Carve a face', glowfn('#ffb347', 2, 'A jack-o-lantern glows!', 'Lights out.')),
+ 'appletree': ('Pick an apple', talk('["You picked an apple. Crunchy!", "Another apple. Yum.", "Plenty more up there."]', 'click')),
+ 'sakura': ('Shake the tree', talk('["Petals drift down...", "So pretty."]')),
+ 'oak': ('Rest in the shade', talk('["Cool shade under the oak.", "A leaf lands on your head."]')),
+ 'pine': ('Sniff the pine', talk('["Smells like the forest.", "Fresh pine needles."]')),
+ 'palm': ('Look up', talk('["A coconut sways up high.", "Sunny and breezy."]')),
+ 'birch': ('Pat the bark', talk('["Smooth, papery bark.", "Birch leaves whisper."]')),
+ 'beehive': ('Listen', talk('["Bzzzz... bzzzz...", "The bees are busy.", "Careful, honey thieves!"]')),
+ 'snowman': ('Chat', talk('["Hi! I love hugs. Wait, no, I melt.", "Is it hot in here?", "Have you seen my other carrot?"]')),
+ 'mushroom': ('Poke it', talk('["Boing! Squishy.", "Definitely do not eat this."]')),
+ 'sunflower': ('Smell', talk('["It follows the sun.", "Seeds for snacking."]')),
+ 'rose': ('Smell', talk('["Lovely scent.", "Ouch... thorn!"]')),
+ 'lavender': ('Smell', talk('["Calming lavender.", "Smells like a spa."]')),
+ 'daisy': ('Pick petals', talk('["Loves me...", "Loves me not...", "Loves me!"]')),
+ 'tulip': ('Smell', talk('["Fresh spring tulip."]')),
+ 'pond': ('Look in', talk('["Ripples and a lily pad.", "A tiny frog hops by."]', 'water')),
 }
 
 for batch in BATCHES.values():
@@ -195,4 +227,10 @@ for batch in BATCHES.values():
         for n, h in COLORS.items():
             write(os.path.join(ROOT, 'furniture', key, n + '.svg'), fn(h))
         with open(os.path.join(ROOT, 'furniture', key, 'info.txt'), 'w') as f:
-            f.write(f'name={nm}\ndescription={desc}\nblock={blk}\nfunction=\n')
+            fn = FUNCS.get(key)
+            f.write(f'name={nm}\ndescription={desc}\nblock={blk}\nfunction={fn[0] if fn else ""}\n')
+        fj = os.path.join(ROOT, 'furniture', key, 'function.js')
+        if fn:
+            hdr = open(os.path.join(ROOT, 'furniture', 'lamp', 'function.js')).read().split('// Toggle the lamp')[0]
+            open(fj, 'w').write(hdr + fn[1])
+        elif os.path.exists(fj): os.remove(fj)

@@ -1,4 +1,4 @@
 name=Beehive
 description=Buzzing quietly.
 block=1
-function=
+function=Listen

@@ -1,0 +1,4 @@
+name=Park Bench
+description=A wooden bench for two or more. Slide along with the arrow keys.
+block=2
+function=Sit down

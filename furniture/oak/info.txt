@@ -1,4 +1,4 @@
 name=Oak Tree
 description=A big leafy tree. Pick any leaf colour, even autumn ones.
 block=2
-function=
+function=Rest in the shade

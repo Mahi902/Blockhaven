@@ -1,4 +1,4 @@
 name=Rock
 description=A small mossy rock.
 block=1
-function=
+function=Sit down

@@ -1,4 +1,4 @@
 name=Tree Stump
-description=Rings and all.
+description=Rings and all. Sit on it.
 block=1
-function=
+function=Sit down

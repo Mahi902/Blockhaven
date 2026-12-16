@@ -1,4 +1,4 @@
 name=Apple Tree
 description=Pick the apple colour: red, green, yellow...
 block=2
-function=
+function=Pick an apple

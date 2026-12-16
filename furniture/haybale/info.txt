@@ -1,4 +1,4 @@
 name=Hay Bale
-description=Farm fresh.
+description=Farm fresh. Sit on it.
 block=1
-function=
+function=Sit down

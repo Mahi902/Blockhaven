@@ -1,4 +1,4 @@
 name=Pond
 description=A tiny pond with a lily pad.
 block=1
-function=
+function=Look in

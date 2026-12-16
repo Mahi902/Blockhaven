@@ -1,4 +1,4 @@
 name=Mushroom
 description=Spotted toadstool.
 block=1
-function=
+function=Poke it

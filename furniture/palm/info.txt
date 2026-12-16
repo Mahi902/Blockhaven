@@ -1,4 +1,4 @@
 name=Palm Tree
 description=Swaying fronds for a beach plot.
 block=2
-function=
+function=Look up

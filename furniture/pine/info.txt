@@ -1,4 +1,4 @@
 name=Pine Tree
 description=A tall evergreen. Turn it white for a snowy tree.
 block=2
-function=
+function=Sniff the pine
