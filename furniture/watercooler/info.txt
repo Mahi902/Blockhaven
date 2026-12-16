@@ -1,0 +1,4 @@
+name=Water Cooler
+description=Fresh water and office gossip.
+block=1
+function=Get water

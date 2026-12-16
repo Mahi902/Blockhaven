@@ -1,0 +1,4 @@
+name=Globe
+description=Spin it and pick a place.
+block=1
+function=Spin it
