@@ -16,6 +16,7 @@ import { TILE, COLOR_HEX, VERSION, FLOOR_REV } from './config.js';
 import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
 import { catalog, getImage, texRev, floorOverride } from './catalog.js';
+import { PARTY, drawPartyFx } from './partyfx.js';
 import * as W from './world.js';
 import { sprites, buildSprites, emoteSprites, customReady, customLoading } from './player.js';
 import { poseFor, drawArms, drawFace, fx as emoteFx } from './emotes.js';
@@ -130,7 +131,7 @@ function sprRot(img, w, h, rot) {
   m[rot] = cv; return cv;
 }
 // An item whose state is just {} (every freshly placed piece) is NOT stateful: only a non-empty state needs the slow animated path.
-function live(it) { const st = it.state; if (!st) return false; for (const k in st) return true; return false; }
+function live(it) { if (PARTY.has(it.type)) return true; const st = it.state; if (!st) return false; for (const k in st) return true; return false; }
 let warmAt = 0;
 function warmSprites() {   // idle work: request + rasterise sprites of everything around the view (incl. the ring ahead), a few per frame
   rastBudget = 3; const ents = sc.ents; let n = 0;
@@ -210,6 +211,7 @@ function drawItem(c, it) {
   c.rotate(it.rot * Math.PI / 2 + wb.rot);
   c.drawImage(spr(img, d.w * TILE, d.h * TILE), -d.w * TILE / 2, -d.h * TILE / 2, d.w * TILE, d.h * TILE);
   if (it.state) drawItemFx(c, it);
+  if (PARTY.has(it.type)) drawPartyFx(c, it);
   c.restore();
   const badge = badgeOf(it);
   if (badge) {

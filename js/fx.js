@@ -14,6 +14,7 @@
 // Blockhaven - visual effects for furniture: washer drum, sink foam, flying clothes, wobbles
 import { S } from './state.js';
 import { COLOR_HEX } from './config.js';
+import { PARTY, partyWobble } from './partyfx.js';
 
 const flies = [];
 export function flyCloth(from, to, type, color, ms = 900, delay = 0, done) {
@@ -44,6 +45,7 @@ export function drawFlies(c) {
 
 /** Offsets for shaking / rocking furniture: { dx, dy, rot } */
 export function wobbleOf(it) {
+  if (PARTY.has(it.type)) return partyWobble(it);
   const st = it.state, now = Date.now();
   if (it.type === 'washer' && st && st.laundry && !st.laundry.collected) {
     const L = st.laundry, p = (now - L.start) / L.dur;

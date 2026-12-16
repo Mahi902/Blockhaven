@@ -11,7 +11,4 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-const COL = ["#ff4d6d", "#4dd2ff", "#ffe14d", "#8cff4d", "#c04dff"];
-export default api => { const i = (api.state.i | 0);
-  if (i >= COL.length) { api.state.i = 0; api.glow(null, 4); api.say("Lights out."); api.sound("switch"); return; }
-  api.state.i = i + 1; api.glow(COL[i], 5); api.say("Party lights!"); api.sound("switch"); };
+export default api => { api.state._t = Date.now(); const on = !api.state.on; api.state.on = on; api.glow(on ? ["#ff4d6d", "#4dd2ff", "#ffe14d", "#8cff4d", "#c04dff"] : null, 5); api.say(on ? "Party lights!" : "Lights out."); api.sound("switch"); };

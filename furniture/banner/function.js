@@ -11,4 +11,4 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-export default api => { api.say(["Hip hip hooray!", "Happy party!", "Let us celebrate!"][Math.floor(Math.random() * 3)]); api.sound("good"); };
+export default api => { api.state._t = Date.now(); api.say(["Hip hip hooray!", "Happy party!", "Let us celebrate!"][Math.floor(Math.random() * 3)]); api.sound("good"); };
