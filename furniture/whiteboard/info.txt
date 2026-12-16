@@ -1,0 +1,4 @@
+name=Whiteboard
+description=Sketch a big idea.
+block=1
+function=Use it

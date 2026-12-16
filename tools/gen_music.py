@@ -71,7 +71,7 @@ SONGS = {
 }
 HDR = ''.join(l for l in open(os.path.join(ROOT, 'furniture/tv/function.js')) .readlines()[:14] if l.startswith('//'))
 import json
-for fid in sys.argv[1:]:
+for fid in (sys.argv[1:] if __name__ == "__main__" else []):
     name, desc, fn = INFO[fid]; dr = os.path.join(ROOT, 'furniture', fid)
     for cn, c in (COLORS.items() if isinstance(COLORS, dict) else COLORS):
         for st in (0, 1):

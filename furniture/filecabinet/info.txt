@@ -1,0 +1,4 @@
+name=Filing Cabinet
+description=Three drawers of important paper.
+block=1
+function=Open a drawer
