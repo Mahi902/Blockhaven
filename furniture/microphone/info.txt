@@ -1,0 +1,4 @@
+name=Microphone
+description=Step up and sing.
+block=1
+function=Sing

@@ -1,0 +1,4 @@
+name=Jukebox
+description=Pick a record and the lights dance.
+block=1
+function=Pick a song
