@@ -35,6 +35,7 @@ import './api.js';
 import { updateNpcs } from './npc.js';
 import * as MPm from './multiplayer.js';
 import * as Weather from './weather.js';
+import { report } from './errlog.js';
 import * as Surv from './survival.js';
 import { mountMinimap, toggleMinimap } from './minimap.js';
 await (window.__bhGate || null);   // offline installer: wait here while the app is (down)loading, so the game can't be played meanwhile
@@ -226,12 +227,13 @@ function closeChat() { chatOpen = false; applyChat(); $('chatInput').blur(); }
 
 let last = 0, ema = 0.016;
 function frame(t) {
+  requestAnimationFrame(frame);   // scheduled first, so one error can never stop the game loop
   const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
   // adaptive resolution: if frames stay slow, quietly lower the render resolution (never raised again)
   if (S.started) ema += (Math.min(raw, 0.5) - ema) * 0.15;   // frame-time average only; the render resolution is never lowered
   S.tick++;
   const tf0 = performance.now();
-  if (S.started) {
+  try { if (S.started) {
     if (S.mode === 'play') {
       updatePlayer(dt);
       S.partner = S.modalOpen ? null : nearestPartner();     // no highlight for players, just the button
@@ -244,17 +246,17 @@ function frame(t) {
     if (!MPm.canEdit() && S.mode === 'build') { B.setMode('play'); syncBar(); }
     MPm.tickRemote(dt);
     updateNpcs(dt);
-    Surv.tick(dt, () => { S.player.seat = null; placeAtSpawn(); });
+    try { Surv.tick(dt, () => { S.player.seat = null; placeAtSpawn(); }); } catch (e) { report('survival', e); }
     S.bubbles.forEach(b => { b.ttl -= dt; });
     S.bubbles = S.bubbles.filter(b => b.ttl > 0);
-  }
+  } } catch (e) { report('update', e); }
   const tf1 = performance.now();
-  render();
+  try { render(); } catch (e) { report('draw', e); }
   const rms = performance.now() - tf1;
   perfTick(raw, tf1 - tf0, rms);
-  requestAnimationFrame(frame);
 }
 
+window.__bhVersion = VERSION;
 const bootT0 = performance.now();
 async function boot() {
   const canvas = $('game');
