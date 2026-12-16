@@ -1,0 +1,4 @@
+name=Tire Stack
+description=Roll one, stack one.
+block=1
+function=Grab a tire

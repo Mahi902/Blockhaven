@@ -1,0 +1,4 @@
+name=Lawn Mower
+description=Vroom. Snip.
+block=1
+function=Mow
