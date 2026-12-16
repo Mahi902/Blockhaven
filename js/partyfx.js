@@ -13,7 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - party piece animations: balloons float and pop, candles flicker, confetti flies, the disco ball sparkles.
 // Pieces stamp state._t (a temporary, unsaved key) when used; effects here are measured from that moment.
-export const PARTY = new Set(['balloon', 'balloons', 'bdaycake', 'cupcake', 'pizza', 'punchbowl', 'gift', 'pinata', 'discoball', 'popper', 'banner', 'sandcastle', 'beachumbrella', 'icecream', 'cooler', 'beachball', 'surfboard', 'tikitorch', 'crab', 'shell', 'floatduck', 'guitar', 'drums', 'xylophone', 'harp', 'violin', 'trumpet', 'microphone', 'jukebox', 'whiteboard', 'filecabinet', 'globe', 'watercooler', 'shredder', 'telephone', 'projector', 'serverrack', 'toolbox', 'workbench', 'tirestack', 'lawnmower', 'ladder', 'gokart']);
+export const PARTY = new Set(['balloon', 'balloons', 'bdaycake', 'cupcake', 'pizza', 'punchbowl', 'gift', 'pinata', 'discoball', 'popper', 'banner', 'sandcastle', 'beachumbrella', 'icecream', 'cooler', 'beachball', 'surfboard', 'tikitorch', 'crab', 'shell', 'floatduck', 'guitar', 'drums', 'xylophone', 'harp', 'violin', 'trumpet', 'microphone', 'jukebox', 'whiteboard', 'filecabinet', 'globe', 'watercooler', 'shredder', 'telephone', 'projector', 'serverrack', 'toolbox', 'workbench', 'tirestack', 'lawnmower', 'ladder', 'gokart', 'aircompressor', 'oildrum']);
 const CONF = ['#e03c3c', '#f6d43c', '#3166e0', '#2fa953', '#d63fc0', '#f28a2e'];
 const rnd = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 const phase = it => { let h = 0; for (const ch of String(it.id)) h = (h * 31 + ch.charCodeAt(0)) % 1000; return h / 160; };
@@ -23,6 +23,8 @@ const ageOf = (st, now) => (st && st._t ? now - st._t : 1e9);
 export function partyWobble(it) {
   const st = it.state, now = Date.now(), stage = st ? st.stage | 0 : 0, p = phase(it), a = ageOf(st, now);
   switch (it.type) {
+    case 'oildrum': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
+    case 'aircompressor': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
     case 'gokart': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
     case 'ladder': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
     case 'lawnmower': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
