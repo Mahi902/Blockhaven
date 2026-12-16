@@ -1,0 +1,4 @@
+name=Cupcake
+description=One bite at a time.
+block=1
+function=Take a bite

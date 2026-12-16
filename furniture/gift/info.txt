@@ -1,0 +1,4 @@
+name=Gift Box
+description=Open it for a surprise.
+block=1
+function=Open it

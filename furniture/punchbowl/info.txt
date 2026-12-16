@@ -1,0 +1,4 @@
+name=Punch Bowl
+description=Fruit punch, ladled until it is gone.
+block=1
+function=Have a drink

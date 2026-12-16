@@ -1,0 +1,4 @@
+name=Confetti Popper
+description=Pull the string... BANG.
+block=1
+function=Pop it

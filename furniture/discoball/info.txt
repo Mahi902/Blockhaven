@@ -1,0 +1,4 @@
+name=Disco Ball
+description=Click to change the party lights.
+block=1
+function=Party lights

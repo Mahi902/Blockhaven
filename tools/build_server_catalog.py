@@ -28,7 +28,7 @@ for name in sorted(os.listdir(fur)):
     for line in open(os.path.join(d, 'info.txt'), encoding='utf-8').read().splitlines():
         m = re.match(r'^\s*(\w+)\s*=\s*(.*)$', line)
         if m: info[m.group(1).lower()] = m.group(2).strip()
-    colors = [f[:-4].lower() for f in os.listdir(d) if f.lower().endswith('.svg')]
+    colors = [f[:-4].lower() for f in os.listdir(d) if f.lower().endswith('.svg') and '~' not in f]
     if not colors: continue
     colors.sort(key=lambda c: (COLOR_NAMES.index(c) + 99) % 99 if c in COLOR_NAMES else 0)
     block = int(info.get('block') or 0) if (info.get('block') or '0').isdigit() else 0

@@ -1,0 +1,4 @@
+name=Birthday Cake
+description=Blow out the candles, then eat it slice by slice. The colour is the icing.
+block=1
+function=Blow out / eat a slice

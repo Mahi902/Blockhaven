@@ -201,7 +201,7 @@ function rr(c, x, y, w, h, r) {
 function drawItem(c, it) {
   if (it.type === 'cat') return;   // the live cat is drawn by npc.js
   const d = catalog.get(it.type); if (!d) return;
-  const img = getImage(d, it.color); if (!img) return;
+  const img = getImage(d, it.color, it.state && it.state.stage | 0); if (!img) return;
   const f = W.footprint(it);
   if (it.type === 'hammock') { drawHammock(c, it, d, img, f); return; }
   const wb = wobbleOf(it) || { dx: 0, dy: 0, rot: 0 };

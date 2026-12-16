@@ -1,0 +1,4 @@
+name=Party Banner
+description=Bunting for the walls of any party.
+block=2
+function=Cheer

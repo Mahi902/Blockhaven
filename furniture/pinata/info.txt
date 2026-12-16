@@ -1,0 +1,4 @@
+name=Pinata
+description=Whack it until the candy falls out.
+block=1
+function=Whack it

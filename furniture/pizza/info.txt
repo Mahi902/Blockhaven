@@ -1,0 +1,4 @@
+name=Party Pizza
+description=Six slices. No sharing required.
+block=1
+function=Eat a slice

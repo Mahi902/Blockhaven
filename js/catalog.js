@@ -49,17 +49,18 @@ async function listFolders() {
 
 async function loadOne(id, files) {
   const info = parseInfo(await (await fetch(`${BASE}${encodeURIComponent(id)}/info.txt${Q}`)).text());
-  const colors = files.filter(f => f.toLowerCase().endsWith('.svg')).map(f => f.slice(0, -4).toLowerCase())
+  const colors = files.filter(f => f.toLowerCase().endsWith('.svg') && !f.includes('~')).map(f => f.slice(0, -4).toLowerCase())
     .sort((a, b) => (COLOR_NAMES.indexOf(a) + 99) % 99 - (COLOR_NAMES.indexOf(b) + 99) % 99);
   if (!colors.length) return;
   const block = Number(info.block) || 0;
+  let stages = 0; for (const f of files) { const m = f.match(/~(\d+)\.svg$/i); if (m) stages = Math.max(stages, Number(m[1])); }   // 'red~2.svg' = the red art once state.stage is 2 (cake slices, popped balloon...)
   const svg = await (await fetch(`${BASE}${encodeURIComponent(id)}/${encodeURIComponent(colors[0])}.svg${Q}`)).text();
   const vb = (svg.match(/viewBox="[\d.\-]+\s+[\d.\-]+\s+([\d.]+)\s+([\d.]+)"/) || []).slice(1).map(Number);
   const spriteW = vb[0] || TILE * Math.max(1, block), spriteH = vb[1] || TILE;
   const edge = block === 0;
   const def = {
     id, name: info.name || id, description: info.description || '', block, tip: info.function || '',
-    edge, npc: !edge && info.npc === '1', colors, spriteW, spriteH,
+    stages, edge, npc: !edge && info.npc === '1', colors, spriteW, spriteH,
     w: Math.max(1, Math.round(spriteW / TILE)), h: Math.max(1, Math.round(spriteH / TILE)),
     hasFunction: files.includes('function.js') && !!info.function,
   };
@@ -77,14 +78,18 @@ export async function loadCatalog() {
 }
 
 const colorOf = (d, c) => (d.colors.includes(c) ? c : d.colors[0]);
-export const previewUrl = (d, color) => {
+export const previewUrl = (d, color, stage = 0) => {
   const col = colorOf(d, color), o = ovr.get(d.id);
+  if (stage > 0 && d.stages >= stage) return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col + '~' + stage)}.svg${Q}`;
   if (o && o.c[col]) return `${o.base}${encodeURIComponent(col)}.svg?v=${o.c[col]}`;
   return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col)}.svg${Q}`;
 };
 
+function loadUrl(url) { const img = new Image(); const rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
+
 /** The loaded sprite, or null while it is still loading (the render loop just tries again next frame). */
-export function getImage(d, color) {
+export function getImage(d, color, stage = 0) {
+  if (stage > 0 && d.stages >= stage) { const u = previewUrl(d, color, stage), r = images.get(u); if (r && r.ok) return r.img; if (!r) loadUrl(u); }   // until the stage art has loaded, the normal art shows
   const url = previewUrl(d, color);
   let rec = images.get(url);
   if (!rec) { const img = new Image(); if (!url.startsWith(BASE)) img.crossOrigin = 'anonymous'; rec = { img, ok: false }; img.onload = () => { rec.ok = true; }; img.src = url; images.set(url, rec); }
