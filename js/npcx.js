@@ -39,8 +39,14 @@ export const CAR = {
   len: 86, wid: 44, R: 34,
   seats: [[12, -19], [12, 19], [-22, -19], [-22, 19], [-56, -19], [-56, 19]],   // [0] is the driver
 };
+// Aeron Vantor: an open-top supercar, 2 tiles wide and 4 long, two seats with lifting doors. Ultra fast, low grip: it slides, and the handbrake (X) drifts it.
+export const SUPER = {
+  car: true, sc: true, base: 900, boost: 1.4, brake: 0.55, boostSecs: 5, rechargeSecs: 6, horn: 2, acc: 1150,
+  len: 88, wid: 42, R: 30,
+  seats: [[4, -14], [4, 14]],   // [0] is the driver
+};
 KART.acc = 640;
-const spec = b => (b.car ? CAR : KART);
+const spec = b => (b.sc ? SUPER : b.car ? CAR : KART);
 export const kartSpec = it => spec(xOf(it));
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -53,7 +59,7 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { id: it.id, car: it.type === 'familycar', dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor', sc: it.type === 'vantor', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
@@ -72,11 +78,11 @@ function park(it, b) {
 
 // ---- driving (kart: sit and steer; mower: walk behind it)
 export function driveStart(it) {
-  const b = xOf(it); b.driver = true; b.v = 0; b.snd = 0;
+  const b = xOf(it); b.driver = true; b.v = 0; b.vx = 0; b.vy = 0; b.snd = 0;
   return b;
 }
 export function driveEnd(it) {
-  const b = xOf(it); b.driver = false; b.v = 0; b.bst = 0; b.brk = 0; park(it, b);
+  const b = xOf(it); b.driver = false; b.v = 0; b.vx = 0; b.vy = 0; b.bst = 0; b.brk = 0; park(it, b);
   return kartExit(it, 0);
 }
 const inKart = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang); return Math.abs(dx * c + dy * n) < spec(b).len + m && Math.abs(-dx * n + dy * c) < spec(b).wid + m; };
@@ -106,7 +112,7 @@ export function carToggle(it, what, slot = 0) {
   if (what === 'door' || what === 'trunk') sound('switch');
   carSave(it, b); return true;
 }
-export function carFlags(it) { const b = xOf(it); return { car: !!b.car, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
+export function carFlags(it) { const b = xOf(it); return { car: !!b.car, sc: !!b.sc, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
 /** What the driver's buttons show: boost tank (0-1), whether it ran dry, seconds left on the horn. */
 export function kartStatus(it) { const b = xOf(it); return { en: b.en, exh: !!b.exh, hcd: b.hcd, bst: !!b.bst, brk: !!b.brk }; }
 const heard = new Map();
@@ -139,7 +145,57 @@ export function xRect(it) {
   return { x: b.x - ex, y: b.y - ey, w: ex * 2, h: ey * 2 };
 }
 
+/** Supercar physics: the car keeps its own velocity, so it slides. Grip falls with speed, the handbrake (brake) frees the rear for drifts, boost adds a launch. */
+function superUpdate(b, dt, dx, dy, ctl) {
+  const K = SUPER; b.hcd = Math.max(0, b.hcd - dt);
+  const brake = !!ctl.brake, steer = !!(dx || dy);
+  if (b.exh && b.en >= 0.3) b.exh = 0;
+  const boosting = !!ctl.boost && !brake && !b.exh && b.en > 0 && (steer || b.v > 20);
+  if (boosting) { b.en = Math.max(0, b.en - dt / K.boostSecs); if (b.en <= 0) b.exh = 1; } else b.en = Math.min(1, b.en + dt / K.rechargeSecs);
+  b.bst = boosting ? 1 : 0; b.brk = brake ? 1 : 0;
+  b.bm += ((boosting ? K.boost : brake ? K.brake : 1) - b.bm) * Math.min(1, dt * (boosting ? 3 : 4));
+  const max = K.base * b.bm;
+  let c = Math.cos(b.ang), n = Math.sin(b.ang), fwd = b.vx * c + b.vy * n, spd = Math.hypot(b.vx, b.vy);
+  const hb = brake && spd > 140;
+  if (steer) {
+    let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+    const turn = (hb ? 5.2 : 3.6) / (1 + Math.abs(fwd) / 650) * dt; b.ang += clamp(da, -turn, turn);
+    c = Math.cos(b.ang); n = Math.sin(b.ang);
+    const k = Math.abs(da) < 1.5 ? 1 : 0.35, a = K.acc * (boosting ? 1.5 : 1) * k * (spd < max ? 1 : 0) * dt * (hb ? 0.4 : 1);
+    b.vx += c * a; b.vy += n * a;
+  } else { const f = Math.max(0, spd - (brake ? 1700 : 300) * dt); const m = spd ? f / spd : 0; b.vx *= m; b.vy *= m; }
+  if (brake && steer && !hb) { const f = Math.max(0, spd - 1400 * dt), m = spd ? f / spd : 0; b.vx *= m; b.vy *= m; }
+  spd = Math.hypot(b.vx, b.vy);
+  if (spd > max) { const f = Math.max(max, spd - (boosting ? 200 : 520) * dt), m = f / spd; b.vx *= m; b.vy *= m; }
+  // grip: sideways speed bleeds away slowly at speed (slide) and hardly at all on the handbrake (drift)
+  fwd = b.vx * c + b.vy * n; let lat = -b.vx * n + b.vy * c;
+  const grip = hb ? 1.1 : 11 / (1 + spd / 420);
+  lat *= Math.exp(-grip * dt);
+  b.vx = c * fwd - n * lat; b.vy = n * fwd + c * lat;
+  // move in small steps so it never tunnels through walls
+  const R = K.R, hit = (x, y, r) => blocked(x, y, r) || npcBlocks(x, y, r * 0.8, b.id), steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 10)), sdt = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const nx = b.x + b.vx * sdt, ny = b.y + b.vy * sdt, stuck = hit(b.x, b.y, R);
+    if (stuck || !hit(nx, b.y, R)) b.x = nx; else b.vx *= -0.2;
+    if (stuck || !hit(b.x, ny, R)) b.y = ny; else b.vy *= -0.2;
+  }
+  b.v = Math.hypot(b.vx, b.vy); b.t += dt; b.snd -= dt; b.spin += b.v * dt;
+  const slip = Math.abs(lat), now = performance.now();
+  if (slip > 80 && b.v > 120) {   // tyre marks and smoke from both rear wheels
+    for (const sy of [-30, 30]) {
+      const wx = b.x - c * 56 - n * sy, wy = b.y - n * 56 + c * sy;
+      if (b.pw && b.pw[sy]) b.sk.push({ x1: b.pw[sy].x, y1: b.pw[sy].y, x2: wx, y2: wy, t: now });
+      (b.pw || (b.pw = {}))[sy] = { x: wx, y: wy };
+      if (Math.random() < 0.6) b.smk.push({ x: wx, y: wy, vx: -b.vx * 0.1 + (Math.random() - .5) * 30, vy: -b.vy * 0.1 + (Math.random() - .5) * 30, t: now, r: 6 + Math.random() * 6 });
+    }
+  } else b.pw = null;
+  if (b.sk.length > 260) b.sk.splice(0, b.sk.length - 260);
+  if (b.smk.length > 60) b.smk.splice(0, b.smk.length - 60);
+  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = Math.max(0.05, (boosting ? 0.09 : 0.14) - b.v / 14000); }
+  return b;
+}
 function kartUpdate(b, dt, dx, dy, ctl) {
+  if (b.sc) return superUpdate(b, dt, dx, dy, ctl);
   const KART = spec(b);
   b.hcd = Math.max(0, b.hcd - dt);
   const brake = !!ctl.brake, steer = dx || dy;
@@ -230,7 +286,7 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind; b.cn = it.color;
   c.save();
-  if (k === 'kart') { if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
+  if (k === 'kart') { if (b.sc) drawSuper(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);
@@ -392,6 +448,66 @@ function drawCar(c, b, col) {
   }
   if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-104, 8); c.lineTo(-104 - f, 12); c.lineTo(-104, 16); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-104, 10); c.lineTo(-104 - f * 0.55, 12); c.lineTo(-104, 14); c.closePath(); c.fill(); }
   else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-108 - Math.random() * 5, 12 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+}
+// ---- the Aeron Vantor supercar (nose along +x). Body picture: furniture/vantor/<colour>.svg (tools/gen_vantor.py); lifting doors, lights, engine cover, flames, skid marks and tyre smoke are live.
+const supImgs = new Map();
+function supImg(name) {
+  let im = supImgs.get(name);
+  if (!im) { im = new Image(); im.src = 'furniture/vantor/' + encodeURIComponent(name) + '.svg'; supImgs.set(name, im); }
+  return im;
+}
+function drawSuper(c, b, col) {
+  const K = SUPER, dark = '#0c0d10', low = shade(col, -0.3), lit = shade(col, 0.25);
+  const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (b.t0 || now)) / 1000)); b.t0 = now;
+  b.da = b.da || [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 2; i++) b.da[i] += (((b.dr >> i) & 1) - b.da[i]) * Math.min(1, dt * 6);
+  b.tra = (b.tra || 0) + ((b.tr ? 1 : 0) - (b.tra || 0)) * Math.min(1, dt * 5);
+  // tyre marks and smoke stay on the ground
+  c.lineCap = 'round'; c.lineWidth = 5;
+  b.sk = b.sk.filter(s => now - s.t < 7000);
+  for (const s of b.sk) { c.strokeStyle = 'rgba(15,15,18,' + (0.5 * (1 - (now - s.t) / 7000)).toFixed(2) + ')'; c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke(); }
+  b.smk = b.smk.filter(s => now - s.t < 900);
+  for (const s of b.smk) { const k = (now - s.t) / 900; c.fillStyle = 'rgba(225,225,230,' + (0.45 * (1 - k)).toFixed(2) + ')'; c.beginPath(); c.arc(s.x + s.vx * k * 0.9, s.y + s.vy * k * 0.9, s.r * (1 + k * 1.6), 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(b.x, b.y + 10, K.len, K.wid - 2, b.ang, 0, 7); c.fill();
+  c.translate(b.x, b.y); c.rotate(b.ang); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (b.lt) {   // long, sharp headlight beams
+    for (const [r, a] of [[340, 0.55], [220, 0.4]]) {
+      const g = c.createLinearGradient(80, 0, r, 0); g.addColorStop(0, 'rgba(235,245,255,' + a + ')'); g.addColorStop(1, 'rgba(235,245,255,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(78, -20); c.lineTo(r, -r * 0.34); c.lineTo(r, r * 0.34); c.lineTo(78, 20); c.closePath(); c.fill();
+    }
+    c.fillStyle = 'rgba(80,190,255,.16)'; c.beginPath(); c.ellipse(0, 0, 100, 52, 0, 0, 7); c.fill();   // underglow
+  }
+  const im = supImg(b.cn || 'white');
+  c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -96, 96, 192); c.restore();
+  c.scale(0.92, 0.92);
+  if (b.lt) {
+    c.fillStyle = 'rgba(255,255,255,.95)'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(80, sg * 10); c.lineTo(64, sg * 16.5); c.lineTo(63, sg * 14); c.lineTo(78, sg * 8.5); c.closePath(); c.fill(); }
+    c.fillStyle = 'rgba(255,40,40,.85)'; rr(c, -98, -30, 5, 60, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; rr(c, -106, -33, 14, 66, 6); c.fill();
+  }
+  if (b.brk) { c.fillStyle = 'rgba(255,40,40,.9)'; rr(c, -99, -32, 6, 64, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.35)'; c.beginPath(); c.arc(-104, -22, 12, 0, 7); c.arc(-104, 22, 12, 0, 7); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[94, -20], [94, 20], [-98, -34], [-98, 34]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
+  // lifted engine cover: the vents glow and the hatch swings up behind the wing
+  if (b.tra > 0.02) {
+    c.fillStyle = 'rgba(255,110,40,' + (0.35 * b.tra) + ')'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-36, sg * 5); c.lineTo(-42, sg * 22); c.lineTo(-74, sg * 24); c.lineTo(-80, sg * 9); c.lineTo(-60, sg * 5); c.closePath(); c.fill(); }
+    c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.8; rr(c, -99 - 30 * b.tra, -22, 30 * b.tra + 6, 44, 6); c.fill(); c.stroke();
+    c.fillStyle = '#08090b'; rr(c, -95 - 24 * b.tra, -16, 20 * b.tra, 32, 4); c.fill();
+  }
+  // lifting doors: the door swings up and out, so from above it narrows and the cut-out shows the cabin
+  for (let i = 0; i < 2; i++) {
+    const a = b.da[i]; if (a < 0.02) continue;
+    const s = i === 0 ? -1 : 1;
+    c.fillStyle = '#0a0b0e'; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(8, s * 35); c.lineTo(-8, s * 37); c.lineTo(-8, s * 30); c.lineTo(8, s * 27); c.closePath(); c.globalAlpha = a; c.fill(); c.globalAlpha = 1;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(10, s * (44 + 12 * a), 20, 4 + 2 * a, 0, 0, 7); c.fill();
+    c.save(); c.translate(0, s * 8 * a); c.translate(0, s * 33); c.scale(1, 1 - 0.45 * a); c.translate(0, -s * 33);
+    c.fillStyle = lit; c.strokeStyle = dark; c.lineWidth = 1.8; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(8, s * 35); c.lineTo(-8, s * 38); c.lineTo(-8, s * 31); c.lineTo(8, s * 28); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#1b2a3a'; c.beginPath(); c.moveTo(24, s * 29.5); c.lineTo(10, s * 33.5); c.lineTo(2, s * 34.5); c.lineTo(2, s * 31.5); c.lineTo(10, s * 30); c.closePath(); c.fill();
+    c.restore();
+    c.strokeStyle = '#9aa3ae'; c.lineWidth = 2; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(32, s * (28 + 12 * a)); c.stroke();
+  }
+  if (b.bst) {   // boost: twin flames, blue core
+    const f = 26 + Math.random() * 22;
+    for (const sy of [-7, 7]) { c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-98, sy - 4); c.lineTo(-98 - f, sy); c.lineTo(-98, sy + 4); c.closePath(); c.fill(); c.fillStyle = '#9fd8ff'; c.beginPath(); c.moveTo(-98, sy - 2); c.lineTo(-98 - f * 0.55, sy); c.lineTo(-98, sy + 2); c.closePath(); c.fill(); }
+  } else if (b.brk && b.v > 200 && Math.random() < 0.25) { c.fillStyle = '#ffb347'; c.beginPath(); c.arc(-102 - Math.random() * 6, (Math.random() < .5 ? -7 : 7), 3 + Math.random() * 2, 0, 7); c.fill(); }   // backfire pops on the handbrake
 }
 function shade(hex, f) {
   const n = parseInt(String(hex).slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, bl = n & 255;

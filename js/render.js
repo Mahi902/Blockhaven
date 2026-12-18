@@ -448,7 +448,11 @@ const dockPath = (c, k) => {   // flat vector icons, drawn along +x, about 100 l
   const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
   c.fillStyle = '#f8fafc'; c.strokeStyle = '#0b1220'; c.lineWidth = 3; c.lineJoin = 'round';
   const wheels = pts => { c.fillStyle = '#0b1220'; for (const [x, y] of pts) { rr(x - 9, y - 4, 18, 8, 3); c.fill(); } c.fillStyle = '#f8fafc'; };
-  if (k === 'car') {
+  if (k === 'super') {
+    wheels([[30, -24], [30, 24], [-30, -25], [-30, 25]]);
+    c.beginPath(); c.moveTo(54, -4); c.lineTo(34, -14); c.lineTo(-10, -18); c.lineTo(-40, -22); c.lineTo(-52, -14); c.lineTo(-52, 14); c.lineTo(-40, 22); c.lineTo(-10, 18); c.lineTo(34, 14); c.lineTo(54, 4); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#0b1220'; rr(-10, -11, 22, 22, 5); c.fill(); rr(-58, -23, 8, 46, 2); c.fill();
+  } else if (k === 'car') {
     wheels([[28, -26], [28, 26], [-28, -26], [-28, 26]]);
     c.beginPath(); c.moveTo(50, -12); c.bezierCurveTo(50, -19, 42, -21, 34, -22); c.lineTo(-38, -22); c.bezierCurveTo(-47, -22, -50, -18, -50, -13); c.lineTo(-50, 13); c.bezierCurveTo(-50, 18, -47, 22, -38, 22); c.lineTo(34, 22); c.bezierCurveTo(42, 21, 50, 19, 50, 12); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#0b1220'; c.beginPath(); c.moveTo(14, -16); c.lineTo(24, -14); c.lineTo(24, 14); c.lineTo(14, 16); c.closePath(); c.fill(); rr(-30, -12, 40, 24, 5); c.fill();
@@ -463,14 +467,14 @@ const dockPath = (c, k) => {   // flat vector icons, drawn along +x, about 100 l
 };
 function drawDocks(c, z, vx0, vy0, vx1, vy1) {
   for (const it of W.npcItems()) {
-    const k = kindOf(it); if (!k) continue;
+    const k0 = kindOf(it); if (!k0) continue; const k = it.type === 'vantor' ? 'super' : k0;
     const f = W.footprint(it), x = f.x * TILE, y = f.y * TILE, w = f.w * TILE, h = f.h * TILE;
     if (x > vx1 || y > vy1 || x + w < vx0 || y + h < vy0) continue;
     const sel = !!S.selected && S.selected.kind === 'item' && S.selected.id === it.id;
     c.fillStyle = sel ? 'rgba(250,204,21,.28)' : 'rgba(56,189,248,.2)'; c.fillRect(x, y, w, h);
     c.save(); c.setLineDash([8 / z, 6 / z]); c.lineWidth = 2 / z; c.strokeStyle = sel ? '#facc15' : '#38bdf8'; c.strokeRect(x + 1 / z, y + 1 / z, w - 2 / z, h - 2 / z); c.restore();
     c.save(); c.translate(x + w / 2, y + h / 2); if (h > w) c.rotate(Math.PI / 2);
-    const sc = Math.min(Math.max(w, h) / (k === 'car' ? 118 : k === 'kart' ? 90 : 80), Math.min(w, h) / 60, 1.4); c.scale(sc, sc); c.globalAlpha = 0.85; dockPath(c, k); c.restore();
+    const sc = Math.min(Math.max(w, h) / (k === 'car' || k === 'super' ? 118 : k === 'kart' ? 90 : 80), Math.min(w, h) / 60, 1.4); c.scale(sc, sc); c.globalAlpha = 0.85; dockPath(c, k); c.restore();
   }
 }
 

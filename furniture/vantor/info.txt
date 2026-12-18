@@ -1,0 +1,6 @@
+name=Aeron Vantor
+description=An ultra-fast open-top supercar: two seats, lifting doors, lights, engine cover, hazards and a drift handbrake. Boost for crazy speed, brake to slide.
+block=1
+function=Hop in
+npc=1
+kind=kart

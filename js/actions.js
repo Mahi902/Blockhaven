@@ -38,23 +38,23 @@ export function updateActions() {
     if (P.seat) {
       A.push({ label: seatText(P.seat), run: () => leaveSeatNow() });
       const ride = P.seat.kart ? W.byId('item', P.seat.id) : null, cf = ride ? carFlags(ride) : null;
-      if (cf && cf.car) A.push({ label: (cf.dr >> P.seat.slot & 1) ? 'Close my door' : 'Open my door', run: () => carToggle(ride, 'door', P.seat.slot) });
+      if (cf && cf.car) A.push({ label: (cf.dr >> P.seat.slot & 1) ? (cf.sc ? 'Lower my door' : 'Close my door') : (cf.sc ? 'Lift my door' : 'Open my door'), run: () => carToggle(ride, 'door', P.seat.slot) });
       if (cf && cf.car && P.seat.slot > 0) A.push({ label: cf.lt ? 'Headlights off' : 'Headlights on', key: 'L', run: () => carToggle(ride, 'lights') });   // everybody can open the door beside them
       const it = P.seat.kart && P.seat.slot === 0 ? ride : null;   // driver: Beep / Boost / Brake sit in the same stack (held, not tapped)
       if (it) {
         const st = kartStatus(it), wait = Math.ceil(st.hcd);
-        if (cf.car) A.push({ label: cf.lt ? 'Headlights off' : 'Headlights on', key: 'L', cls: 'bh-gold', run: () => carToggle(it, 'lights') }, { label: cf.hz ? 'Hazards off' : 'Hazards on', run: () => carToggle(it, 'hazard') }, { label: cf.tr ? 'Close trunk' : 'Open trunk', run: () => carToggle(it, 'trunk') });
+        if (cf.car) A.push({ label: cf.lt ? 'Headlights off' : 'Headlights on', key: 'L', cls: 'bh-gold', run: () => carToggle(it, 'lights') }, { label: cf.hz ? 'Hazards off' : 'Hazards on', run: () => carToggle(it, 'hazard') }, { label: cf.sc ? (cf.tr ? 'Close engine cover' : 'Lift engine cover') : cf.tr ? 'Close trunk' : 'Open trunk', run: () => carToggle(it, 'trunk') });
         A.push({ label: wait > 0 ? 'Beep ' + wait + 's' : 'Beep', key: 'H', cls: 'bh-blue', off: wait > 0, run: () => honk() },
                { label: 'Boost', key: 'Shift', cls: 'bh-dgreen', hold: 'boost', off: st.exh, run: () => {} },
-               { label: 'Brake', key: 'X', cls: 'bh-red', hold: 'brake', run: () => {} });
+               { label: cf && cf.sc ? 'Handbrake' : 'Brake', key: 'X', cls: 'bh-red', hold: 'brake', run: () => {} });
       }
     } else {
       S.nearbyAll = interactablesNear(46);
       for (const e of S.nearbyAll.slice(0, room)) {
         if (e.obj && kindOf(e.obj) === 'kart') {   // a kart lists every seat, so you can pick one
           const taken = kartTaken(e.obj);
-          if (carFlags(e.obj).car) A.push({ label: carFlags(e.obj).tr ? 'Close trunk' : 'Open trunk', target: e, run: () => carToggle(e.obj, 'trunk') });
-          ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat'].forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
+          if (carFlags(e.obj).car) A.push({ label: carFlags(e.obj).sc ? (carFlags(e.obj).tr ? 'Close engine cover' : 'Lift engine cover') : carFlags(e.obj).tr ? 'Close trunk' : 'Open trunk', target: e, run: () => carToggle(e.obj, 'trunk') });
+          (carFlags(e.obj).sc ? ['Drive (left seat)', 'Passenger seat'] : ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat']).forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
         } else A.push({ label: e.def.tip, target: e, run: () => interactWith(e.kind, e.obj) });
       }
       if (S.partner && A.length < room) A.push({ label: 'Perform Emote Together', run: () => { if (S.onTogether && S.partner) S.onTogether(S.partner); } });
