@@ -156,7 +156,7 @@ function drawEnt(c, E) {
 function redrawFront(c, d, ents, lb, maxR) {                                 // furniture that stands IN FRONT of a moving thing must cover it
   let dx, dy, R = 55, y0 = d.y;
   switch (d.k) {
-    case 1: { const r = botRect(d.o); dx = r.x + 20; dy = r.y + 20; R = 60; break; }
+    case 1: { const r = botRect(d.o); dx = r.x + r.w / 2; dy = r.y + r.h / 2; R = Math.max(60, Math.hypot(r.w, r.h) / 2 + 8); break; }
     case 2: { const m = W.itemCenter(d.o); dx = m.x; dy = m.y; R = 70; break; }
     case 3: dx = S.player.x; dy = S.player.y - 30; break;
     case 4: dx = d.o.x; dy = d.o.y - 30; break;
@@ -493,7 +493,7 @@ export function render() {
   for (const r of S.remote) {
     if (r.x < vx0 || r.x > vx1 || r.y < vy0 - 40 || r.y > vy1 + 40) continue;   // other players off screen cost nothing
     let ry = r.y + 10;
-    if (r.seat) { const it = W.byId('item', r.seat.id); if (it) ry = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
+    if (r.seat && !r.seat.drive) { const it = W.byId('item', r.seat.id); if (it) ry = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
     dyn.push({ y: ry, k: 4, o: r });
   }
   dyn.push({ y: 1e9, k: 5, o: null });

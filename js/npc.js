@@ -19,7 +19,7 @@ import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound } from './audio.js';
 import * as Weather from './weather.js';
-import { kindOf, xOf, xStep, xApi, xDepth, drawX } from './npcx.js';
+import { kindOf, xOf, xStep, xApi, xDepth, drawX, xDist, xRect, xSync } from './npcx.js';
 
 const isCat = it => it.type === 'cat';
 const liveOf = it => isCat(it) ? catOf(it) : kindOf(it) ? xOf(it) : botOf(it);
@@ -243,7 +243,7 @@ export function updateNpcs(dt) {
   for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
     seen.add(it.id);
-    if (S.npcGuest) { const b = liveOf(it); b.t = (b.t || 0) + dt; if (b.bubble && (b.bubble.ttl -= dt) <= 0) b.bubble = null; continue; }
+    if (S.npcGuest) { const b = liveOf(it); if (kindOf(it)) xSync(it); b.t = (b.t || 0) + dt; if (b.bubble && (b.bubble.ttl -= dt) <= 0) b.bubble = null; continue; }
     if (isCat(it)) catStep(it, catOf(it), dt); else if (kindOf(it)) xStep(it, xOf(it), dt); else step(it, botOf(it), dt);
   }
   if (bots.size !== seen.size) for (const id of [...bots.keys()]) if (!seen.has(id)) bots.delete(id);
@@ -251,8 +251,8 @@ export function updateNpcs(dt) {
 }
 
 /** Distance from (px,py) to the robot's body, for "chase it and press E". */
-export function botDist(it, px, py) { const b = liveOf(it); return Math.hypot(px - b.x, py - b.y) - 17; }
-export function botRect(it) { const b = liveOf(it); return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 }; }
+export function botDist(it, px, py) { if (kindOf(it)) return xDist(it, px, py); const b = liveOf(it); return Math.hypot(px - b.x, py - b.y) - 17; }
+export function botRect(it) { if (kindOf(it)) return xRect(it); const b = liveOf(it); return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 }; }
 export const botDepth = it => isCat(it) ? catOf(it).y + 8 : kindOf(it) ? xDepth(it) : botOf(it).y + 12;
 
 // ---- drawing

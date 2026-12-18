@@ -20,6 +20,19 @@ import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound } from './audio.js';
 
+// Go-Kart: 2 tiles wide, 3 long, six seats (two per row). Front left is the driver's seat, the rest are passengers.
+// Local kart coordinates: x points forward, y to the right. Speeds are in world px per second (walking is 175).
+export const KART = {
+  base: 230,           // cruising speed: a little faster than walking, like a real go-kart ride
+  boost: 1.2,          // boost: up to 20% faster
+  brake: 0.6,          // brake: up to 40% slower
+  boostSecs: 4,        // a full boost tank lasts this long
+  rechargeSecs: 7,     // and takes this long to refill when you are not boosting
+  horn: 10,            // seconds between beeps
+  len: 70, wid: 48,    // half length / half width of the body
+  R: 30,               // collision circle
+  seats: [[14, -17], [14, 17], [-12, -17], [-12, 17], [-38, -17], [-38, 17]],   // [0] is the driver
+};
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hexOf = it => COLOR_HEX[it.color] || '#e03c3c';
@@ -29,13 +42,13 @@ export function xOf(it) {
   let b = live.get(it.id);
   if (b) return b;
   const c = W.itemCenter(it), st = it.state || (it.state = {});
-  let x = c.x, y = c.y, ang = it.rot * Math.PI / 2;
+  let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [] };
+  b = { kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
-export const xDepth = it => { const b = xOf(it); return b.y + (b.driver ? 6 : b.kind === 'bees' ? 4 : 12); };
+export const xDepth = it => { const b = xOf(it); return b.kind === 'kart' ? b.y - KART.len : b.y + (b.driver ? 6 : b.kind === 'bees' ? 4 : 12); };   // a kart lies flat: everybody sitting in or walking by it is drawn over it
 
 const blocked = (x, y, r) => x < r || y < r || x > W.world.w * TILE - r || y > W.world.h * TILE - r || W.circleHits(x, y, r);
 
@@ -51,24 +64,90 @@ export function driveStart(it) {
   return b;
 }
 export function driveEnd(it) {
-  const b = xOf(it); b.driver = false; b.v = 0; park(it, b);
-  const out = [];
-  for (const r of [34, 46, 60]) for (let i = 0; i < 8; i++) { const a = b.ang + Math.PI / 2 + i * Math.PI / 4; out.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r }); }
-  return out.find(p => !blocked(p.x, p.y, 13)) || { x: b.x, y: b.y };
+  const b = xOf(it); b.driver = false; b.v = 0; b.bst = 0; b.brk = 0; park(it, b);
+  return kartExit(it, 0);
 }
-export function driveUpdate(it, dt, dx, dy) {
-  const b = xOf(it), kart = b.kind === 'kart', max = kart ? 215 : 80, acc = kart ? 430 : 280, R = kart ? 15 : 12;
+const inKart = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang); return Math.abs(dx * c + dy * n) < KART.len + m && Math.abs(-dx * n + dy * c) < KART.wid + m; };
+/** A free spot beside the vehicle for someone getting off (the side of their own seat first). */
+export function kartExit(it, slot = 0) {
+  const b = xOf(it), side = b.kind === 'kart' && KART.seats[slot] && KART.seats[slot][1] > 0 ? 1 : -1, out = [];
+  const radii = b.kind === 'kart' ? [KART.wid + 20, KART.wid + 36, KART.len + 20, KART.len + 38] : [34, 46, 60];
+  for (const r of radii) for (let i = 0; i < 12; i++) { const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2), a = b.ang + side * Math.PI / 2 + k * Math.PI / 6; out.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r }); }
+  const free = p => !blocked(p.x, p.y, 13) && (b.kind !== 'kart' || !inKart(b, p.x, p.y, 16));
+  return out.find(free) || { x: b.x + Math.cos(b.ang + side * Math.PI / 2) * (KART.wid + 24), y: b.y + Math.sin(b.ang + side * Math.PI / 2) * (KART.wid + 24) };
+}
+/** Where seat number `slot` is in the world right now. */
+export function seatPos(it, slot) {
+  const b = xOf(it), s = KART.seats[slot] || KART.seats[0], c = Math.cos(b.ang), n = Math.sin(b.ang);
+  return { x: b.x + c * s[0] - n * s[1], y: b.y + n * s[0] + c * s[1] };
+}
+/** Beep. One beep every 10 seconds; returns false while it is still cooling down. */
+export function kartHorn(it) {
+  const b = xOf(it); if (b.kind !== 'kart' || b.hcd > 0) return false;
+  b.hcd = KART.horn; b.hn++; sound('horn'); return true;
+}
+/** What the driver's buttons show: boost tank (0-1), whether it ran dry, seconds left on the horn. */
+export function kartStatus(it) { const b = xOf(it); return { en: b.en, exh: !!b.exh, hcd: b.hcd, bst: !!b.bst, brk: !!b.brk }; }
+const heard = new Map();
+/** Other players' devices: hear the horn when the driver beeps. */
+export function xSync(it) {
+  const b = xOf(it); if (b.kind !== 'kart') return;
+  const h = heard.get(it.id); heard.set(it.id, b.hn);
+  if (h !== undefined && b.hn > h && Math.hypot(b.x - S.player.x, b.y - S.player.y) < 700) sound('horn');
+}
+export const xDist = (it, px, py) => {
+  const b = xOf(it); if (b.kind !== 'kart') return Math.hypot(px - b.x, py - b.y) - 17;
+  const dx = px - b.x, dy = py - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang);
+  return Math.hypot(Math.max(Math.abs(dx * c + dy * n) - KART.len, 0), Math.max(Math.abs(-dx * n + dy * c) - KART.wid, 0));
+};
+export function xRect(it) {
+  const b = xOf(it); if (b.kind !== 'kart') return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 };
+  const c = Math.abs(Math.cos(b.ang)), n = Math.abs(Math.sin(b.ang)), ex = c * KART.len + n * KART.wid, ey = n * KART.len + c * KART.wid;
+  return { x: b.x - ex, y: b.y - ey, w: ex * 2, h: ey * 2 };
+}
+
+function kartUpdate(b, dt, dx, dy, ctl) {
+  b.hcd = Math.max(0, b.hcd - dt);
+  const brake = !!ctl.brake, steer = dx || dy;
+  // boost tank: drains while boosting, refills otherwise; run it dry and you wait until it is 30% full again
+  if (b.exh && b.en >= 0.3) b.exh = 0;
+  const boosting = !!ctl.boost && !brake && !b.exh && b.en > 0 && (steer || b.v > 20);
+  if (boosting) { b.en = Math.max(0, b.en - dt / KART.boostSecs); if (b.en <= 0) b.exh = 1; }
+  else b.en = Math.min(1, b.en + dt / KART.rechargeSecs);
+  b.bst = boosting ? 1 : 0; b.brk = brake ? 1 : 0;
+  // top speed eases towards 120% (boost), 60% (brake) or 100% of the base speed
+  const goal = boosting ? KART.boost : brake ? KART.brake : 1;
+  b.bm += (goal - b.bm) * Math.min(1, dt * (boosting ? 2.5 : 5));
+  const max = KART.base * b.bm, acc = 430 * (boosting ? 1.4 : 1);
+  if (steer) {
+    let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+    const turn = 4.4 * dt; b.ang += clamp(da, -turn, turn);
+    if (b.v < max) b.v = Math.min(max, b.v + acc * dt * (Math.abs(da) < 1.2 ? 1 : 0.25));
+  } else b.v = Math.max(0, b.v - acc * 0.9 * dt);
+  if (b.v > max) b.v = Math.max(max, b.v - (brake ? 620 : 260) * dt);   // braking, or a boost wearing off
+  if (brake && !steer) b.v = Math.max(0, b.v - 500 * dt);               // brake without throttle: stop faster
+  const R = KART.R, sp = b.v * dt, nx = b.x + Math.cos(b.ang) * sp, ny = b.y + Math.sin(b.ang) * sp, stuck = blocked(b.x, b.y, R);
+  if (stuck || !blocked(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
+  if (stuck || !blocked(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
+  b.t += dt; b.snd -= dt; b.spin += b.v * dt;
+  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = (boosting ? 0.14 : 0.2); }
+  return b;
+}
+export function driveUpdate(it, dt, dx, dy, ctl) {
+  const b = xOf(it);
+  if (b.kind === 'kart') return kartUpdate(b, dt, dx, dy, ctl || {});
+  const max = 80, acc = 280, R = 12;
   if (dx || dy) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    const turn = (kart ? 4.4 : 7) * dt; b.ang += clamp(da, -turn, turn);
+    const turn = 7 * dt; b.ang += clamp(da, -turn, turn);
     b.v = Math.min(max, b.v + acc * dt * (Math.abs(da) < 1.2 ? 1 : 0.25));
   } else b.v = Math.max(0, b.v - acc * 0.9 * dt);
   const sp = b.v * dt, nx = b.x + Math.cos(b.ang) * sp, ny = b.y + Math.sin(b.ang) * sp;
   if (!blocked(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
   if (!blocked(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
-  b.t += dt; b.snd -= dt; b.spin += dt * (kart ? b.v * 0.2 : 40);
-  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = kart ? 0.2 : 0.28; }
-  if (!kart && b.v > 6) for (let i = 0; i < 2; i++) b.parts.push({ x: b.x + Math.cos(b.ang + 1.57) * 8, y: b.y + Math.sin(b.ang + 1.57) * 8, vx: Math.cos(b.ang + 1.2 + Math.random() * .8) * 45 + (Math.random() - .5) * 20, vy: -30 - Math.random() * 30, z: 4, l: 0.7 });
+  b.t += dt; b.snd -= dt; b.spin += dt * 40;
+  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = 0.28; }
+  if (b.v > 6) for (let i = 0; i < 2; i++) b.parts.push({ x: b.x + Math.cos(b.ang + 1.57) * 8, y: b.y + Math.sin(b.ang + 1.57) * 8, vx: Math.cos(b.ang + 1.2 + Math.random() * .8) * 45 + (Math.random() - .5) * 20, vy: -30 - Math.random() * 30, z: 4, l: 0.7 });
   return b;
 }
 
@@ -117,33 +196,22 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind;
   c.save();
-  if (k === 'kart' || k === 'mower') {
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, k === 'kart' ? 20 : 15, k === 'kart' ? 11 : 9, 0, 0, 7); c.fill();
+  if (k === 'kart') { drawKart(c, b, col); c.restore(); return; }
+  if (k === 'mower') {
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);
     const dark = '#23262c';
-    if (k === 'kart') {
-      c.fillStyle = dark;
-      for (const [wx, wy] of [[-10, -12], [-10, 8], [9, -12], [9, 8]]) { rr(c, wx - 4, wy, 9, 5, 2); c.fill(); }
-      c.fillStyle = '#4a4f58'; rr(c, -19, -5, 6, 10, 2); c.fill();
-      c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.6; rr(c, -14, -9, 31, 18, 6); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,.35)'; rr(c, 6, -6, 9, 12, 3); c.fill();
-      c.fillStyle = dark; rr(c, -9, -5, 10, 10, 3); c.fill();
-      c.strokeStyle = '#d8dce2'; c.lineWidth = 2; c.beginPath(); c.arc(5, 0, 3.6, 0, 7); c.stroke();
-      c.fillStyle = '#fff6c2'; c.beginPath(); c.arc(17, -5, 1.6, 0, 7); c.arc(17, 5, 1.6, 0, 7); c.fill();
-      if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-22 - Math.random() * 5, (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
-    } else {
-      c.strokeStyle = '#8b8f96'; c.lineWidth = 2.4; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(-9, -6); c.lineTo(-27, -8); c.moveTo(-9, 6); c.lineTo(-27, 8); c.moveTo(-27, -8); c.lineTo(-27, 8); c.stroke();
-      c.fillStyle = dark;
-      for (const [wx, wy] of [[-7, -12], [-7, 8], [6, -12], [6, 8]]) { rr(c, wx - 3.5, wy, 7, 4, 1.5); c.fill(); }
-      c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.6; rr(c, -10, -9, 22, 18, 5); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(1, 0, 6, 0, 7); c.fill();
-      c.strokeStyle = b.v > 4 ? '#e8ecf2' : '#8b8f96'; c.lineWidth = 1.6; c.beginPath();
-      for (let i = 0; i < 2; i++) { const a = b.spin + i * Math.PI; c.moveTo(1 + Math.cos(a) * 5.5, Math.sin(a) * 5.5); c.lineTo(1 - Math.cos(a) * 5.5, -Math.sin(a) * 5.5); } c.stroke();
-      c.fillStyle = dark; rr(c, 8, 8, 6, 5, 1.5); c.fill();
-    }
+    c.strokeStyle = '#8b8f96'; c.lineWidth = 2.4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-9, -6); c.lineTo(-27, -8); c.moveTo(-9, 6); c.lineTo(-27, 8); c.moveTo(-27, -8); c.lineTo(-27, 8); c.stroke();
+    c.fillStyle = dark;
+    for (const [wx, wy] of [[-7, -12], [-7, 8], [6, -12], [6, 8]]) { rr(c, wx - 3.5, wy, 7, 4, 1.5); c.fill(); }
+    c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.6; rr(c, -10, -9, 22, 18, 5); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.arc(1, 0, 6, 0, 7); c.fill();
+    c.strokeStyle = b.v > 4 ? '#e8ecf2' : '#8b8f96'; c.lineWidth = 1.6; c.beginPath();
+    for (let i = 0; i < 2; i++) { const a = b.spin + i * Math.PI; c.moveTo(1 + Math.cos(a) * 5.5, Math.sin(a) * 5.5); c.lineTo(1 - Math.cos(a) * 5.5, -Math.sin(a) * 5.5); } c.stroke();
+    c.fillStyle = dark; rr(c, 8, 8, 6, 5, 1.5); c.fill();
     c.restore();
-    if (k === 'mower') { c.fillStyle = '#6cc04a'; for (const p of b.parts) { c.globalAlpha = Math.max(0, p.l / 0.7); c.fillRect(p.x, p.y - p.z, 2.2, 2.2); } c.globalAlpha = 1; }
+    c.fillStyle = '#6cc04a'; for (const p of b.parts) { c.globalAlpha = Math.max(0, p.l / 0.7); c.fillRect(p.x, p.y - p.z, 2.2, 2.2); } c.globalAlpha = 1;
     return;
   }
   const t = b.t;
@@ -184,6 +252,65 @@ export function drawX(c, it) {
     }
   }
   c.restore();
+}
+// ---- the go-kart, seen from above (the nose points along +x). Mirrors tools/gen_gokart.py, which draws its picture.
+function drawKart(c, b, col) {
+  const dark = '#14161a', steel = '#3b4049', hi = shade(col, 0.4), K = KART;
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 8, K.len, K.wid - 4, b.ang, 0, 7); c.fill();
+  c.translate(b.x, b.y); c.rotate(b.ang);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // rubber bumper ring all the way round
+  c.strokeStyle = dark; c.lineWidth = 5; rr(c, -68, -38, 136, 76, 18); c.stroke();
+  c.strokeStyle = '#3a3f47'; c.lineWidth = 1.2; rr(c, -68, -38, 136, 76, 18); c.stroke();
+  // tyres, with tread that rolls as the kart moves
+  const roll = ((b.spin % 6) + 6) % 6;
+  for (const [wx, wy, wl, ww] of [[44, -39, 28, 14], [44, 39, 28, 14], [-42, -39, 32, 14], [-42, 39, 32, 14]]) {
+    c.fillStyle = '#0f1013'; rr(c, wx - wl / 2, wy - ww / 2, wl, ww, 5); c.fill();
+    c.strokeStyle = '#2c2f36'; c.lineWidth = 1.4; c.beginPath();
+    for (let x = -wl / 2 + 2 + roll; x < wl / 2 - 1; x += 6) { c.moveTo(wx + x, wy - ww / 2 + 1.5); c.lineTo(wx + x, wy + ww / 2 - 1.5); }
+    c.stroke();
+    c.fillStyle = '#a9afb8'; c.beginPath(); c.arc(wx, wy < 0 ? wy + ww / 2 - 0.5 : wy - ww / 2 + 0.5, 2.2, 0, 7); c.fill();
+  }
+  // axles and the tubular chassis
+  c.strokeStyle = '#8b9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(44, -34); c.lineTo(44, 34); c.moveTo(-42, -34); c.lineTo(-42, 34); c.stroke();
+  c.fillStyle = steel; c.strokeStyle = dark; c.lineWidth = 2; rr(c, -58, -30, 112, 60, 10); c.fill(); c.stroke();
+  c.strokeStyle = '#59606b'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-50, -26); c.lineTo(48, -26); c.moveTo(-50, 26); c.lineTo(48, 26); c.stroke();
+  // engine at the back, with cooling fins and a tailpipe
+  c.fillStyle = '#2a2d33'; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -67, -24, 17, 48, 5); c.fill(); c.stroke();
+  c.strokeStyle = '#5b616c'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(-64 + i * 4, -20); c.lineTo(-64 + i * 4, 20); } c.stroke();
+  c.strokeStyle = '#b9bec7'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-50, 17); c.lineTo(-72, 17); c.stroke();
+  c.strokeStyle = '#6b7079'; c.lineWidth = 1; c.beginPath(); c.moveTo(-72, 17); c.lineTo(-72, 17.1); c.stroke();
+  // the painted body: side pods and the nose cone
+  c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 1.8;
+  rr(c, -50, -35, 82, 10, 5); c.fill(); c.stroke();
+  rr(c, -50, 25, 82, 10, 5); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(26, -27); c.lineTo(50, -25); c.quadraticCurveTo(68, -20, 68, -7); c.lineTo(68, 7); c.quadraticCurveTo(68, 20, 50, 25); c.lineTo(26, 27); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = hi; c.globalAlpha = 0.55; rr(c, -46, -33, 70, 3, 1.5); c.fill(); rr(c, -46, 30, 70, 3, 1.5); c.fill(); rr(c, 30, -2, 32, 4, 2); c.fill(); c.globalAlpha = 1;
+  // front bumper and the race number on the nose
+  c.strokeStyle = dark; c.lineWidth = 4; c.beginPath(); c.moveTo(72, -17); c.quadraticCurveTo(77, 0, 72, 17); c.stroke();
+  c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.beginPath(); c.arc(52, 0, 9, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#111'; c.font = '700 11px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('7', 52, 1);
+  // six bucket seats, two per row; the driver's is front left
+  for (let i = 0; i < 6; i++) {
+    const [sx, sy] = K.seats[i];
+    c.fillStyle = '#15171b'; rr(c, sx - 10, sy - 11, 21, 22, 6); c.fill();
+    c.fillStyle = i === 0 ? '#3a4352' : '#2a2e36'; rr(c, sx - 7, sy - 8, 16, 16, 5); c.fill();
+    c.fillStyle = '#15171b'; rr(c, sx - 14, sy - 11.5, 6, 23, 3); c.fill();
+    c.fillStyle = col; rr(c, sx - 13, sy - 5, 3, 10, 1.5); c.fill();
+  }
+  // steering wheel, column and the gear/brake light at the back
+  const [dx0, dy0] = K.seats[0];
+  c.strokeStyle = '#4a4f58'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(dx0 + 20, dy0); c.lineTo(dx0 + 12, dy0); c.stroke();
+  c.strokeStyle = '#101216'; c.lineWidth = 3; c.beginPath(); c.arc(dx0 + 21, dy0, 6.5, 0, 7); c.stroke();
+  c.strokeStyle = '#e8ecf2'; c.lineWidth = 1; c.beginPath(); c.moveTo(dx0 + 21, dy0 - 6.5); c.lineTo(dx0 + 21, dy0 + 6.5); c.moveTo(dx0 + 14.5, dy0); c.lineTo(dx0 + 27.5, dy0); c.stroke();
+  c.fillStyle = b.brk ? '#ff3030' : '#6b1c1c'; rr(c, -71, -30, 4, 12, 2); c.fill(); rr(c, -71, 18, 4, 12, 2); c.fill();
+  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.28)'; c.beginPath(); c.arc(-74, -24, 9, 0, 7); c.arc(-74, 24, 9, 0, 7); c.fill(); }
+  // boost: a flame out of the tailpipe; otherwise a little exhaust puff while rolling
+  if (b.bst) {
+    const f = 16 + Math.random() * 12;
+    c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-72, 13); c.lineTo(-72 - f, 17); c.lineTo(-72, 21); c.closePath(); c.fill();
+    c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-72, 15); c.lineTo(-72 - f * 0.55, 17); c.lineTo(-72, 19); c.closePath(); c.fill();
+  } else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-76 - Math.random() * 5, 17 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
 function shade(hex, f) {
   const n = parseInt(String(hex).slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, bl = n & 255;

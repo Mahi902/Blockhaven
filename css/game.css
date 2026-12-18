@@ -318,3 +318,16 @@ pre.bh-input{overflow:auto}
 .cloud-banner{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 14px;background:#1e293b;border:3px solid #020617;border-radius:12px;color:#fde047;font:700 14px Fredoka,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.4)}
 .cb-dot{width:10px;height:10px;border-radius:50%;background:#f59e0b;animation:cbp 1s infinite alternate}
 @keyframes cbp{to{opacity:.25}}
+
+/* go-kart driver controls (js/karthud.js): above the d-pad, bottom right */
+#kartHud{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 144px);z-index:20;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(300px,calc(100vw - 24px))}
+#kartHud.hidden{display:none}
+.kh-tank{height:10px;border-radius:6px;background:rgba(15,23,42,.85);border:2px solid #0f172a;overflow:hidden}
+.kh-tank i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f59e0b,#fde047);transition:width .1s linear}
+#kartHud.dry .kh-tank i{background:#ef4444}
+.kh-row{display:flex;gap:8px}
+.kh-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px 7px;border:3px solid #0f172a;border-radius:12px;color:#fff;font:700 14px Fredoka,"Plus Jakarta Sans",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline:0;box-shadow:0 4px 0 #0f172a;cursor:pointer}
+.kh-btn kbd{background:#0f172a;color:#fcd34d;border-radius:6px;padding:0 6px;font:700 11px monospace}
+.kh-beep{background:#0284c7}.kh-boost{background:#ea580c}.kh-brake{background:#dc2626}
+.kh-btn.on,.kh-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0f172a;filter:brightness(1.15)}
+.kh-btn.off{filter:grayscale(1) brightness(.75);opacity:.7}

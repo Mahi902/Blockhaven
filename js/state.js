@@ -39,6 +39,7 @@ export const S = {
   bubbles: [],                // { text, ttl, name }
   keys: {},
   touchDir: { up: false, down: false, left: false, right: false },
+  kartBtn: { boost: false, brake: false },   // the go-kart driver's on-screen Boost / Brake buttons (held)
   nearby: null,               // { kind, obj } interactable in reach
   actions: [],                // what can be done right now, bottom button first (js/actions.js)
   nearbyAll: [],              // every usable thing in reach, nearest first

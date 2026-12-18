@@ -1,6 +1,6 @@
 name=Go-Kart
-description=A single-seat kart. Sit in and drive it around.
+description=A six-seat kart, two per row. The front left seat drives (Beep, Boost, Brake); everyone else rides along.
 block=1
-function=Drive
+function=Hop in
 npc=1
 kind=kart

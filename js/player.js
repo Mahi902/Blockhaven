@@ -25,7 +25,7 @@ import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
-import { kindOf, xOf, driveStart, driveEnd, driveUpdate } from './npcx.js';
+import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, KART } from './npcx.js';
 import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
@@ -458,12 +458,41 @@ function updateRide(dt, dx, dy) {
 /** Drive a vehicle NPC (Go-Kart: sit and steer; Lawn Mower: walk behind it). Arrow keys steer, E or a tap gets off. */
 export function driveOn(item) {
   const P = S.player;
+  if (kindOf(item) === 'kart') { boardKart(item); return; }
   if (S.npcGuest) { toast('Only the host can drive here.'); return; }
   if (P.seat) standUp();
   const back = { x: P.x, y: P.y }, b = driveStart(item), push = kindOf(item) === 'mower';
   P.seat = { id: item.id, lying: false, back, rot: item.rot, drive: true, push };
   S.path = null; S.pendingInteract = null; P.moving = false;
   sound('switch');
+}
+
+/** Go-Kart: the host takes the driver's seat (front left) when it is free; everyone else takes the nearest free passenger seat. */
+function boardKart(item) {
+  const P = S.player;
+  if (P.seat) standUp();
+  const b = xOf(item), taken = new Set();
+  for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
+  let slot = -1;
+  if (!S.npcGuest && !b.driver && !taken.has(0)) slot = 0;
+  else {
+    let best = Infinity;
+    for (let i = 1; i < KART.seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }
+  }
+  if (slot < 0) { toast('The kart is full.'); return; }
+  const back = { x: P.x, y: P.y };
+  if (slot === 0) driveStart(item);
+  P.seat = { id: item.id, lying: false, back, rot: item.rot, drive: true, push: false, kart: item.id, slot };
+  S.path = null; S.pendingInteract = null; P.moving = false;
+  const q = seatPos(item, slot); P.x = q.x; P.y = q.y;
+  sound('switch');
+  if (slot > 0 && S.npcGuest) toast('Only the host can drive. Enjoy the ride!');
+}
+/** The driver's Beep button / H key. */
+export function honk() {
+  const q = S.player.seat; if (!q || !q.kart || q.slot !== 0) return;
+  const it = W.byId('item', q.id); if (!it) return;
+  if (!kartHorn(it)) toast('The horn needs a moment.');
 }
 
 /** Freeze the player for a while (washing hands, laundry). opts: { ms, face:{x,y}, anim:'scrub'|'suck', toward:{x,y} } */
@@ -480,8 +509,8 @@ export function standUp() {
   const P = S.player;
   if (!P.seat) return;
   if (P.seat.drive) {
-    const dv = W.byId('item', P.seat.id); P.seat = null; P.moving = false;
-    if (dv) { const spot = driveEnd(dv); P.x = spot.x; P.y = spot.y; }
+    const dv = W.byId('item', P.seat.id), slot = P.seat.kart ? P.seat.slot : 0; P.seat = null; P.moving = false; S.kartBtn.boost = S.kartBtn.brake = false;
+    if (dv) { const spot = slot > 0 ? kartExit(dv, slot) : driveEnd(dv); P.x = spot.x; P.y = spot.y; }
     return;
   }
   P.moving = false;
@@ -541,6 +570,14 @@ export function updatePlayer(dt) {
     if (P.seat.drive) {
       const it = W.byId('item', P.seat.id);
       if (!it) { standUp(); return; }
+      if (P.seat.kart) {            // riding the go-kart: seat 0 drives, the others just come along
+        const slot = P.seat.slot, ctl = { boost: S.kartBtn.boost || !!k['shift'], brake: S.kartBtn.brake || !!k['x'] };
+        const b = slot === 0 ? driveUpdate(it, dt, dx, dy, ctl) : xOf(it), q = seatPos(it, slot);
+        if (slot > 0 && S.npcGuest) { const f = Math.min(1, dt * 14); P.x += (q.x - P.x) * f; P.y += (q.y - P.y) * f; } else { P.x = q.x; P.y = q.y; }
+        P.dir = Math.abs(Math.cos(b.ang)) > Math.abs(Math.sin(b.ang)) ? (Math.cos(b.ang) > 0 ? 'right' : 'left') : (Math.sin(b.ang) > 0 ? 'down' : 'up');
+        P.moving = false;
+        return;
+      }
       const b = driveUpdate(it, dt, dx, dy), push = P.seat.push;
       P.x = b.x - (push ? Math.cos(b.ang) * 24 : 0); P.y = b.y - (push ? Math.sin(b.ang) * 24 : 0);
       P.dir = Math.abs(Math.cos(b.ang)) > Math.abs(Math.sin(b.ang)) ? (Math.cos(b.ang) > 0 ? 'right' : 'left') : (Math.sin(b.ang) > 0 ? 'down' : 'up');

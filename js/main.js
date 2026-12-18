@@ -27,6 +27,7 @@ import { initRender, render, resize, preloadWorld } from './render.js';
 import { perfInit, perfToggle, perfTick } from './perf.js';
 import { initInput, setZoom, clampCamera } from './input.js';
 import { updateActions } from './actions.js';
+import { updateKartHud } from './karthud.js';
 import * as B from './build.js';
 import { buildStarter, SPAWN } from './starter.js';
 import { setSound, soundOn, sound } from './audio.js';
@@ -240,6 +241,7 @@ function frame(t) {
       clampCamera();
     } else S.partner = null;
     updateActions();
+    updateKartHud();
     tickTogether();
     if (!MPm.canEdit() && S.mode === 'build') { B.setMode('play'); syncBar(); }
     MPm.tickRemote(dt);

@@ -16,7 +16,8 @@ import { TILE } from './config.js';
 import { S, screenToWorld } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
-import { walkTo, walkToAndUse, leaveSeatNow, say } from './player.js';
+import { walkTo, walkToAndUse, leaveSeatNow, say, honk } from './player.js';
+import { initKartHud } from './karthud.js';
 import { pressAction } from './actions.js';
 import { interactWith } from './api.js';
 import * as B from './build.js';
@@ -45,6 +46,8 @@ export function initInput(canvas, h) {
     btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); set(true); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, () => set(false)));
   });
+
+  initKartHud();
 
   const chat = document.getElementById('chatInput');
   chat.addEventListener('keydown', e => {
@@ -88,6 +91,7 @@ function onKeyDown(e) {
   if (key === 'enter') { e.preventDefault(); const cb = document.getElementById('chatBtn'); if (cb && S.mode === 'play') cb.click(); return; }
   if (key === 'b') { handlers.toggleBuild && handlers.toggleBuild(); return; }
   if (S.mode === 'play') {
+    if (key === 'h') { if (!e.repeat) honk(); return; }   // go-kart driver: beep
     if (key === 'e' || key === ' ') { e.preventDefault(); if (!e.repeat) pressAction(); }
   } else {
     if (key === 'r') B.rotateCurrent();
