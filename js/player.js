@@ -472,6 +472,8 @@ export function driveOn(item) {
 export function kartTaken(item) {
   const b = xOf(item), taken = new Set();
   for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
+  const q = S.player.seat, me = !!(q && q.kart === item.id && q.slot === 0);
+  if (b.driver && !me && !taken.has(0)) driveEnd(item);   // nobody is really at the wheel (left the seat some other way): clear the stale driver flag
   if (b.driver || S.npcGuest) taken.add(0);
   return taken;
 }
@@ -483,7 +485,7 @@ export function boardKart(item, pick = -1) {
   for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
   let slot = -1;
   if (pick >= 0) slot = pick;
-  else if (!S.npcGuest && !b.driver && !taken.has(0)) slot = 0;
+  else if (!S.npcGuest && !kartTaken(item).has(0)) slot = 0;
   else {
     let best = Infinity;
     for (let i = 1; i < kartSpec(item).seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }
