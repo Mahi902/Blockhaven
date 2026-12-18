@@ -15,7 +15,7 @@
 import { TILE, COLOR_HEX, VERSION, FLOOR_REV } from './config.js';
 import { S, worldToScreen } from './state.js';
 import { drawItemFx, drawFlies, drawScrub, wobbleOf, drawShowerWater, drawTopDownPerson } from './fx.js';
-import { catalog, getImage, texRev, floorOverride } from './catalog.js';
+import { catalog, getImage, texRev, floorOverride , isLive } from './catalog.js';
 import { PARTY, drawPartyFx } from './partyfx.js';
 import * as W from './world.js';
 import { sprites, buildSprites, emoteSprites, customReady, customLoading } from './player.js';
@@ -113,7 +113,7 @@ function staticSet() {
   }
   ents.sort((p1, p2) => p1.y - p2.y);
   let maxR = 0; for (const e of ents) if (e.r > maxR) maxR = e.r; sc.maxR = maxR;
-  for (const E of ents) { E.dyn = E.it.type === 'hammock' || live(E.it); E.baked = !E.dyn && E.it.type !== 'cat'; }
+  for (const E of ents) { E.dyn = E.it.type === 'hammock' || live(E.it); E.baked = !E.dyn && !isLive(E.it); }
   const edges = [];
   for (const e of eds) { const d = catalog.get(e.type); if (!d) continue; const ctr = W.edgeCenter(e); edges.push({ e, x: ctr.x, y: ctr.y, r: Math.max(d.spriteW, d.spriteH) * 0.75 + 8 }); }
   sc.ents = ents; sc.edges = edges; sc.showers = showers; warmAt = 0; return sc;
@@ -144,7 +144,7 @@ function warmSprites() {   // idle work: request + rasterise sprites of everythi
 function drawEnt(c, E) {
   const it = E.it;
   if (it.type === 'hammock' || live(it)) { drawItem(c, it); return true; }   // animated / stateful pieces keep the full path
-  if (it.type === 'cat') return true;
+  if (isLive(it)) return true;
   let img = E.img; if (!img) { img = getImage(E.d, it.color); if (!img) return false; E.img = img; }   // resolved once per entry, not per frame
   const r = E.rot & 3;
   if (r === 0) { c.drawImage(spr(img, E.w, E.h), E.cx - E.w / 2, E.cy - E.h / 2, E.w, E.h); return true; }
@@ -200,7 +200,7 @@ function rr(c, x, y, w, h, r) {
 
 // ---------------------------------------------------------------- drawing pieces
 function drawItem(c, it) {
-  if (it.type === 'cat') return;   // the live cat is drawn by npc.js
+  if (isLive(it)) return;   // live NPCs are drawn by npc.js
   const d = catalog.get(it.type); if (!d) return;
   const img = getImage(d, it.color, it.state && it.state.stage | 0); if (!img) return;
   const f = W.footprint(it);
@@ -406,7 +406,7 @@ function drawPlayer(c, P = S.player, spr = sprites) {
     c.restore();
     return;
   }
-  const rd = P.seat && P.seat.ride, stand = P.seat && (P.seat.run || P.seat.stand || (rd && rd.stand));
+  const rd = P.seat && P.seat.ride, stand = P.seat && (P.seat.run || P.seat.stand || (rd && rd.stand) || (P.seat.drive && P.seat.push));
   const scrub = (P.lock && P.lock.anim === 'scrub') || (P.seat && P.seat.scrub);
   if (rd && rd.kind === 'swing' && rd.pv) {
     const sy2 = P.y + 8 - rd.z, k = 9;
@@ -488,7 +488,7 @@ export function render() {
   for (const E of SS.showers) if (E.it.state && E.it.state._shower) dyn.push({ y: E.y + 0.9, k: 2, o: E.it });   // water falls over whoever is inside
   const P = S.player;
   let py = P.y + 10;
-  if (P.seat) { const it = W.byId('item', P.seat.id); if (it) py = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
+  if (P.seat && !P.seat.drive) { const it = W.byId('item', P.seat.id); if (it) py = (W.footprint(it).y + W.footprint(it).h) * TILE + 0.5; }
   dyn.push({ y: py, k: 3, o: P });
   for (const r of S.remote) {
     if (r.x < vx0 || r.x > vx1 || r.y < vy0 - 40 || r.y > vy1 + 40) continue;   // other players off screen cost nothing
@@ -502,7 +502,7 @@ export function render() {
     for (let i = lo; i < hiI; i++) {
       const E = ents[i], isDyn = E.it.type === 'hammock' || live(E.it);
       if (isDyn !== E.dyn) sc.v = -1;
-      if (!E.baked && E.it.type !== 'cat') { if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue; dyn.push({ y: E.y, k: 6, o: E }); }
+      if (!E.baked && !isLive(E.it)) { if (E.cx + E.r < ex0 || E.cx - E.r > ex1 || E.cy + E.r < ey0 || E.cy - E.r > ey1) continue; dyn.push({ y: E.y, k: 6, o: E }); }
     }
   }
   dyn.sort((p1, p2) => p1.y - p2.y);

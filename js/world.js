@@ -13,7 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // Blockhaven - the world model: items, wall/door/window edges, floors, rooms, undo/redo, saving
 import { TILE, WALL_T, WORLD_W, WORLD_H } from './config.js';
-import { catalog } from './catalog.js';
+import { catalog, isLive } from './catalog.js';
 
 export let world = fresh();
 export let version = 0;
@@ -46,7 +46,7 @@ function ensure() {
     for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) put(bItems, KEY(bx, by), it);
     put(types, it.type, it);
     if (d.npc) npcs.push(it);
-    if (d.hasFunction && it.type !== 'cat') fns.push(it);
+    if (d.hasFunction && !isLive(it)) fns.push(it);
   }
   for (const e of world.edges) {
     ids.edge.set(e.id, e); emap.set(`${e.o}${e.x},${e.y}`, e);
@@ -176,7 +176,7 @@ export const isClosedEdge = e => !(e.state && e.state.open === true);
 export function circleHits(px, py, r) {
   const hit = rc => Math.hypot(Math.max(rc.x - px, 0, px - (rc.x + rc.w)), Math.max(rc.y - py, 0, py - (rc.y + rc.h))) < r;
   const its = [], eds = []; queryRect(px - r, py - r, px + r, py + r, its, eds);
-  for (const it of its) if (it.type !== 'cat' && hit(itemRect(it))) return true;
+  for (const it of its) if (!isLive(it) && hit(itemRect(it))) return true;
   for (const e of eds) if (isClosedEdge(e) && hit(edgeRect(e))) return true;
   return false;
 }
@@ -187,13 +187,13 @@ export function near(px, py, r) { const its = [], eds = []; queryRect(px - r, py
 /** How many of these cells have furniture on top (they cannot become water). */
 export function waterBlocked(cells) {
   const ix = ensure(); let n = 0;
-  for (const [x, y] of cells) { const a = ix.occ.get(KEY(x, y)); if (a && a.some(it => it.type !== 'cat')) n++; }
+  for (const [x, y] of cells) { const a = ix.occ.get(KEY(x, y)); if (a && a.some(it => !isLive(it))) n++; }
   return n;
 }
 /** Paints cells; water is refused on any cell that has furniture on it. Returns how many cells were refused. */
 export function paintFloor(cells, name) {
   let refused = 0;
-  if (name === 'water') { const ix = ensure(), ok = []; for (const c of cells) { const a = ix.occ.get(KEY(c[0], c[1])); if (a && a.some(it => it.type !== 'cat')) refused++; else ok.push(c); } cells = ok; }
+  if (name === 'water') { const ix = ensure(), ok = []; for (const c of cells) { const a = ix.occ.get(KEY(c[0], c[1])); if (a && a.some(it => !isLive(it))) refused++; else ok.push(c); } cells = ok; }
   floorVer++;
   for (const [x, y] of cells) floorDirty.add(((y >> 3) * 1024) + (x >> 3));   // chunk = 8x8 tiles
   for (const [x, y] of cells) { if (!inBounds(x, y)) continue; if (name) world.floors[ckey(x, y)] = name; else delete world.floors[ckey(x, y)]; }

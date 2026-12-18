@@ -15,7 +15,7 @@
 import { TILE, VERSION, BUILDS, REPO } from './config.js';
 import { hairParts } from './hair.js';
 import { S } from './state.js';
-import { catalog } from './catalog.js';
+import { catalog, isLive } from './catalog.js';
 import * as W from './world.js';
 import { sound, stepOn } from './audio.js';
 const floorUnder = () => { const P = S.player, cx = Math.floor(P.x / TILE), cy = Math.floor(P.y / TILE); return W.world.floors[cx + ',' + cy] || 'none'; };
@@ -25,6 +25,8 @@ import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
+import { kindOf, xOf, driveStart, driveEnd, driveUpdate } from './npcx.js';
+import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
 export const RADIUS = 12;
@@ -452,6 +454,18 @@ function updateRide(dt, dx, dy) {
   if (r.kind === 'slide' && r.stand) P.moving = true;
 }
 
+
+/** Drive a vehicle NPC (Go-Kart: sit and steer; Lawn Mower: walk behind it). Arrow keys steer, E or a tap gets off. */
+export function driveOn(item) {
+  const P = S.player;
+  if (S.npcGuest) { toast('Only the host can drive here.'); return; }
+  if (P.seat) standUp();
+  const back = { x: P.x, y: P.y }, b = driveStart(item), push = kindOf(item) === 'mower';
+  P.seat = { id: item.id, lying: false, back, rot: item.rot, drive: true, push };
+  S.path = null; S.pendingInteract = null; P.moving = false;
+  sound('switch');
+}
+
 /** Freeze the player for a while (washing hands, laundry). opts: { ms, face:{x,y}, anim:'scrub'|'suck', toward:{x,y} } */
 export function lockPlayer(opts) {
   const P = S.player;
@@ -465,6 +479,11 @@ export function unlockPlayer() { S.player.lock = null; S.path = null; }
 export function standUp() {
   const P = S.player;
   if (!P.seat) return;
+  if (P.seat.drive) {
+    const dv = W.byId('item', P.seat.id); P.seat = null; P.moving = false;
+    if (dv) { const spot = driveEnd(dv); P.x = spot.x; P.y = spot.y; }
+    return;
+  }
   P.moving = false;
   const it = W.byId('item', P.seat.id);
   const back = P.seat.back;
@@ -519,6 +538,15 @@ export function updatePlayer(dt) {
   }
 
   if (P.seat) {
+    if (P.seat.drive) {
+      const it = W.byId('item', P.seat.id);
+      if (!it) { standUp(); return; }
+      const b = driveUpdate(it, dt, dx, dy), push = P.seat.push;
+      P.x = b.x - (push ? Math.cos(b.ang) * 24 : 0); P.y = b.y - (push ? Math.sin(b.ang) * 24 : 0);
+      P.dir = Math.abs(Math.cos(b.ang)) > Math.abs(Math.sin(b.ang)) ? (Math.cos(b.ang) > 0 ? 'right' : 'left') : (Math.sin(b.ang) > 0 ? 'down' : 'up');
+      P.moving = !!push && b.v > 4; if (P.moving) P.walk += dt * 11 * Math.min(1.4, b.v / 60);
+      return;
+    }
     if (P.seat.ride) { updateRide(dt, dx, dy); return; }
     if (P.seat.sway) {                        // hammock: a damped swing pushed by the arrow keys
       const sw = P.seat.sway;
@@ -710,7 +738,7 @@ export function interactablesNear(reach = 46, filter = null) {
   const nr = W.near(P.x, P.y, reach + 8);
   for (const it of nr.items) {
     const d = catalog.get(it.type);
-    if (!d || !d.hasFunction || it.type === 'cat') continue;
+    if (!d || !d.hasFunction || isLive(it)) continue;
     add({ kind: 'item', obj: it, def: d }, distToRect(P.x, P.y, W.itemRect(it)));
   }
   for (const it of W.npcItems()) {   // an NPC away from its dock can be reached where it stands

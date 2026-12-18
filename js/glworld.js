@@ -17,7 +17,7 @@
 import { S } from './state.js';
 import { TILE, COLOR_HEX, FLOOR_COLORS } from './config.js';
 import * as W from './world.js';
-import { catalog, getImage } from './catalog.js';
+import { catalog, getImage, isLive } from './catalog.js';
 
 let nApp = null, nHoles = [], nDark = null;
 let P = null, app = null, glCanvas = null, world, ground, border, floorLayer, fxLayer, edgeLayer, itemLayer, floorFx = null;
@@ -143,7 +143,7 @@ export function glFrame(SS, groundImg, floorImg, spr, vx0, vy0, vx1, vy1, ex0, e
   // furniture
   if (SS.ents !== curEnts) {
     curEnts = SS.ents; for (const r of itemRecs) if (r.s) r.s.destroy(); itemRecs = [];
-    for (const E of SS.ents) if (E.it.type !== 'cat') itemRecs.push({ E, s: null });
+    for (const E of SS.ents) if (!isLive(E.it)) itemRecs.push({ E, s: null });
   }
   let sb = 40;
   for (const r of itemRecs) {

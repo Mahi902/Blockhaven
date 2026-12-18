@@ -60,7 +60,7 @@ async function loadOne(id, files) {
   const edge = block === 0;
   const def = {
     id, name: info.name || id, description: info.description || '', block, tip: info.function || '',
-    stages, edge, npc: !edge && info.npc === '1', colors, spriteW, spriteH,
+    stages, edge, npc: !edge && info.npc === '1', kind: info.kind || '', live: !edge && info.npc === '1' && !!info.kind, colors, spriteW, spriteH,
     w: Math.max(1, Math.round(spriteW / TILE)), h: Math.max(1, Math.round(spriteH / TILE)),
     hasFunction: files.includes('function.js') && !!info.function,
   };
@@ -108,3 +108,6 @@ export function getFunction(def) {
   if (!fnCache.has(def.id)) fnCache.set(def.id, import(`${BASE}${encodeURIComponent(def.id)}/function.js${Q}`).catch(e => { console.error('[function.js]', def.id, e); return null; }));
   return fnCache.get(def.id);
 }
+
+/** Pieces whose live body is drawn and moved by code (the cat and the other NPC creatures and vehicles), not baked into the room. */
+export const isLive = it => it.type === 'cat' || !!(catalog.get(it.type) && catalog.get(it.type).live);

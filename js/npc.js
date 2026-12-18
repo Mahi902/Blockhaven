@@ -19,8 +19,10 @@ import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound } from './audio.js';
 import * as Weather from './weather.js';
+import { kindOf, xOf, xStep, xApi, xDepth, drawX } from './npcx.js';
 
 const isCat = it => it.type === 'cat';
+const liveOf = it => isCat(it) ? catOf(it) : kindOf(it) ? xOf(it) : botOf(it);
 let ign2 = null;   // an extra item the cat may walk through (its bed)
 
 const SPEED = 62, R = 14;
@@ -79,6 +81,7 @@ export function npcSay(b, text) { b.bubble = { text, ttl: 3.2 + Math.min(4, text
 // ---- control (used by api.bot)
 export function botApi(it) {
   if (isCat(it)) return catApi(it);
+  if (kindOf(it)) return xApi(it);
   const b = () => botOf(it);
   const st = () => it.state || (it.state = {});
   return {
@@ -240,17 +243,17 @@ export function updateNpcs(dt) {
   for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
     seen.add(it.id);
-    if (S.npcGuest) { const b = isCat(it) ? catOf(it) : botOf(it); b.t = (b.t || 0) + dt; if (b.bubble && (b.bubble.ttl -= dt) <= 0) b.bubble = null; continue; }
-    if (isCat(it)) catStep(it, catOf(it), dt); else step(it, botOf(it), dt);
+    if (S.npcGuest) { const b = liveOf(it); b.t = (b.t || 0) + dt; if (b.bubble && (b.bubble.ttl -= dt) <= 0) b.bubble = null; continue; }
+    if (isCat(it)) catStep(it, catOf(it), dt); else if (kindOf(it)) xStep(it, xOf(it), dt); else step(it, botOf(it), dt);
   }
   if (bots.size !== seen.size) for (const id of [...bots.keys()]) if (!seen.has(id)) bots.delete(id);
   for (const id of [...cats.keys()]) if (!seen.has(id)) cats.delete(id);
 }
 
 /** Distance from (px,py) to the robot's body, for "chase it and press E". */
-export function botDist(it, px, py) { const b = isCat(it) ? catOf(it) : botOf(it); return Math.hypot(px - b.x, py - b.y) - 17; }
-export function botRect(it) { const b = isCat(it) ? catOf(it) : botOf(it); return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 }; }
-export const botDepth = it => isCat(it) ? catOf(it).y + 8 : botOf(it).y + 12;
+export function botDist(it, px, py) { const b = liveOf(it); return Math.hypot(px - b.x, py - b.y) - 17; }
+export function botRect(it) { const b = liveOf(it); return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 }; }
+export const botDepth = it => isCat(it) ? catOf(it).y + 8 : kindOf(it) ? xDepth(it) : botOf(it).y + 12;
 
 // ---- drawing
 function shade(hex, f) {
@@ -260,6 +263,7 @@ function shade(hex, f) {
 }
 export function drawBot(c, it) {
   if (isCat(it)) return drawCat(c, it);
+  if (kindOf(it)) return drawX(c, it);
   const b = botOf(it), base = COLOR_HEX[it.color] || '#f4f4f2', mv = ['clean', 'return', 'home'].includes(b.mode);
   for (const s of b.shine) { c.fillStyle = `rgba(255,255,255,${(s.a * 0.35).toFixed(3)})`; c.fillRect(s.x * TILE + 3, s.y * TILE + 3, TILE - 6, TILE - 6); }
   c.save(); c.translate(b.x, b.y);
@@ -302,7 +306,8 @@ export function drawBotTags(c) {
   const z = S.camera.zoom;
   for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
-    const b = isCat(it) ? catOf(it) : botOf(it), s = worldToScreen(b.x, b.y - 24), ty = s.y - 8 * z, nm = (it.state && it.state.name) || d.name;
+    if (kindOf(it) && !(it.state && it.state.name)) continue;
+    const b = liveOf(it), s = worldToScreen(b.x, b.y - 24), ty = s.y - 8 * z, nm = (it.state && it.state.name) || d.name;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 12px "Plus Jakarta Sans", sans-serif';
     const tw = c.measureText(nm).width + 14;
     c.fillStyle = 'rgba(2,6,23,.72)'; c.beginPath(); c.roundRect(s.x - tw / 2, ty - 10, tw, 20, 8); c.fill();
@@ -452,7 +457,7 @@ export function npcSnapshot() {
   const out = {};
   for (const it of W.npcItems()) {
     const d = catalog.get(it.type); if (!d || !d.npc) continue;
-    const b = isCat(it) ? catOf(it) : botOf(it), o = {};
+    const b = liveOf(it), o = {};
     for (const [k, v] of Object.entries(b)) if (['number', 'string', 'boolean'].includes(typeof v)) o[k] = v;
     if (b.bubble) o.bubble = { text: b.bubble.text, ttl: b.bubble.ttl, max: b.bubble.max };
     out[it.id] = o;
@@ -462,7 +467,7 @@ export function npcSnapshot() {
 export function npcApply(data) {
   for (const it of W.npcItems()) {
     const o = data[it.id]; if (!o) continue;
-    const b = isCat(it) ? catOf(it) : botOf(it), t = b.t;
+    const b = liveOf(it), t = b.t;
     Object.assign(b, o); if (t !== undefined && isCat(it)) b.t = t; if (!o.bubble) b.bubble = null;
   }
 }
