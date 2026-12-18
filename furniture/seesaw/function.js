@@ -37,9 +37,9 @@ const menu = (api, title, subtitle, rows) => {
 };
 
 export default api => {
-  menu(api, "Seesaw", "A plank balanced on a pivot.", [
-    api.inside ? null : ["Sit on an end", "Rock gently", () => { api.sound("click"); api.sit(); whileInside(api, 1); }],
-    ["Set it rocking", "Steady up and down", () => { api.sound("switch"); timed(api, 1, 8000); }],
-    ["Hold it still", "Level the plank", () => { api.sound("click"); timed(api, 0, 0); }],
+  menu(api, "Seesaw", "Sit on an end and it rocks with you. Any arrow key hops off.", [
+    ["Sit on the nearest end", "Rock up and down", () => { api.sound("click"); api.ride("attach", { nearestOf: [[15, 19], [81, 19]] }); whileInside(api, 2); }],
+    ["Rock it empty", "Let it tip back and forth", () => { api.sound("switch"); timed(api, 2, 7000); }],
+    api.state.stage ? ["Level it", "Stop the plank", () => { api.sound("click"); timed(api, 0, 0); }] : null,
   ]);
 };
