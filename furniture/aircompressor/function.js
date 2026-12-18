@@ -13,19 +13,33 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Air Compressor
-const ACTS = [["Pump up", 1, "PSSSHHH!", "switch", "💨", 5000], ["Blow off the dust", 1, "Achoo!", "click", "🤧", 3000], ["Switch off", 0, "Ahh, silence.", "click", "", 0]];
-const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
+
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
+  const { h, choice } = api.ui;
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
 
 export default api => {
-  const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line === "SPIN" ? PLACES[Math.floor(Math.random() * PLACES.length)] : line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Air Compressor", subtitle: "Full of hot air.", body: h("div", { class: "bh-list" }, rows) });
+  const on = api.state.stage | 0;
+  menu(api, "Air Compressor", on ? "Motor running, tank filling." : "Motor off.", [
+    on ? ["Switch off", "Vent the pressure", () => { api.sound("click"); timed(api, 0, 0); api.glow(null); }] : ["Switch on", "Fill the tank", () => { api.sound("switch"); timed(api, 1, 9000, ["#9fd3ff", 2]); }],
+    ["Release the valve", "A short blast of air", () => { api.sound("switch"); timed(api, 1, 2500, ["#ffffff", 2]); }],
+  ]);
 };
