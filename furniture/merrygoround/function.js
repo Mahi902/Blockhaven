@@ -13,18 +13,34 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Merry-Go-Round
-const ACTS = [["Spin it fast", 1, "Round and round and round!", "switch", "🌀", 7000], ["Spin it slow", 1, "Nice and easy.", "click", "🎠", 5000], ["Stop it", 0, "Whoa, the world is still spinning.", "click", "😵‍💫", 0]];
+
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
+  const { h, choice } = api.ui;
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
 
 export default api => {
-  const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Merry-Go-Round", subtitle: "Hold on tight and spin.", body: h("div", { class: "bh-list" }, rows) });
+  const on = api.state.stage | 0;
+  menu(api, "Merry-Go-Round", on ? "Spinning." : "Standing still.", [
+    ["Sit and spin", "Arrow keys turn you", () => { api.sound("switch"); api.spin(); whileInside(api, 1); }],
+    ["Give it a push", "Spin it for a while", () => { api.sound("switch"); timed(api, 1, 8000); }],
+    on ? ["Brake", "Bring it to a stop", () => { api.sound("click"); timed(api, 0, 0); }] : null,
+  ]);
 };

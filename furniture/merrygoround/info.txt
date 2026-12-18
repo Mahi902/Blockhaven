@@ -1,4 +1,4 @@
 name=Merry-Go-Round
-description=Hold on tight and spin.
+description=Hop on and spin.
 block=4
 function=Spin it
