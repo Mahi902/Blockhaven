@@ -1,4 +1,4 @@
 name=Sandbox
-description=Dig, pat and build.
+description=Sit down and play in the sand.
 block=4
 function=Play in the sand

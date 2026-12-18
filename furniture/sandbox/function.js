@@ -36,13 +36,22 @@ const menu = (api, title, subtitle, rows) => {
   api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
 };
 
-const MODES = [["Dig a hole", "Shovel into the sand", 1, "click"], ["Build a sandcastle", "Pack it with the bucket", 2, "good"], ["Smooth the sand", "Rake it flat", 0, "click"]];
 export default api => {
   const cur = api.state.stage | 0;
-  menu(api, "Sandbox", "Currently: " + ["smooth sand", "a dug hole", "a sandcastle"][cur] + ".", MODES.filter(m => m[2] !== cur).map(([label, hint, stage, snd]) => [label, hint, () => {
-    api.sound(snd);
-    api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.save();
-  }]));
+  menu(api, "Sandbox", "Currently " + ["smooth sand", "a dug hole", "a sandcastle"][cur] + ".", [
+    ["Sit in the sand and play", "Dig, then build", () => {
+      api.sit();
+      let n = 0;
+      const tick = () => {
+        if (!api.exists() || !api.inside) return;
+        n++; api.sound("click"); api.state._t = Date.now();
+        if (n === 3) api.state.stage = 1;
+        if (n === 9) api.state.stage = 2;
+        api.save();
+        if (n < 14) api.after(750, tick);
+      };
+      api.after(750, tick);
+    }],
+    cur ? ["Smooth the sand", "Rake it flat", () => { api.sound("click"); api.state._t = Date.now(); delete api.state.stage; api.save(); }] : null,
+  ]);
 };
