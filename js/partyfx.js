@@ -107,6 +107,7 @@ export function drawPartyFx(c, it) {
         c.save(); c.strokeStyle = '#9aa1ab'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 5, -36); c.lineTo(sx - k, sy + m); c.moveTo(x + 5, -36); c.lineTo(sx + k, sy - m); c.stroke();
         c.strokeStyle = '#2a2d33'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx - k, sy + m); c.lineTo(sx + k, sy - m); c.stroke(); c.restore();
       }
+      if (stage >= 2) { const x = stage === 2 ? 24 : -24; c.save(); c.strokeStyle = '#9aa1ab'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 5, -36); c.lineTo(x - 8, 8); c.moveTo(x + 5, -36); c.lineTo(x + 8, 8); c.stroke(); c.strokeStyle = '#2a2d33'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 9, 8); c.lineTo(x + 9, 8); c.stroke(); c.restore(); }
       break;
     case 'balloon':
       if (stage === 4 && a < 900) { ring(c, 0, -2, 6 + a / 900 * 26, '#ffffff', 0.8 * (1 - a / 900), 2.5); if (a < 90) dot(c, 0, -2, 14, '#fff6c2', 1 - a / 90); burst(c, 16, a, 0, -2, 90, 900, 1, 20); }

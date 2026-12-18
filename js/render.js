@@ -406,9 +406,14 @@ function drawPlayer(c, P = S.player, spr = sprites) {
     c.restore();
     return;
   }
-  const stand = P.seat && (P.seat.run || P.seat.stand);
+  const rd = P.seat && P.seat.ride, stand = P.seat && (P.seat.run || P.seat.stand || (rd && rd.stand));
   const scrub = (P.lock && P.lock.anim === 'scrub') || (P.seat && P.seat.scrub);
-  if (!P.seat || stand) {
+  if (rd && rd.kind === 'swing' && rd.pv) {
+    const sy2 = P.y + 8 - rd.z, k = 9;
+    c.save(); c.strokeStyle = '#9aa1ab'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rd.pv.x - 5, rd.pv.y); c.lineTo(P.x - k, sy2); c.moveTo(rd.pv.x + 5, rd.pv.y); c.lineTo(P.x + k, sy2); c.stroke();
+    c.strokeStyle = '#2a2d33'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(P.x - k - 1, sy2); c.lineTo(P.x + k + 1, sy2); c.stroke(); c.restore();
+  }
+  if (!P.seat || stand || rd) {
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(P.x, P.y + 9, 12, 5, 0, 0, Math.PI * 2); c.fill();
   }
   let bob = P.moving ? -Math.abs(Math.sin(P.walk)) * 3 : 0;
@@ -417,7 +422,8 @@ function drawPlayer(c, P = S.player, spr = sprites) {
   if (P.lock && P.lock.anim === 'suck') { const k = (performance.now() - P.lock.t0) / P.lock.ms, tw = P.lock.toward; if (tw) { ox = Math.sign(tw.x - P.x) * Math.min(1, k * 3) * 6 + Math.sin(performance.now() / 40) * 1.5; } extraRot = Math.sin(performance.now() / 70) * 0.09; }
   if (P.seat && P.seat.spin) { extraRot = Math.sin(performance.now() / 420) * 0.07; }
   const tilt = P.moving ? Math.sin(P.walk) * 0.07 : 0;
-  c.translate(P.x, P.y + 9 + (P.seat && !stand ? 5 : 0));
+  c.translate(P.x, P.y + 9 + (P.seat && !stand ? 5 : 0) - (rd ? rd.z : 0));
+  if (rd && rd.tilt) c.rotate(rd.tilt);
   c.translate(ox, 0);
   if (ex) { bob = 0; c.translate(ex.x || 0, ex.y || 0); c.rotate(ex.rot || 0); c.scale(ex.sx == null ? 1 : ex.sx, ex.sy == null ? 1 : ex.sy); }   // emote pose, around the feet
   c.rotate(tilt + extraRot);

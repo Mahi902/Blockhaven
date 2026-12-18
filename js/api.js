@@ -16,7 +16,7 @@ import { COLOR_NAMES, COLOR_HEX, SKIN_TONES, HAIR_COLORS, SHIRT_COLORS, PANTS_CO
 import { S } from './state.js';
 import * as W from './world.js';
 import { catalog, getFunction } from './catalog.js';
-import { hooks, sitOn, runOn, swimIn, standUp, say, setLook, spinOn, swayOn, lockPlayer, unlockPlayer, stepInto } from './player.js';
+import { hooks, sitOn, rideOn, runOn, swimIn, standUp, say, setLook, spinOn, swayOn, lockPlayer, unlockPlayer, stepInto } from './player.js';
 import { flyCloth } from './fx.js';
 import * as Weather from './weather.js';
 import * as MPm from './multiplayer.js';
@@ -53,6 +53,7 @@ function makeApi(kind, obj) {
     // --- the player
     sit: () => sitOn(obj, false),
     lie: () => sitOn(obj, true),
+    ride: (kind, o) => rideOn(obj, kind, o),               // playground: 'swing' | 'attach' | 'hang' | 'climb' | 'slide'
     run: (rate = 1, offset) => runOn(obj, rate, offset),   // stand on it and run in place
     swim: () => swimIn(obj),                               // get in and swim around (bathtub)
     stand: () => standUp(),

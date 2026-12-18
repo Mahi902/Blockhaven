@@ -24,6 +24,7 @@ import { botDist } from './npc.js';
 import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
+import { partyWobble } from './partyfx.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
 export const RADIUS = 12;
@@ -342,6 +343,115 @@ export function spinOn(item) {
 }
 function P_spin(item) { S.player.seat.spin = { a: 0, v: 0, t: 0, snd: 0 }; }
 
+
+/** Ride a playground piece with the whole body. The player is attached to a point of the sprite (sprite pixels) and moves with it.
+ *  kind: 'swing' (o.x = hanger x; arrows pump), 'attach' (o.x/o.y or o.ring = radius around the centre; sits and follows the sprite's own motion),
+ *  'hang' (monkey bars: arrows move hand over hand), 'climb' (ladder: up/down), 'slide' (climb the steps, then ride the chute and hop off).
+ *  Down (or a sideways key where it is not used) gets you off. */
+const spriteToWorld = (it, sx, sy, wob) => {
+  const d = catalog.get(it.type), c = W.itemCenter(it), th = it.rot * Math.PI / 2;
+  let lx = sx - d.spriteW / 2, ly = sy - d.spriteH / 2;
+  if (wob) { const cr = Math.cos(wob.rot || 0), sr = Math.sin(wob.rot || 0); const nx = lx * cr - ly * sr, ny = lx * sr + ly * cr; lx = nx + (wob.dx || 0); ly = ny + (wob.dy || 0); }
+  return { x: c.x + lx * Math.cos(th) - ly * Math.sin(th), y: c.y + lx * Math.sin(th) + ly * Math.cos(th) };
+};
+const bez = (a, b, c2, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c2 + t * t * t * d; };
+export function rideOn(item, kind, o = {}) {
+  const P = S.player;
+  if (P.seat) standUp();
+  const back = { x: P.x, y: P.y };
+  const d = catalog.get(item.type), c = W.itemCenter(item), th = item.rot * Math.PI / 2;
+  const r = { kind, t: 0, z: 0, stand: kind === 'hang' || kind === 'climb' || kind === 'slide', sx: o.x || 0, sy: o.y || 0, amp: 0.3, snd: 0, ph: 0 };
+  if (kind === 'attach' && o.ring) {
+    const lx = (P.x - c.x) * Math.cos(-th) - (P.y - c.y) * Math.sin(-th), ly = (P.x - c.x) * Math.sin(-th) + (P.y - c.y) * Math.cos(-th);
+    const a = Math.atan2(ly, lx); r.sx = d.spriteW / 2 + Math.cos(a) * o.ring; r.sy = d.spriteH / 2 + Math.sin(a) * o.ring;
+  }
+  if (kind === 'attach' && o.nearestOf) {
+    let best = null, bd = Infinity;
+    for (const q of o.nearestOf) { const w = spriteToWorld(item, q[0], q[1]); const dd = Math.hypot(w.x - P.x, w.y - P.y); if (dd < bd) { bd = dd; best = q; } }
+    r.sx = best[0]; r.sy = best[1];
+  }
+  if (kind === 'swing') { const xs = o.xs || [o.x]; let best = xs[0], bd = Infinity; for (const x of xs) { const w = spriteToWorld(item, x, 58); const dd = Math.hypot(w.x - P.x, w.y - P.y); if (dd < bd) { bd = dd; best = x; } } r.sx = best; }
+  if (kind === 'hang') { r.sx = o.from || 20; r.sy = 38; r.z = 9; }
+  if (kind === 'climb') { r.sx = o.x || 24; r.sy = o.y || 40; r.max = o.max || 26; }
+  if (kind === 'slide') { r.phase = 0; r.sx = o.x || 21; r.sy = o.y || 90; r.z = 0; }
+  if (kind === 'swing') { (item.state || (item.state = {})).stage = r.sx < d.spriteW / 2 ? 2 : 3; delete item.state._t; W.touch(); }
+  P.seat = { id: item.id, lying: false, back, rot: item.rot, ride: r };
+  P.dir = FACE[item.rot % 4]; P.moving = false;
+  if (kind === 'slide' || kind === 'climb') P.dir = 'up';
+  S.path = null; S.pendingInteract = null;
+  sound('sit');
+  updateRide(0, 0, 0);
+}
+function updateRide(dt, dx, dy) {
+  const P = S.player, r = P.seat.ride, it = W.byId('item', P.seat.id);
+  if (!it) { standUp(); return; }
+  r.t += dt; r.snd -= dt;
+  const d = catalog.get(it.type);
+  let sx = r.sx, sy = r.sy, wob = null;
+  switch (r.kind) {
+    case 'swing': {
+      const pump = Math.abs(dx);
+      r.amp = Math.max(0.12, Math.min(1.1, r.amp + pump * 0.55 * dt - 0.07 * dt));
+      r.ph += dt * 2.7;
+      const s = Math.sin(r.ph), th = r.amp * s;
+      sy = 56 + 26 * Math.sin(th); r.z = 46 * (1 - Math.cos(th));
+      P.dir = s > 0 ? 'down' : 'up';
+      if (Math.abs(Math.cos(r.ph)) < 0.06 && r.snd <= 0) { sound('step'); r.snd = 0.4; }
+      if (dy !== 0) { standUp(); return; }
+      break;
+    }
+    case 'attach': {
+      wob = partyWobble(it);
+      if (wob && wob.rot) { const q = Math.round(wob.rot / (Math.PI / 2)); P.dir = FACE[((q % 4) + 4) % 4]; }
+      if (dy !== 0 || dx !== 0) { standUp(); return; }
+      break;
+    }
+    case 'hang': {
+      const sp = 30;
+      if (dy !== 0) { standUp(); return; }
+      r.sx = Math.max(16, Math.min(d.spriteW - 16, r.sx + dx * sp * dt)); sx = r.sx;
+      r.ph += Math.abs(dx) * dt * 7 + dt * 1.5;
+      r.z = 9 + Math.abs(Math.sin(r.ph)) * (dx ? 2 : 0.6);
+      r.tilt = Math.sin(r.ph) * (dx ? 0.09 : 0.03);
+      if (dx !== 0 && r.snd <= 0) { sound('step'); r.snd = 0.3; }
+      P.dir = 'down';
+      break;
+    }
+    case 'climb': {
+      if (dx !== 0) { standUp(); return; }
+      r.z += -dy * 34 * dt; P.walk += Math.abs(dy) * dt * 9;
+      if (dy !== 0 && r.snd <= 0) { sound('step'); r.snd = 0.28; }
+      if (r.z <= 0 && dy > 0) { standUp(); return; }
+      r.z = Math.max(0, Math.min(r.max, r.z));
+      P.dir = 'up'; r.moving = dy !== 0;
+      break;
+    }
+    case 'slide': {
+      if (r.phase === 0) {                       // up the steps
+        r.z += 40 * dt; r.sx = 21; r.sy = 90 - (r.z / 30) * 8; P.walk += dt * 9;
+        if (r.snd <= 0) { sound('step'); r.snd = 0.28; }
+        if (r.z >= 30) { r.phase = 1; r.t0 = r.t; r.stand = true; }
+        sx = r.sx; sy = r.sy; P.dir = 'up';
+      } else if (r.phase === 1) {                // along the platform
+        const k = Math.min(1, (r.t - r.t0) / 0.5); r.sx = 21 + 15 * k; r.sy = 80 - 46 * k; r.z = 30; P.walk += dt * 9;
+        if (k >= 1) { r.phase = 2; r.t0 = r.t; r.stand = false; sound('switch'); }
+        sx = r.sx; sy = r.sy; P.dir = 'right';
+      } else {                                   // down the chute
+        const k = Math.min(1, (r.t - r.t0) / 1.25), e = k * k * 0.6 + k * 0.4;
+        sx = bez(36, 60, 76, 88, e); sy = bez(34, 38, 56, 84, e); r.z = 30 * (1 - e) + 2; r.sx = sx; r.sy = sy;
+        P.dir = 'down';
+        if (k >= 1) { standUp(); return; }
+      }
+      break;
+    }
+  }
+  if (r.kind === 'swing') r.pv = spriteToWorld(it, r.sx, 12);
+  const w = spriteToWorld(it, sx, sy, wob);
+  P.x = w.x; P.y = w.y; P.moving = false;
+  if (r.kind === 'climb' && r.moving) P.moving = true;
+  if (r.kind === 'slide' && r.stand) P.moving = true;
+}
+
 /** Freeze the player for a while (washing hands, laundry). opts: { ms, face:{x,y}, anim:'scrub'|'suck', toward:{x,y} } */
 export function lockPlayer(opts) {
   const P = S.player;
@@ -358,6 +468,8 @@ export function standUp() {
   P.moving = false;
   const it = W.byId('item', P.seat.id);
   const back = P.seat.back;
+  const rd = P.seat.ride, ritem = rd && rd.kind === 'swing' ? W.byId('item', P.seat.id) : null;
+  if (ritem && ritem.state) { delete ritem.state.stage; W.touch(); }
   P.seat = null;
   if (!it) return;
   const f = W.footprint(it);
@@ -407,6 +519,7 @@ export function updatePlayer(dt) {
   }
 
   if (P.seat) {
+    if (P.seat.ride) { updateRide(dt, dx, dy); return; }
     if (P.seat.sway) {                        // hammock: a damped swing pushed by the arrow keys
       const sw = P.seat.sway;
       if (dy !== 0) { leaveSeat(W.byId('item', P.seat.id)); return; }
