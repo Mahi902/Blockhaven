@@ -38,8 +38,7 @@ const menu = (api, title, subtitle, rows) => {
 
 export default api => {
   menu(api, "Go-Kart", "Single seat, loud engine.", [
-    ["Get in", "Strap in and rev", () => { api.sound("switch"); api.sit(); whileInside(api, 1); }],
-    ["Rev the engine", "Without leaving the garage", () => { api.sound("switch"); timed(api, 1, 4000); }],
-    ["Honk", "One short blast", () => { api.sound("click"); api.state._t = Date.now(); api.save(); }],
+    ["Get in and rev", "Strap in", () => { api.sound("switch"); api.sit(); whileInside(api, 1); }],
+    ["Rev from outside", "Short burst", () => { api.sound("switch"); timed(api, 1, 3500); }],
   ]);
 };
