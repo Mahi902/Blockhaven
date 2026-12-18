@@ -1,4 +1,4 @@
 name=Lawn Mower
-description=Vroom. Snip.
+description=Push it to cut the grass.
 block=1
 function=Mow
