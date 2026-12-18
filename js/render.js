@@ -25,6 +25,7 @@ import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff, glFloorFx } from './glworld.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
+import { kindOf } from './npcx.js';
 
 let canvas, ctx;
 const floorImgs = new Map();
@@ -442,6 +443,37 @@ function drawPlayer(c, P = S.player, spr = sprites) {
   }
 }
 
+// ---------------------------------------------------------------- build mode: where each driving / roaming NPC lives (its dock)
+const dockPath = (c, k) => {   // flat vector icons, drawn along +x, about 100 long
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+  c.fillStyle = '#f8fafc'; c.strokeStyle = '#0b1220'; c.lineWidth = 3; c.lineJoin = 'round';
+  const wheels = pts => { c.fillStyle = '#0b1220'; for (const [x, y] of pts) { rr(x - 9, y - 4, 18, 8, 3); c.fill(); } c.fillStyle = '#f8fafc'; };
+  if (k === 'car') {
+    wheels([[28, -26], [28, 26], [-28, -26], [-28, 26]]);
+    c.beginPath(); c.moveTo(50, -12); c.bezierCurveTo(50, -19, 42, -21, 34, -22); c.lineTo(-38, -22); c.bezierCurveTo(-47, -22, -50, -18, -50, -13); c.lineTo(-50, 13); c.bezierCurveTo(-50, 18, -47, 22, -38, 22); c.lineTo(34, 22); c.bezierCurveTo(42, 21, 50, 19, 50, 12); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#0b1220'; c.beginPath(); c.moveTo(14, -16); c.lineTo(24, -14); c.lineTo(24, 14); c.lineTo(14, 16); c.closePath(); c.fill(); rr(-30, -12, 40, 24, 5); c.fill();
+  } else if (k === 'kart') {
+    wheels([[24, -24], [24, 24], [-22, -24], [-22, 24]]);
+    rr(-36, -17, 72, 34, 9); c.fill(); c.stroke();
+    c.fillStyle = '#0b1220'; rr(-24, -9, 26, 18, 4); c.fill(); c.beginPath(); c.arc(14, 0, 5, 0, 7); c.fill();
+  } else if (k === 'mower') {
+    wheels([[8, -15], [8, 15], [-8, -15], [-8, 15]]);
+    rr(-12, -11, 30, 22, 6); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-12, -6); c.lineTo(-34, -10); c.lineTo(-34, 10); c.lineTo(-12, 6); c.stroke();
+  } else { c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#0b1220'; c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill(); }
+};
+function drawDocks(c, z, vx0, vy0, vx1, vy1) {
+  for (const it of W.npcItems()) {
+    const k = kindOf(it); if (!k) continue;
+    const f = W.footprint(it), x = f.x * TILE, y = f.y * TILE, w = f.w * TILE, h = f.h * TILE;
+    if (x > vx1 || y > vy1 || x + w < vx0 || y + h < vy0) continue;
+    const sel = !!S.selected && S.selected.kind === 'item' && S.selected.id === it.id;
+    c.fillStyle = sel ? 'rgba(250,204,21,.28)' : 'rgba(56,189,248,.2)'; c.fillRect(x, y, w, h);
+    c.save(); c.setLineDash([8 / z, 6 / z]); c.lineWidth = 2 / z; c.strokeStyle = sel ? '#facc15' : '#38bdf8'; c.strokeRect(x + 1 / z, y + 1 / z, w - 2 / z, h - 2 / z); c.restore();
+    c.save(); c.translate(x + w / 2, y + h / 2); if (h > w) c.rotate(Math.PI / 2);
+    const sc = Math.min(Math.max(w, h) / (k === 'car' ? 118 : k === 'kart' ? 90 : 80), Math.min(w, h) / 60, 1.4); c.scale(sc, sc); c.globalAlpha = 0.85; dockPath(c, k); c.restore();
+  }
+}
+
 // ---------------------------------------------------------------- main render
 export function render() {
   const c = ctx, V = S.view, z = S.camera.zoom, dpr = V.dpr;
@@ -470,6 +502,7 @@ export function render() {
     for (let y = Math.max(0, Math.floor(gy0 / TILE)); y <= Math.min(W.world.h, Math.ceil(gy1 / TILE)); y++) { c.moveTo(gx0, y * TILE); c.lineTo(gx1, y * TILE); }
     c.stroke();
     drawRooms(c, z);
+    drawDocks(c, z, vx0, vy0, vx1, vy1);
   }
 
   // only what is on screen: cached static list + the handful of moving things merged in depth order
