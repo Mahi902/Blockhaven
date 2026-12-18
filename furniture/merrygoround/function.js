@@ -37,10 +37,9 @@ const menu = (api, title, subtitle, rows) => {
 };
 
 export default api => {
-  const on = api.state.stage | 0;
-  menu(api, "Merry-Go-Round", on ? "Spinning." : "Standing still.", [
-    ["Sit and spin", "Arrow keys turn you", () => { api.sound("switch"); api.spin(); whileInside(api, 1); }],
-    ["Give it a push", "Spin it for a while", () => { api.sound("switch"); timed(api, 1, 8000); }],
-    on ? ["Brake", "Bring it to a stop", () => { api.sound("click"); timed(api, 0, 0); }] : null,
+  menu(api, "Merry-Go-Round", "Hold on while it spins. Any arrow key hops off.", [
+    ["Sit on the platform", "Ride it round", () => { api.sound("switch"); api.ride("attach", { ring: 28 }); whileInside(api, 2); }],
+    ["Spin it empty", "Give it a push", () => { api.sound("switch"); timed(api, 2, 8000); }],
+    api.state.stage ? ["Brake", "Bring it to a stop", () => { api.sound("click"); timed(api, 0, 0); }] : null,
   ]);
 };
