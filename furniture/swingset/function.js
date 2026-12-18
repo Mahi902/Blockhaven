@@ -37,9 +37,8 @@ const menu = (api, title, subtitle, rows) => {
 };
 
 export default api => {
-  menu(api, "Swing Set", "Two swings on a steel frame.", [
-    ["Sit and swing", "Arrow keys sway you", () => { api.sound("switch"); api.sway(); whileInside(api, 1); }],
-    ["Sit still", "Just rest on the seat", () => { api.sound("click"); api.sit(); }],
+  menu(api, "Swing Set", "Left and right pump the swing. Up or down hops off.", [
+    ["Sit on a swing", "Pump to go higher", () => { api.sound("switch"); api.ride("swing", { xs: [48, 96] }); }],
     ["Push the empty swings", "Set them rocking", () => { api.sound("switch"); timed(api, 1, 7000); }],
   ]);
 };
