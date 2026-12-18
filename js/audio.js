@@ -109,6 +109,7 @@ const SOUNDS = {
 const ENG = {
   kart:  { lo: 85, hi: 270, idle: 0.3, cut: [1500, 4800], gears: [0, 0.34, 0.7, 1.8], vol: 0.2, rough: 0.1, v: 'buzz' },
   car:   { lo: 34, hi: 190, idle: 0.2, cut: [450, 2300], gears: [0, 0.16, 0.34, 0.54, 0.76, 1.8], vol: 0.24, rough: 0.2, v: 'v6' },
+  bus:   { lo: 26, hi: 105, idle: 0.24, cut: [320, 1300], gears: [0, 0.2, 0.42, 0.66, 0.9, 1.8], vol: 0.3, rough: 0.34, v: 'diesel' },
   super: { lo: 55, hi: 640, idle: 0.22, cut: [900, 7000], gears: [0, 0.15, 0.3, 0.46, 0.63, 0.82, 1.9], vol: 0.26, rough: 0.07, v: 'v10' },
 };
 let eng = null, engTimer = 0, engNoiseBuf = null;

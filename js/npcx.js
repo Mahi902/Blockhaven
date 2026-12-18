@@ -45,8 +45,16 @@ export const SUPER = {
   len: 88, wid: 42, R: 30,
   seats: [[1, -17], [1, 17]],   // [0] is the driver
 };
+// Urbanline Metrobus: a city bus, 3 tiles wide and 7 long. A driver's seat plus 14 passenger seats (two rows of 7 either side of the aisle), two folding doors on the right.
+// Heavy: slow to pick up speed, slow to turn, slow to stop. Checks three circles (middle, front, rear) so the long body does not clip walls.
+export const BUS = {
+  car: true, bus: true, base: 300, boost: 1.15, brake: 0.5, boostSecs: 3, rechargeSecs: 9, horn: 3, acc: 150, bd: 300, bs: 240, turn: 1.45,
+  len: 164, wid: 47, R: 42, pts: [105, -105],
+  seats: [[112, -24], ...[62, 34, 6, -22, -50, -78, -106].flatMap(x => [[x, -26], [x, 26]])],   // [0] is the driver
+  doors: [96, -16],   // x of the two folding doors on the right side
+};
 KART.acc = 640;
-const spec = b => (b.sc ? SUPER : b.car ? CAR : KART);
+const spec = b => (b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
 export const kartSpec = it => spec(xOf(it));
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -59,7 +67,7 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor', sc: it.type === 'vantor', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor' || it.type === 'metrobus', sc: it.type === 'vantor', bus: it.type === 'metrobus', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
@@ -108,11 +116,11 @@ export function kartHorn(it) {
 function carSave(it, b) { const st = it.state || (it.state = {}); st.dr = b.dr; st.lt = b.lt; st.hz = b.hz; st.tr = b.tr; W.touch(); }
 export function carToggle(it, what, slot = 0) {
   const b = xOf(it); if (!b.car) return false;
-  if (what === 'door') b.dr ^= 1 << slot; else if (what === 'lights') { b.lt = b.lt ? 0 : 1; sound('click'); } else if (what === 'hazard') { b.hz = b.hz ? 0 : 1; sound('click'); } else if (what === 'trunk') b.tr = b.tr ? 0 : 1;
+  if (what === 'door') b.dr = b.bus ? (b.dr ? 0 : 3) : b.dr ^ (1 << slot); else if (what === 'lights') { b.lt = b.lt ? 0 : 1; sound('click'); } else if (what === 'hazard') { b.hz = b.hz ? 0 : 1; sound('click'); } else if (what === 'trunk') b.tr = b.tr ? 0 : 1;
   if (what === 'door' || what === 'trunk') sound('switch');
   carSave(it, b); return true;
 }
-export function carFlags(it) { const b = xOf(it); return { car: !!b.car, sc: !!b.sc, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
+export function carFlags(it) { const b = xOf(it); return { car: !!b.car, sc: !!b.sc, bus: !!b.bus, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
 /** What the driver's buttons show: boost tank (0-1), whether it ran dry, seconds left on the horn. */
 export function kartStatus(it) { const b = xOf(it); return { en: b.en, exh: !!b.exh, hcd: b.hcd, bst: !!b.bst, brk: !!b.brk }; }
 const heard = new Map();
@@ -211,20 +219,20 @@ function kartUpdate(b, dt, dx, dy, ctl) {
   const max = KART.base * b.bm, acc = KART.acc * (boosting ? 1.4 : 1);
   if (steer) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    const turn = (b.car ? 3.2 : 4.4) * dt; b.ang += clamp(da, -turn, turn);
+    const turn = (KART.turn || (b.car ? 3.2 : 4.4)) * dt; b.ang += clamp(da, -turn, turn);
     if (b.v < max) b.v = Math.min(max, b.v + acc * dt * (Math.abs(da) < 1.2 ? 1 : 0.25));
   } else b.v = Math.max(0, b.v - acc * 0.9 * dt);
-  if (b.v > max) b.v = Math.max(max, b.v - (brake ? 620 : 260) * dt);   // braking, or a boost wearing off
-  if (brake && !steer) b.v = Math.max(0, b.v - 500 * dt);               // brake without throttle: stop faster
-  const R = KART.R, sp = b.v * dt, hit = (x, y, r) => blocked(x, y, r) || npcBlocks(x, y, r * 0.8, b.id), nx = b.x + Math.cos(b.ang) * sp, ny = b.y + Math.sin(b.ang) * sp, stuck = hit(b.x, b.y, R);
-  if (stuck || !hit(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
-  if (stuck || !hit(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
+  if (b.v > max) b.v = Math.max(max, b.v - (brake ? (KART.bd || 620) : 260) * dt);   // braking, or a boost wearing off
+  if (brake && !steer) b.v = Math.max(0, b.v - (KART.bs || 500) * dt);               // brake without throttle: stop faster
+  const R = KART.R, sp = b.v * dt, hit = (x, y, r) => blocked(x, y, r) || npcBlocks(x, y, r * 0.8, b.id), ca = Math.cos(b.ang), sa = Math.sin(b.ang), nx = b.x + ca * sp, ny = b.y + sa * sp, hitP = (x, y) => hit(x, y, R) || (KART.pts ? KART.pts.some(o => hit(x + ca * o, y + sa * o, R)) : false), stuck = hitP(b.x, b.y);
+  if (stuck || !hitP(nx, b.y)) b.x = nx; else b.v *= (b.bus ? 0.25 : 0.35);
+  if (stuck || !hitP(b.x, ny)) b.y = ny; else b.v *= (b.bus ? 0.25 : 0.35);
   b.t += dt; b.snd -= dt; b.spin += b.v * dt;
   return b;
 }
 export function driveUpdate(it, dt, dx, dy, ctl) {
   const b = xOf(it);
-  if (b.kind === 'kart') { const r = kartUpdate(b, dt, dx, dy, ctl || {}); engineSound(b.sc ? 'super' : b.car ? 'car' : 'kart', { spd: b.v / spec(b).base, thr: dx || dy ? 1 : 0, boost: b.bst, slip: b.sc ? b.sl : 0, brake: b.brk }); return r; }
+  if (b.kind === 'kart') { const r = kartUpdate(b, dt, dx, dy, ctl || {}); engineSound(b.sc ? 'super' : b.bus ? 'bus' : b.car ? 'car' : 'kart', { spd: b.v / spec(b).base, thr: dx || dy ? 1 : 0, boost: b.bst, slip: b.sc ? b.sl : 0, brake: b.brk }); return r; }
   const max = 80, acc = 280, R = 12;
   if (dx || dy) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -285,7 +293,7 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind; b.cn = it.color;
   c.save();
-  if (k === 'kart') { if (b.sc) drawSuper(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
+  if (k === 'kart') { if (b.sc) drawSuper(c, b, col); else if (b.bus) drawBus(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);
@@ -407,6 +415,54 @@ function drawCar(c, b, col) {
   }
   if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-90, 9); c.lineTo(-90 - f, 12); c.lineTo(-90, 15); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-90, 10.5); c.lineTo(-90 - f * 0.55, 12); c.lineTo(-90, 13.5); c.closePath(); c.fill(); }
   else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-94 - Math.random() * 5, 12 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+}
+// ---- the Urbanline Metrobus (nose along +x). Body picture: furniture/metrobus/<colour>.svg (tools/gen_metrobus.py); folding doors, lights, hazards and diesel exhaust smoke are live.
+const busImgs = new Map();
+function busImg(name) {
+  let im = busImgs.get(name);
+  if (!im) { im = new Image(); im.src = 'furniture/metrobus/' + encodeURIComponent(name) + '.svg'; busImgs.set(name, im); }
+  return im;
+}
+function drawBus(c, b, col) {
+  const K = BUS, dark = '#14161a', now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (b.t0 || now)) / 1000)); b.t0 = now;
+  b.da = b.da || [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 2; i++) b.da[i] += (((b.dr >> i) & 1) - b.da[i]) * Math.min(1, dt * 3.2);
+  // diesel exhaust: out of the pipe at the back while the engine runs; thick and dark when it is working hard, a thin grey wisp at idle
+  const run = b.driver || b.v > 5, ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+  b.smkT = (b.smkT || 0) - dt;
+  if (run && b.smkT <= 0) {
+    const hard = Math.min(1, b.v / K.base) * 0.6 + (b.bst ? 0.4 : 0) + (b.driver && b.v < 40 ? 0.15 : 0);
+    b.smkT = 0.05 + (1 - hard) * 0.07;
+    const px = -170, py = -30, wx = b.x + ca * px - sa * py, wy = b.y + sa * px + ca * py;
+    b.smk.push({ x: wx, y: wy, vx: -ca * (20 + b.v * 0.15) + (Math.random() - .5) * 26, vy: -sa * (20 + b.v * 0.15) + (Math.random() - .5) * 26 - 6, t: now, r: 5 + Math.random() * 5 + hard * 4, d: 0.25 + hard * 0.5 });
+  }
+  b.smk = b.smk.filter(s => now - s.t < 1500);
+  if (b.smk.length > 70) b.smk.splice(0, b.smk.length - 70);
+  for (const s of b.smk) { const k = (now - s.t) / 1500, g = Math.round(40 + 140 * k); c.fillStyle = 'rgba(' + g + ',' + g + ',' + (g + 4) + ',' + (s.d * (1 - k)).toFixed(2) + ')'; c.beginPath(); c.arc(s.x + s.vx * k * 1.4, s.y + s.vy * k * 1.4 - k * 14, s.r * (1 + k * 2.2), 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(b.x, b.y + 12, K.len, K.wid - 2, b.ang, 0, 7); c.fill();
+  c.translate(b.x, b.y); c.rotate(b.ang); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (b.lt) {   // headlight beams
+    for (const [r, a] of [[330, 0.45], [210, 0.32]]) {
+      const g = c.createLinearGradient(160, 0, r, 0); g.addColorStop(0, 'rgba(255,246,170,' + a + ')'); g.addColorStop(1, 'rgba(255,246,170,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(160, -34); c.lineTo(r, -r * 0.34); c.lineTo(r, r * 0.34); c.lineTo(160, 34); c.closePath(); c.fill();
+    }
+  }
+  const im = busImg(b.cn || 'white');
+  c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -72, -168, 144, 336); c.restore();
+  // folding doors on the right: a dark doorway, and two leaves that swing out
+  for (let i = 0; i < 2; i++) {
+    const a = b.da[i]; if (a < 0.02) continue;
+    const x0 = K.doors[i] - 24;
+    c.fillStyle = '#1b1e24'; rr(c, x0, 37, 48, 13, 3); c.fill();
+    c.fillStyle = '#8fb4d8'; c.strokeStyle = dark; c.lineWidth = 1.6;
+    c.save(); c.translate(x0, 48); c.rotate(a * 1.5); rr(c, 0, -2, 23, 4, 2); c.fill(); c.stroke(); c.restore();
+    c.save(); c.translate(x0 + 48, 48); c.rotate(-a * 1.5); rr(c, -23, -2, 23, 4, 2); c.fill(); c.stroke(); c.restore();
+  }
+  if (b.lt) { c.fillStyle = 'rgba(255,248,190,.92)'; for (const sy of [-30, 30]) { c.beginPath(); c.arc(163, sy, 6, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.95)'; for (const sy of [-30, 30]) { c.beginPath(); c.arc(163, sy, 2.8, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,40,40,.9)'; for (const sy of [-33, 33]) { c.beginPath(); c.arc(-163, sy, 4, 0, 7); c.fill(); } }
+  if (b.brk) { c.fillStyle = 'rgba(255,40,40,1)'; rr(c, -167, -38, 5, 76, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.35)'; c.beginPath(); c.arc(-170, -30, 12, 0, 7); c.arc(-170, 30, 12, 0, 7); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[162, -39], [162, 39], [-162, -39], [-162, 39], [10, 49], [10, -49]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 10, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4, 0, 7); c.fill(); } }
+  // the exhaust pipe sticks out of the back left
+  c.fillStyle = '#2a2d33'; rr(c, -172, -34, 8, 8, 3); c.fill();
 }
 // ---- the Aeron Vantor supercar (nose along +x). Body picture: furniture/vantor/<colour>.svg (tools/gen_vantor.py); lifting doors, lights, engine cover, flames, skid marks and tyre smoke are live.
 const supImgs = new Map();

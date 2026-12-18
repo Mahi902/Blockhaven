@@ -485,7 +485,7 @@ export function boardKart(item, pick = -1) {
   for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
   let slot = -1;
   if (pick >= 0) slot = pick;
-  else if (!S.npcGuest && !kartTaken(item).has(0)) slot = 0;
+  else if (pick !== -2 && !S.npcGuest && !kartTaken(item).has(0)) slot = 0;   // -2 = a passenger seat, even with the driver's seat free (the bus)
   else {
     let best = Infinity;
     for (let i = 1; i < kartSpec(item).seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }

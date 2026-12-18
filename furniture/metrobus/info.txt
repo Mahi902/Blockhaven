@@ -1,0 +1,6 @@
+name=Urbanline Metrobus
+description=A big city bus: a driver and 14 passengers (nobody's head shows from above), folding doors, lights, hazards and a horn. Heavy and slow to turn, with diesel smoke out of the back.
+block=1
+function=Hop on
+npc=1
+kind=kart

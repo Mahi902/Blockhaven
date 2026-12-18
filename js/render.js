@@ -372,6 +372,7 @@ function drawRemoteTags(c) {
 }
 
 function drawPlayer(c, P = S.player, spr = sprites) {
+  if (P.seat && P.seat.kart) { const bi = W.byId('item', P.seat.kart); if (bi && bi.type === 'metrobus') return; }   // inside the bus: nobody's head shows from above
   if (P._sw && !P.swimming) Water.drawTrail(c, P);      // ripples fading after climbing out
   if (P.seat && P.seat.swim) { drawSwimmer(c, P, spr); return; }
   if (P.seat && P.seat.stand && (!P.seat.glide || P.seat.glide.t > 0.55)) { drawTopDownPerson(c, P.look, P.x, P.y, !!P.seat.scrub); return; }   // in the shower: seen from above, fully inside the stall
