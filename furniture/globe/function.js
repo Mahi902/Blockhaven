@@ -46,7 +46,8 @@ const field = (api, tag, props) => {
 };
 
 const PLACES = [["Japan", "Tokyo", "Asia"], ["Egypt", "Cairo", "Africa"], ["Bangladesh", "Dhaka", "Asia"], ["Iceland", "Reykjavik", "Europe"], ["Brazil", "Brasilia", "South America"], ["Canada", "Ottawa", "North America"], ["Australia", "Canberra", "Oceania"], ["Kenya", "Nairobi", "Africa"], ["Peru", "Lima", "South America"], ["Norway", "Oslo", "Europe"], ["India", "New Delhi", "Asia"], ["Mexico", "Mexico City", "North America"], ["Turkey", "Ankara", "Asia and Europe"], ["New Zealand", "Wellington", "Oceania"], ["Morocco", "Rabat", "Africa"], ["Chile", "Santiago", "South America"], ["Thailand", "Bangkok", "Asia"], ["Italy", "Rome", "Europe"], ["Argentina", "Buenos Aires", "South America"], ["Vietnam", "Hanoi", "Asia"]];
-export default api => {
+export default api => spin(api);
+function spin(api) {
   api.sound("click");
   api.lock(Object.assign({ ms: 1500, anim: "scrub" }, face(api)));
   setStage(api, 1);
@@ -56,6 +57,6 @@ export default api => {
     const p = PLACES[Math.floor(Math.random() * PLACES.length)];
     api.state.last = p; setStage(api, 0); api.sound("good");
     const { h } = api.ui;
-    api.modal({ title: p[0], subtitle: p[2], body: h("div", { class: "bh-list" }, [h("p", { class: "bh-text" }, "Capital: " + p[1])]), buttons: [{ label: "Spin again", kind: "green", onClick: () => { api.closeModal(); setTimeout(() => api.ride ? 0 : 0, 0); } }, { label: "Done", kind: "blue", onClick: () => api.closeModal() }] });
+    api.modal({ title: p[0], subtitle: p[2], body: h("div", { class: "bh-list" }, [h("p", { class: "bh-text" }, "Capital: " + p[1])]), buttons: [{ label: "Spin again", kind: "green", onClick: () => { api.closeModal(); spin(api); } }, { label: "Done", kind: "blue", onClick: () => api.closeModal() }] });
   });
-};
+}
