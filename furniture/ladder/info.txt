@@ -1,4 +1,4 @@
 name=Ladder
-description=Folds, unfolds, wobbles.
+description=Folds flat and stands open.
 block=1
 function=Use it
