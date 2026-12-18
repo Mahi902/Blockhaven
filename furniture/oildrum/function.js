@@ -40,6 +40,6 @@ export default api => {
   const lit = api.state.stage | 0;
   menu(api, "Oil Drum", lit ? "Burning." : "Cold.", [
     lit ? ["Put out the fire", "Cover the drum", () => { api.sound("switch"); api.state._t = Date.now(); delete api.state.stage; api.glow(null); api.save(); }] : ["Light a fire", "Burn scrap inside", () => { api.sound("good"); api.state._t = Date.now(); api.state.stage = 1; api.glow("#ffa64d", 3); api.save(); }],
-    ["Knock on the side", "Hear it ring", () => { api.sound("click"); api.state._t = Date.now(); api.save(); }],
+    lit ? ["Warm your hands", "Stand close and rub them", () => { api.sound("click"); api.lock({ ms: 3500, face: api.itemPos, anim: "scrub" }); }] : null,
   ]);
 };
