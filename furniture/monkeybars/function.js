@@ -37,9 +37,7 @@ const menu = (api, title, subtitle, rows) => {
 };
 
 export default api => {
-  menu(api, "Monkey Bars", "Overhead rungs to cross.", [
-    ["Swing across", "One rung at a time", () => { api.sound("good"); timed(api, 1, 4000); }],
-    ["Hang from the bars", "Let your arms stretch", () => { api.sound("click"); timed(api, 1, 6000); }],
-    api.state.stage ? ["Drop down", "Back to the ground", () => { api.sound("click"); timed(api, 0, 0); }] : null,
+  menu(api, "Monkey Bars", "Left and right move you along. Up or down drops you.", [
+    ["Grab the bars", "Cross hand over hand", () => { api.sound("click"); api.ride("hang", { from: 20 }); }],
   ]);
 };
