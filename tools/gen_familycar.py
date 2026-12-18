@@ -33,55 +33,41 @@ def poly(pts, fill, stroke=None, sw=1, op=None):
     return '<path d="M' + ' L'.join(f'{x} {y}' for x, y in pts) + f'Z" fill="{fill}"' + (f' stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round"' if stroke else '') + (f' opacity="{op}"' if op else '') + '/>'
 def rrp(x, y, w, h, r):
     return f'M{x + r} {y} H{x + w - r} Q{x + w} {y} {x + w} {y + r} V{y + h - r} Q{x + w} {y + h} {x + w - r} {y + h} H{x + r} Q{x} {y + h} {x} {y + h - r} V{y + r} Q{x} {y} {x + r} {y}Z'
+BODY = 'M92 -20 C92 -30 80 -33 66 -35 C48 -37 40 -39 28 -39 L-70 -39 C-84 -39 -92 -34 -93 -24 L-93 24 C-92 34 -84 39 -70 39 L28 39 C40 39 48 37 66 35 C80 33 92 30 92 20 Z'
 def car(col, puffs):
-    dark, glass, hi, low, o = '#14161a', '#1f3247', shade(col, .4), shade(col, -.3), []
-    # tyres (poking out past the body), with hub caps
-    for wx, wy in [(58, -42), (58, 42), (-58, -42), (-58, 42)]:
-        o.append(rect(wx - 17, wy - 7.5, 34, 15, 6, '#0f1013'))
-        o.append(line(''.join(f'M{wx + x} {wy - 5.5} L{wx + x} {wy + 5.5} ' for x in range(-13, 14, 6)), '#2c2f36', 1.5))
-        o.append(f'<circle cx="{wx}" cy="{wy + 7 if wy < 0 else wy - 7}" r="2.4" fill="#a9afb8"/>')
-    o.append(line('M58 -36 L58 36 M-58 -36 L-58 36', '#8b9099', 3))
-    # body shell with a dark outline, like the kart's
-    o.append(rect(-91, -39, 182, 78, 24, col, dark, 4)); o.append(rect(-91, -39, 182, 78, 24, 'none', '#00000040', 1.2))
-    o += [rect(-80, -36, 140, 4, 2, hi, op=.6), rect(-80, 32, 140, 4, 2, hi, op=.6)]
-    # bonnet: raised centre, scoop and vents
-    o.append(rect(44, -28, 42, 56, 12, hi, '#00000066', 1.6, .45)); o.append(rect(52, -9, 26, 18, 6, low, '#00000066', 1.2, .7))
-    o.append(line('M56 -4 L74 -4 M56 0 L74 0 M56 4 L74 4', '#00000070', 1.2))
-    o.append(line('M42 -33 Q40 0 42 33', '#00000066', 1.4))
-    # front: grille + headlight clusters + bumper
-    o.append(rect(88, -22, 5, 44, 2, '#1b1d22', dark, 1.4)); o.append(line('M90 -17 L90 17', '#4a505a', 1.2))
-    for sy in (-1, 1):
-        o.append(rect(81, 19 * sy - 6.5 if sy > 0 else -31.5, 10, 13, 4, '#e9edf2', dark, 1.6)); o.append(rect(84, (19 if sy > 0 else -31.5) + 3, 5, 7, 2.5, '#fff6b8'))
-        o.append(rect(86, (36 if sy > 0 else -40), 5, 4, 1.5, '#f2b03a'))
-    o.append(line('M95 -24 Q98 0 95 24', dark, 3.5))
-    # cabin floor and seats first, so the tinted roof lies over them
-    o.append(rect(-74, -30, 98, 60, 10, '#2b2f37'))
-    for i, (sx, sy) in enumerate(SEATS):
-        o += [rect(sx - 11, sy - 11.5, 22, 23, 6, '#15171b'), rect(sx - 8, sy - 8.5, 16, 17, 5, '#3a4352' if i == 0 else '#2a2e36'), rect(sx - 15, sy - 10.5, 6, 21, 3, '#15171b'), rect(sx - 14, sy - 4.5, 3, 9, 1.5, col)]
-    # windscreen and rear glass
-    o.append(poly([(24, -32), (42, -28), (42, 28), (24, 32)], glass, dark, 2)); o.append(poly([(28, -26), (33, -25), (33, 5), (28, 6)], '#ffffff', op=.14))
-    o.append(poly([(-76, -32), (-88, -27), (-88, 27), (-76, 32)], glass, dark, 2))
-    # roof: a body-coloured frame round a tinted panoramic glass roof (seats show through)
-    o.append(f'<path d="{rrp(-78, -34, 104, 68, 14)} {rrp(-70, -27, 88, 54, 9)}" fill="{col}" fill-rule="evenodd" stroke="{dark}" stroke-width="2.2"/>')
-    o.append(rect(-70, -27, 88, 54, 9, '#16263a', None, 1, .5)); o.append(poly([(-60, -25), (-48, -25), (-62, 25), (-74, 25)], '#ffffff', op=.1))
-    o.append(rect(-76, -33.5, 100, 4, 2, hi, op=.5)); o.append(rect(-76, 29.5, 100, 4, 2, hi, op=.5))
-    # roof rack
-    o.append(line('M-72 -31 L24 -31 M-72 31 L24 31', '#b9c0c9', 3.4)); o.append(line('M-72 -31 L24 -31 M-72 31 L24 31', '#6b7280', 1))
-    o.append(line('M-52 -33 L-52 33 M-16 -33 L-16 33 M14 -33 L14 33', '#9aa3ad', 2.6))
-    # steering wheel
-    o.append(f'<circle cx="29" cy="-19" r="6.5" fill="none" stroke="#101216" stroke-width="3"/>'); o.append(line('M29 -25.5 L29 -12.5 M22.5 -19 L35.5 -19', '#e8ecf2', 1))
-    # door seams and handles
-    for i, (sx, sy) in enumerate(SEATS):
+    dark, glass, hi, low, o = '#14161a', '#1b2c40', shade(col, .4), shade(col, -.3), []
+    roof = shade(col, .14)
+    # tyres only peek out from under the body, like a real car seen from above
+    for wx, wy in [(58, -40), (58, 40), (-58, -40), (-58, 40)]:
+        o.append(rect(wx - 17, wy - 6, 34, 12, 5, '#0f1013'))
+    o.append(f'<path d="{BODY}" fill="{col}" stroke="{dark}" stroke-width="4" stroke-linejoin="round"/>'); o.append(f'<path d="{BODY}" fill="none" stroke="#00000033" stroke-width="1.2"/>')
+    # bonnet: raised centre, crease lines, vents
+    o.append(f'<path d="M44 -26 Q70 -30 86 -17 L86 17 Q70 30 44 26 Z" fill="{hi}" opacity=".4" stroke="#00000055" stroke-width="1.4" stroke-linejoin="round"/>')
+    o.append(line('M48 -14 Q66 -15 80 -8 M48 14 Q66 15 80 8', '#00000066', 1.3)); o.append(rect(56, -5, 20, 10, 4, low, '#00000055', 1, .7))
+    # front: grille, slim LED headlights, bumper lip
+    o.append(rect(88, -15, 5, 30, 2.5, '#1b1d22', dark, 1.2)); o.append(line('M90.5 -11 L90.5 11', '#4a505a', 1))
+    for sg in (-1, 1):
+        o.append(poly([(79, sg * 33.5), (90, sg * 27), (92, sg * 21), (86, sg * 21), (78, sg * 28)], '#eef1f5', dark, 1.6)); o.append(poly([(83, sg * 29.5), (89, sg * 25.5), (89, sg * 23.5), (84, sg * 25)], '#fff6b8'))
+    # windscreen, rear glass
+    o.append(poly([(22, -32), (43, -27), (43, 27), (22, 32)], glass, dark, 2)); o.append(poly([(27, -27), (32, -26), (32, 4), (27, 5)], '#ffffff', op=.16))
+    o.append(poly([(-76, -31), (-89, -26), (-89, 26), (-76, 31)], glass, dark, 2)); o.append(poly([(-80, -24), (-84, -22), (-84, -4), (-80, -3)], '#ffffff', op=.13))
+    # roof, side windows with door pillars, sunroof, rails
+    o.append(rect(-76, -31, 100, 62, 12, roof, dark, 2.2)); o.append(rect(-72, -29, 92, 3.5, 1.7, hi, op=.55)); o.append(rect(-72, 25.5, 92, 3.5, 1.7, hi, op=.55))
+    for sg in (-1, 1):
+        o.append(rect(-72, sg * 33.5 - 2, 94, 4, 2, glass))
+    o.append(rect(-54, -19, 50, 38, 6, glass, dark, 1.6)); o.append(line('M-29 -19 L-29 19', '#0a1018', 1.6)); o.append(poly([(-50, -17), (-40, -17), (-48, 17), (-54, 17)], '#ffffff', op=.1))
+    o.append(line('M-72 -31 L20 -31 M-72 31 L20 31', '#b9c0c9', 2.4)); o.append(line('M-72 -31 L20 -31 M-72 31 L20 31', '#6b7280', .8))
+    for sx, sy in SEATS:
         sg = -1 if sy < 0 else 1
-        o.append(line(f'M{sx - 16} {sg * 33} L{sx - 16} {sg * 39}', '#00000099', 1.3)); o.append(rect(sx - 10, sg * 36.3 - 1.2, 9, 2.6, 1.3, '#d7dce3', '#00000066', .6))
+        o.append(line(f'M{sx - 16} {sg * 31} L{sx - 16} {sg * 38.5}', '#00000099', 1.3)); o.append(rect(sx - 10, sg * 37 - 1.1, 9, 2.2, 1.1, '#d7dce3', '#00000066', .5))
     # wing mirrors
     for sg in (-1, 1):
-        o.append(rect(31, sg * 45 - 3.5, 10, 7, 3, col, dark, 1.6)); o.append(rect(33, sg * 45 - 1.5, 6, 3, 1.5, '#9fc3e8'))
-    # rear: spoiler, tail lights, plate, exhaust
-    o.append(rect(-92, -30, 7, 60, 3, low, dark, 1.6)); o.append(rect(-91, -28, 2.5, 56, 1.2, hi, op=.5))
-    o += [rect(-96, -35, 5, 17, 2, '#c42525', dark, 1), rect(-96, 18, 5, 17, 2, '#c42525', dark, 1), rect(-97, -9, 4, 18, 1.5, '#f4f4f2', '#00000066', .8)]
-    o.append(line('M-95 12 L-102 12', '#b9bec7', 3.6))
-    if puffs: o += [f'<circle cx="{-105 - i * 3}" cy="{12 + (i % 2) * 3 - 1.5}" r="{2.6 + i * .5}" fill="#d2d2d7" opacity="{.5 - i * .1:.2f}"/>' for i in range(3)]
+        o.append(rect(29, sg * 45 - 3.5, 11, 7, 3, col, dark, 1.6)); o.append(rect(31, sg * 45 - 1.5, 7, 3, 1.5, '#9fc3e8'))
+    # rear: spoiler, wrap-round tail lights, plate, exhausts
+    o.append(rect(-92, -27, 6, 54, 3, low, dark, 1.5)); o.append(rect(-91, -25, 2.2, 50, 1.1, hi, op=.5))
+    for sg in (-1, 1): o.append(poly([(-94, sg * 33), (-86, sg * 36.5), (-86, sg * 28), (-94, sg * 23)], '#c42525', dark, 1.2))
+    o.append(rect(-97, -8, 4, 16, 1.5, '#f4f4f2', '#00000066', .8)); o.append(rect(-97, -36, 5, 2.4, 1, '#8b9099')); o.append(line('M-95 14 L-102 14', '#b9bec7', 3.4))
+    if puffs: o += [f'<circle cx="{-105 - i * 3}" cy="{14 + (i % 2) * 3 - 1.5}" r="{2.6 + i * .5}" fill="#d2d2d7" opacity="{.5 - i * .1:.2f}"/>' for i in range(3)]
     return '<g transform="translate(48 96) scale(.92) rotate(90)">' + ''.join(o) + '</g>'
 out = os.path.join(base, 'furniture', 'familycar'); os.makedirs(out, exist_ok=True)
 for name, hx in COLORS.items():
