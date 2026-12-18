@@ -39,7 +39,7 @@ const menu = (api, title, subtitle, rows) => {
 export default api => {
   const open = api.state.stage | 0;
   menu(api, "Ladder", open ? "Standing open." : "Folded flat.", [
+    open ? ["Climb", "Up and down with the arrow keys", () => { api.sound("click"); api.ride("climb", { x: 24, y: 40, max: 26 }); }] : null,
     open ? ["Fold it", "Lay it flat", () => { api.sound("switch"); api.state._t = Date.now(); delete api.state.stage; api.save(); }] : ["Open it", "Set it on its feet", () => { api.sound("click"); api.state._t = Date.now(); api.state.stage = 1; api.save(); }],
-    open ? ["Shake it", "Test that it is stable", () => { api.sound("click"); api.state._t = Date.now(); api.save(); }] : null,
   ]);
 };
