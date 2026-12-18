@@ -13,18 +13,33 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Seesaw
-const ACTS = [["Rock it", 1, "Up! Down! Up! Down!", "switch", "↕️", 7000], ["Get stuck at the top", 1, "Hey, let me down!", "click", "😅", 3000], ["Hop off", 0, "BUMP!", "click", "", 0]];
+
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
+  const { h, choice } = api.ui;
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
 
 export default api => {
-  const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Seesaw", subtitle: "Up, down, up, down.", body: h("div", { class: "bh-list" }, rows) });
+  menu(api, "Seesaw", "A plank balanced on a pivot.", [
+    api.inside ? null : ["Sit on an end", "Rock gently", () => { api.sound("click"); api.sit(); whileInside(api, 1); }],
+    ["Set it rocking", "Steady up and down", () => { api.sound("switch"); timed(api, 1, 8000); }],
+    ["Hold it still", "Level the plank", () => { api.sound("click"); timed(api, 0, 0); }],
+  ]);
 };

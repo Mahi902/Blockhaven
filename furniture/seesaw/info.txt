@@ -1,4 +1,4 @@
 name=Seesaw
-description=Up, down, up, down.
+description=Balance it with a friend.
 block=2
 function=Play
