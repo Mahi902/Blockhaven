@@ -1,4 +1,4 @@
 name=Swing Set
-description=Pump your legs and fly.
+description=Sit on a swing and pump your legs.
 block=6
 function=Swing
