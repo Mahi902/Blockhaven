@@ -12,34 +12,5 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
-// Lawn Mower
-
-const timed = (api, stage, ms, glow) => {
-  const t = api.state._t = Date.now();
-  if (stage) api.state.stage = stage; else delete api.state.stage;
-  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
-  api.save();
-  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-};
-const whileInside = (api, stage) => {
-  const t = api.state._t = Date.now();
-  api.state.stage = stage; api.save();
-  const tick = () => {
-    if (!api.exists()) return;
-    if (api.inside) return api.after(400, tick);
-    if (api.state._t === t) { delete api.state.stage; api.save(); }
-  };
-  api.after(1500, tick);
-};
-const menu = (api, title, subtitle, rows) => {
-  const { h, choice } = api.ui;
-  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
-};
-
-export default api => {
-  const on = api.state.stage | 0;
-  menu(api, "Lawn Mower", on ? "Engine running." : "Engine off.", [
-    on ? ["Stop the engine", "Let the blade wind down", () => { api.sound("click"); timed(api, 0, 0); }] : ["Start the engine", "Pull the cord", () => { api.sound("switch"); api.lock({ ms: 1200, face: api.itemPos, anim: "scrub" }); timed(api, 1, 12000); }],
-    ["Push it along", "Walk behind it", () => { api.sound("switch"); api.run(1); timed(api, 1, 12000); }],
-  ]);
-};
+// Lawn Mower: you walk behind it. Arrow keys or WASD steer, E or a tap lets go. It stays where you leave it.
+export default api => { api.drive(); };

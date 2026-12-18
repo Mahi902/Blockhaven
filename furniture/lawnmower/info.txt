@@ -1,4 +1,6 @@
 name=Lawn Mower
-description=Start it and push it along.
+description=Start it and push it around the yard.
 block=1
 function=Mow
+npc=1
+kind=mower
