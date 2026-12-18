@@ -1,4 +1,4 @@
 name=Slide
-description=Climb the ladder, ride it down.
+description=Climb the steps and ride the chute.
 block=4
 function=Slide down

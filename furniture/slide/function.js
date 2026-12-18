@@ -37,9 +37,7 @@ const menu = (api, title, subtitle, rows) => {
 };
 
 export default api => {
-  menu(api, "Slide", "Ladder up, slope down.", [
-    ["Ride down sitting", "A quick trip", () => { api.sound("good"); timed(api, 1, 2600); }],
-    ["Ride down on your belly", "Head first", () => { api.sound("switch"); timed(api, 1, 3200); }],
-    api.state.stage ? ["Clear the slide", "Wait for the next rider", () => { api.sound("click"); timed(api, 0, 0); }] : null,
+  menu(api, "Slide", "Up the steps, down the chute.", [
+    ["Climb up and slide down", "Take a ride", () => { api.sound("click"); api.ride("slide", { x: 21, y: 90 }); }],
   ]);
 };
