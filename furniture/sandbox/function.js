@@ -13,18 +13,36 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Sandbox
-const ACTS = [["Dig a hole", 1, "To the other side of the world!", "click", "🕳️", 0], ["Build a sandcastle", 2, "A castle fit for a crab king.", "good", "🏰", 0], ["Smooth it all out", 0, "Clean slate.", "click", "", 0]];
 
-export default api => {
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
   const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
+
+const MODES = [["Dig a hole", "Shovel into the sand", 1, "click"], ["Build a sandcastle", "Pack it with the bucket", 2, "good"], ["Smooth the sand", "Rake it flat", 0, "click"]];
+export default api => {
+  const cur = api.state.stage | 0;
+  menu(api, "Sandbox", "Currently: " + ["smooth sand", "a dug hole", "a sandcastle"][cur] + ".", MODES.filter(m => m[2] !== cur).map(([label, hint, stage, snd]) => [label, hint, () => {
+    api.sound(snd);
+    api.state._t = Date.now();
     if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
     api.save();
-  }));
-  api.modal({ title: "Sandbox", subtitle: "Dig it, pat it, build it.", body: h("div", { class: "bh-list" }, rows) });
+  }]));
 };
