@@ -1,4 +1,4 @@
 name=Paper Shredder
-description=Makes problems disappear.
+description=Write a note, shred it, empty the bin.
 block=1
 function=Shred

@@ -1,4 +1,4 @@
 name=Desk Phone
-description=Ring ring.
+description=Dial a number and listen to it ring.
 block=1
 function=Pick up

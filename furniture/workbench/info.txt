@@ -1,4 +1,4 @@
 name=Workbench
-description=Make something with your hands.
+description=Saw boards, then assemble a birdhouse.
 block=1
 function=Build

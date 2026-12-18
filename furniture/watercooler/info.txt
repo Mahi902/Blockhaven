@@ -1,4 +1,4 @@
 name=Water Cooler
-description=Fresh water and office gossip.
+description=Drink a cup. Swap the bottle when it is empty.
 block=1
 function=Get water

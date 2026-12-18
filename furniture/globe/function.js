@@ -13,19 +13,49 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Globe
-const ACTS = [["Spin the globe", 1, "SPIN", "click", "🌍", 0]];
-const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
 
-export default api => {
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
   const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line === "SPIN" ? PLACES[Math.floor(Math.random() * PLACES.length)] : line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Globe", subtitle: "Spin it and pick a place.", body: h("div", { class: "bh-list" }, rows) });
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
+
+const face = api => ({ face: api.itemPos });
+const setStage = (api, stage) => { api.state._t = Date.now(); if (stage) api.state.stage = stage; else delete api.state.stage; api.save(); };
+const field = (api, tag, props) => {
+  const el = api.ui.h(tag, Object.assign({ style: "width:100%;box-sizing:border-box;padding:10px;font:600 15px sans-serif;border:3px solid #0f172a;border-radius:12px;margin-bottom:8px;" }, props));
+  el.addEventListener("keydown", e => e.stopPropagation());
+  el.addEventListener("keyup", e => e.stopPropagation());
+  return el;
+};
+
+const PLACES = [["Japan", "Tokyo", "Asia"], ["Egypt", "Cairo", "Africa"], ["Bangladesh", "Dhaka", "Asia"], ["Iceland", "Reykjavik", "Europe"], ["Brazil", "Brasilia", "South America"], ["Canada", "Ottawa", "North America"], ["Australia", "Canberra", "Oceania"], ["Kenya", "Nairobi", "Africa"], ["Peru", "Lima", "South America"], ["Norway", "Oslo", "Europe"], ["India", "New Delhi", "Asia"], ["Mexico", "Mexico City", "North America"], ["Turkey", "Ankara", "Asia and Europe"], ["New Zealand", "Wellington", "Oceania"], ["Morocco", "Rabat", "Africa"], ["Chile", "Santiago", "South America"], ["Thailand", "Bangkok", "Asia"], ["Italy", "Rome", "Europe"], ["Argentina", "Buenos Aires", "South America"], ["Vietnam", "Hanoi", "Asia"]];
+export default api => {
+  api.sound("click");
+  api.lock(Object.assign({ ms: 1500, anim: "scrub" }, face(api)));
+  setStage(api, 1);
+  api.after(750, () => { if (api.exists()) setStage(api, 2); });
+  api.after(1500, () => {
+    if (!api.exists()) return;
+    const p = PLACES[Math.floor(Math.random() * PLACES.length)];
+    api.state.last = p; setStage(api, 0); api.sound("good");
+    const { h } = api.ui;
+    api.modal({ title: p[0], subtitle: p[2], body: h("div", { class: "bh-list" }, [h("p", { class: "bh-text" }, "Capital: " + p[1])]), buttons: [{ label: "Spin again", kind: "green", onClick: () => { api.closeModal(); setTimeout(() => api.ride ? 0 : 0, 0); } }, { label: "Done", kind: "blue", onClick: () => api.closeModal() }] });
+  });
 };

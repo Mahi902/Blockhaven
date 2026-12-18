@@ -1,4 +1,4 @@
 name=Toolbox
-description=Every tool except the one you need.
+description=Open it and see what is inside.
 block=1
 function=Open it

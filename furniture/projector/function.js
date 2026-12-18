@@ -13,19 +13,54 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Projector
-const ACTS = [["Quarterly report", 1, "As you can see on slide 47...", "switch", "📊", 0], ["Holiday photos", 1, "Me at the beach. Again me.", "switch", "🏖️", 0], ["Turn off", 0, "Meeting adjourned!", "switch", "", 0]];
-const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
 
-export default api => {
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
   const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line === "SPIN" ? PLACES[Math.floor(Math.random() * PLACES.length)] : line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Projector", subtitle: "Slideshows on demand.", body: h("div", { class: "bh-list" }, rows) });
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
+
+const face = api => ({ face: api.itemPos });
+const setStage = (api, stage) => { api.state._t = Date.now(); if (stage) api.state.stage = stage; else delete api.state.stage; api.save(); };
+const field = (api, tag, props) => {
+  const el = api.ui.h(tag, Object.assign({ style: "width:100%;box-sizing:border-box;padding:10px;font:600 15px sans-serif;border:3px solid #0f172a;border-radius:12px;margin-bottom:8px;" }, props));
+  el.addEventListener("keydown", e => e.stopPropagation());
+  el.addEventListener("keyup", e => e.stopPropagation());
+  return el;
+};
+
+const DEFAULT = ["Welcome", "Add your own slides with the box below"];
+export default api => {
+  const { h } = api.ui, st = api.state;
+  const slides = st.slides || (st.slides = DEFAULT.slice());
+  let i = Math.min(st.cur | 0, slides.length - 1);
+  const draw = () => {
+    const box = field(api, "textarea", { rows: 4, maxlength: 160, placeholder: "Slide text" }); box.value = slides[i];
+    box.addEventListener("input", () => { slides[i] = box.value; api.save(); });
+    api.modal({ title: "Slide " + (i + 1) + " of " + slides.length, subtitle: st.stage ? "Projecting" : "Lamp off", body: h("div", {}, [box]), buttons: [
+      i > 0 && { label: "Previous", kind: "blue", onClick: () => { api.closeModal(); i--; st.cur = i; draw(); } },
+      i < slides.length - 1 && { label: "Next", kind: "blue", onClick: () => { api.closeModal(); i++; st.cur = i; draw(); } },
+      { label: "Add a slide", kind: "green", onClick: () => { api.closeModal(); slides.push(""); i = slides.length - 1; st.cur = i; draw(); } },
+      slides.length > 1 && { label: "Delete slide", kind: "blue", onClick: () => { api.closeModal(); slides.splice(i, 1); i = Math.max(0, i - 1); st.cur = i; draw(); } },
+      st.stage ? { label: "Lamp off", kind: "blue", onClick: () => { api.closeModal(); api.sound("switch"); setStage(api, 0); api.glow(null); } } : { label: "Lamp on", kind: "green", onClick: () => { api.closeModal(); api.sound("switch"); setStage(api, 1); api.glow("#cfe8ff", 3); } },
+    ].filter(Boolean) });
+  };
+  if (!st.stage) { api.sound("switch"); setStage(api, 1); api.glow("#cfe8ff", 3); }
+  draw();
 };

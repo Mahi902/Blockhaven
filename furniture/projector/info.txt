@@ -1,4 +1,4 @@
 name=Projector
-description=Slideshows on demand.
+description=Run a slideshow with your own slides.
 block=1
 function=Present

@@ -13,19 +13,50 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
 // Server Rack
-const ACTS = [["Run a diagnostic", 1, "All systems green-ish.", "good", "🖥️", 0], ["Turn it off", 2, "Uh oh. Who needed that?", "switch", "⚠️", 0], ["Turn it on again", 0, "Fixed!", "good", "✅", 0]];
-const PLACES = ["Tokyo! Ramen time.", "Cairo! Pyramids ahead.", "Dhaka! Rickshaws and biryani.", "Iceland! Brr.", "Brazil! Samba!", "The middle of the ocean. Oops."];
 
-export default api => {
+const timed = (api, stage, ms, glow) => {
+  const t = api.state._t = Date.now();
+  if (stage) api.state.stage = stage; else delete api.state.stage;
+  if (glow) api.glow(glow[0], glow[1], { ms, temp: true });
+  api.save();
+  if (stage && ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
+};
+const whileInside = (api, stage) => {
+  const t = api.state._t = Date.now();
+  api.state.stage = stage; api.save();
+  const tick = () => {
+    if (!api.exists()) return;
+    if (api.inside) return api.after(400, tick);
+    if (api.state._t === t) { delete api.state.stage; api.save(); }
+  };
+  api.after(1500, tick);
+};
+const menu = (api, title, subtitle, rows) => {
   const { h, choice } = api.ui;
-  const rows = ACTS.map(([label, stage, line, snd, emoji, ms]) => choice(label, "Do it", () => {
-    api.closeModal(); api.sound(snd);
-    const t = api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.say(line === "SPIN" ? PLACES[Math.floor(Math.random() * PLACES.length)] : line);
-    api.badge(emoji || null, { temp: true, ms: 2500 });
-    if (ms) api.after(ms, () => { if (api.exists() && api.state._t === t) { delete api.state.stage; api.save(); } });
-    api.save();
-  }));
-  api.modal({ title: "Server Rack", subtitle: "Blinking lights mean it works. Probably.", body: h("div", { class: "bh-list" }, rows) });
+  api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
+};
+
+const face = api => ({ face: api.itemPos });
+const setStage = (api, stage) => { api.state._t = Date.now(); if (stage) api.state.stage = stage; else delete api.state.stage; api.save(); };
+const field = (api, tag, props) => {
+  const el = api.ui.h(tag, Object.assign({ style: "width:100%;box-sizing:border-box;padding:10px;font:600 15px sans-serif;border:3px solid #0f172a;border-radius:12px;margin-bottom:8px;" }, props));
+  el.addEventListener("keydown", e => e.stopPropagation());
+  el.addEventListener("keyup", e => e.stopPropagation());
+  return el;
+};
+
+const UNITS = ["web-01", "web-02", "db-01", "cache-01", "queue-01", "backup-01"];
+export default api => {
+  const st = api.state, { h } = api.ui, off = (st.stage | 0) === 2;
+  if (!st.since) st.since = Date.now();
+  const up = off ? "offline" : api.fmtTime(Date.now() - st.since);
+  const rows = UNITS.map((u, i) => h("p", { class: "bh-text" }, u + ": " + (off ? "offline" : "online, load " + (12 + ((Date.now() / 6000 + i * 7) % 40 | 0)) + "%")));
+  const buttons = [];
+  if (off) buttons.push({ label: "Power on", kind: "green", onClick: () => { api.closeModal(); api.sound("switch"); st.since = Date.now(); setStage(api, 0); api.glow("#6cff9a", 2); } });
+  else {
+    buttons.push({ label: "Run diagnostic", kind: "green", onClick: () => { api.closeModal(); api.sound("good"); api.lock(Object.assign({ ms: 1500 }, face(api))); timed(api, 1, 3500, ["#6cff9a", 2]); } });
+    buttons.push({ label: "Reboot", kind: "blue", onClick: () => { api.closeModal(); api.sound("switch"); api.lock(Object.assign({ ms: 1200 }, face(api))); setStage(api, 2); api.after(3500, () => { if (api.exists()) { st.since = Date.now(); setStage(api, 0); api.sound("good"); } }); } });
+    buttons.push({ label: "Power off", kind: "blue", onClick: () => { api.closeModal(); api.sound("switch"); setStage(api, 2); api.glow(null); } });
+  }
+  api.modal({ title: "Server Rack", subtitle: "Uptime: " + up, body: h("div", { class: "bh-list" }, rows), buttons });
 };
