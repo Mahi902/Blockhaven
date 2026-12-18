@@ -15,10 +15,10 @@
 import { TILE } from './config.js';
 import { S, screenToWorld } from './state.js';
 import * as W from './world.js';
-import { catalog } from './catalog.js';
+import { catalog, isLive } from './catalog.js';
 import { walkTo, walkToAndUse, leaveSeatNow, say, honk } from './player.js';
 import { initKartHud } from './karthud.js';
-import { carToggle, carFlags } from './npcx.js';
+import { carToggle, carFlags, kindOf, xDist } from './npcx.js';
 import * as WW from './world.js';
 import { pressAction } from './actions.js';
 import { interactWith } from './api.js';
@@ -94,7 +94,7 @@ function onKeyDown(e) {
   if (key === 'b') { handlers.toggleBuild && handlers.toggleBuild(); return; }
   if (S.mode === 'play') {
     if (key === 'h') { if (!e.repeat) honk(); return; }   // go-kart driver: beep
-    if (key === 'l') { const q = S.player.seat, it = q && q.kart ? WW.byId('item', q.id) : null; if (it && carFlags(it).car && !e.repeat) carToggle(it, 'lights'); return; }   // family car: headlights
+    if (key === 'l') { const q = S.player.seat, it = q && q.kart ? WW.byId('item', q.id) : null; if (it && carFlags(it).car && (!carFlags(it).bus || q.slot === 0) && !e.repeat) carToggle(it, 'lights'); return; }   // family car: headlights
     if (key === 'e' || key === ' ') { e.preventDefault(); if (!e.repeat) pressAction(); }
   } else {
     if (key === 'r') B.rotateCurrent();
@@ -154,7 +154,9 @@ function playClick(wp) {
   if (S.player.seat && S.settings.clickMove) leaveSeatNow();
   const cx = Math.floor(wp.x / TILE), cy = Math.floor(wp.y / TILE);
   const e = W.edgeAtPx(wp.x, wp.y, 10);
-  const it = W.itemAtCell(cx, cy);
+  let it = W.itemAtCell(cx, cy);
+  if (it && isLive(it)) it = null;   // a vehicle's dock is just where it spawned: clicking the empty spot does nothing special
+  for (const n of W.npcItems()) if (kindOf(n) === 'kart' && xDist(n, wp.x, wp.y) < 4) { it = n; break; }   // click the vehicle itself, wherever it is parked
   const hit = e && catalog.get(e.type).hasFunction ? { kind: 'edge', obj: e } : (it && catalog.get(it.type).hasFunction ? { kind: 'item', obj: it } : null);
   if (!S.settings.clickMove) {          // click-to-move is off: only use what is already within reach
     if (hit && S.nearbyAll.some(n => n.obj === hit.obj)) interactWith(hit.kind, hit.obj);

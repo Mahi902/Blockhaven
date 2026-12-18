@@ -116,6 +116,7 @@ export function kartHorn(it) {
 function carSave(it, b) { const st = it.state || (it.state = {}); st.dr = b.dr; st.lt = b.lt; st.hz = b.hz; st.tr = b.tr; W.touch(); }
 export function carToggle(it, what, slot = 0) {
   const b = xOf(it); if (!b.car) return false;
+  if (b.bus && what !== 'trunk' && !(S.player.seat && S.player.seat.kart === it.id && S.player.seat.slot === 0)) return false;   // bus: only the driver works the doors and lights
   if (what === 'door') b.dr = b.bus ? (b.dr ? 0 : 3) : b.dr ^ (1 << slot); else if (what === 'lights') { b.lt = b.lt ? 0 : 1; sound('click'); } else if (what === 'hazard') { b.hz = b.hz ? 0 : 1; sound('click'); } else if (what === 'trunk') b.tr = b.tr ? 0 : 1;
   if (what === 'door' || what === 'trunk') sound('switch');
   carSave(it, b); return true;

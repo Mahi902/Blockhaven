@@ -25,7 +25,7 @@ import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
-import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, kartSpec } from './npcx.js';
+import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, kartSpec, xDist } from './npcx.js';
 import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
@@ -871,6 +871,10 @@ export function walkTo(px, py) {
 
 /** Click a functional piece: walk next to it, then use it. */
 export function walkToAndUse(kind, obj) {
+  if (kind === 'item' && isLive(obj) && kindOf(obj) === 'kart') {   // a vehicle: go to where it stands now, not to its dock
+    if (xDist(obj, S.player.x, S.player.y) < 46) { if (hooks.interact) hooks.interact(kind, obj); return true; }
+    const b = xOf(obj); walkTo(b.x, b.y); if (S.path) S.pendingInteract = { kind, id: obj.id }; return true;
+  }
   const goals = [];
   if (kind === 'item') {
     const f = W.footprint(obj);

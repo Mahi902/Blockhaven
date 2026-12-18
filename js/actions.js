@@ -38,9 +38,9 @@ export function updateActions() {
     if (P.seat) {
       A.push({ label: seatText(P.seat), run: () => leaveSeatNow() });
       const ride = P.seat.kart ? W.byId('item', P.seat.id) : null, cf = ride ? carFlags(ride) : null;
-      if (cf && cf.bus) A.push({ label: cf.dr ? 'Close the doors' : 'Open the doors', run: () => carToggle(ride, 'door', 0) });
+      if (cf && cf.bus) { if (P.seat.slot === 0) A.push({ label: cf.dr ? 'Close the doors' : 'Open the doors', run: () => carToggle(ride, 'door', 0) }); }
       else if (cf && cf.car) A.push({ label: (cf.dr >> P.seat.slot & 1) ? (cf.sc ? 'Lower my door' : 'Close my door') : (cf.sc ? 'Lift my door' : 'Open my door'), run: () => carToggle(ride, 'door', P.seat.slot) });
-      if (cf && cf.car && P.seat.slot > 0) A.push({ label: cf.lt ? 'Headlights off' : 'Headlights on', key: 'L', run: () => carToggle(ride, 'lights') });   // everybody can open the door beside them
+      if (cf && cf.car && !cf.bus && P.seat.slot > 0) A.push({ label: cf.lt ? 'Headlights off' : 'Headlights on', key: 'L', run: () => carToggle(ride, 'lights') });   // everybody can open the door beside them
       const it = P.seat.kart && P.seat.slot === 0 ? ride : null;   // driver: Beep / Boost / Brake sit in the same stack (held, not tapped)
       if (it) {
         const st = kartStatus(it), wait = Math.ceil(st.hcd);
@@ -54,7 +54,7 @@ export function updateActions() {
       for (const e of S.nearbyAll.slice(0, room)) {
         if (e.obj && kindOf(e.obj) === 'kart') {   // a kart lists every seat, so you can pick one
           const taken = kartTaken(e.obj);
-          if (carFlags(e.obj).bus) { A.push({ label: carFlags(e.obj).dr ? 'Close the doors' : 'Open the doors', target: e, run: () => carToggle(e.obj, 'door', 0) }, { label: 'Drive the bus', off: taken.has(0), target: e, run: () => boardKart(e.obj, 0) }, { label: 'Take a seat', off: taken.size >= kartSpec(e.obj).seats.length, target: e, run: () => boardKart(e.obj, -2) }); continue; }
+          if (carFlags(e.obj).bus) { A.push({ label: 'Drive the bus', off: taken.has(0), target: e, run: () => boardKart(e.obj, 0) }, { label: 'Take a seat', off: taken.size >= kartSpec(e.obj).seats.length, target: e, run: () => boardKart(e.obj, -2) }); continue; }
           if (carFlags(e.obj).car) A.push({ label: carFlags(e.obj).sc ? (carFlags(e.obj).tr ? 'Close engine cover' : 'Lift engine cover') : carFlags(e.obj).tr ? 'Close trunk' : 'Open trunk', target: e, run: () => carToggle(e.obj, 'trunk') });
           (carFlags(e.obj).sc ? ['Drive (left seat)', 'Passenger seat'] : carFlags(e.obj).car ? ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat'] : ['Drive']).forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
         } else A.push({ label: e.def.tip, target: e, run: () => interactWith(e.kind, e.obj) });
