@@ -1,4 +1,6 @@
 name=Go-Kart
-description=Sit in and rev the engine.
+description=A single-seat kart. Sit in and drive it around.
 block=1
-function=Start it
+function=Drive
+npc=1
+kind=kart
