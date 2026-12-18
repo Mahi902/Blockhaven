@@ -18,6 +18,8 @@ import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { walkTo, walkToAndUse, leaveSeatNow, say, honk } from './player.js';
 import { initKartHud } from './karthud.js';
+import { carToggle, carFlags } from './npcx.js';
+import * as WW from './world.js';
 import { pressAction } from './actions.js';
 import { interactWith } from './api.js';
 import * as B from './build.js';
@@ -92,6 +94,7 @@ function onKeyDown(e) {
   if (key === 'b') { handlers.toggleBuild && handlers.toggleBuild(); return; }
   if (S.mode === 'play') {
     if (key === 'h') { if (!e.repeat) honk(); return; }   // go-kart driver: beep
+    if (key === 'l') { const q = S.player.seat, it = q && q.kart ? WW.byId('item', q.id) : null; if (it && carFlags(it).car && !e.repeat) carToggle(it, 'lights'); return; }   // family car: headlights
     if (key === 'e' || key === ' ') { e.preventDefault(); if (!e.repeat) pressAction(); }
   } else {
     if (key === 'r') B.rotateCurrent();

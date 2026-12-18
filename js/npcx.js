@@ -36,7 +36,7 @@ export const KART = {
 // Family Car: an SUV, 2 tiles wide and 4 long, six seats with a door beside each, a tailgate, lights and a roof rack.
 export const CAR = {
   car: true, base: 440, boost: 1.25, brake: 0.55, boostSecs: 4, rechargeSecs: 7, horn: 3, acc: 520,
-  len: 92, wid: 46, R: 36,
+  len: 86, wid: 44, R: 34,
   seats: [[12, -19], [12, 19], [-22, -19], [-22, 19], [-56, -19], [-56, 19]],   // [0] is the driver
 };
 KART.acc = 640;
@@ -228,7 +228,7 @@ export function xApi(it) {
 // ---- drawing
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
-  const b = xOf(it), col = hexOf(it), k = b.kind;
+  const b = xOf(it), col = hexOf(it), k = b.kind; b.cn = it.color;
   c.save();
   if (k === 'kart') { if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
@@ -346,72 +346,52 @@ function drawKart(c, b, col) {
     c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-72, 15); c.lineTo(-72 - f * 0.55, 17); c.lineTo(-72, 19); c.closePath(); c.fill();
   } else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-76 - Math.random() * 5, 17 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
-// ---- the family car (an SUV), seen from above (nose along +x). Mirrors tools/gen_familycar.py, which draws its picture.
+// ---- the family car (an SUV), seen from above (nose along +x). The body is the baked picture furniture/familycar/<colour>.svg
+// (made by tools/gen_familycar.py); doors, lights, trunk and flames are drawn live on top of it.
+const carImgs = new Map();
+function carImg(name) {
+  let im = carImgs.get(name);
+  if (!im) { im = new Image(); im.src = 'furniture/familycar/' + encodeURIComponent(name) + '.svg'; carImgs.set(name, im); }
+  return im;
+}
 function drawCar(c, b, col) {
-  const K = CAR, dark = '#14161a', glass = '#25384c', hi = shade(col, 0.35), low = shade(col, -0.28);
+  const K = CAR, dark = '#14161a', glass = '#1f3247', low = shade(col, -0.3);
   const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (b.t0 || now)) / 1000)); b.t0 = now;
   b.da = b.da || [0, 0, 0, 0, 0, 0];
   for (let i = 0; i < 6; i++) b.da[i] += (((b.dr >> i) & 1) - b.da[i]) * Math.min(1, dt * 7);
   b.tra = (b.tra || 0) + ((b.tr ? 1 : 0) - (b.tra || 0)) * Math.min(1, dt * 6);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(b.x, b.y + 10, K.len, K.wid - 2, b.ang, 0, 7); c.fill();
   c.translate(b.x, b.y); c.rotate(b.ang); c.lineJoin = 'round'; c.lineCap = 'round';
-  if (b.lt) {   // headlight beams
-    const g = c.createLinearGradient(88, 0, 250, 0); g.addColorStop(0, 'rgba(255,244,170,.55)'); g.addColorStop(1, 'rgba(255,244,170,0)');
-    c.fillStyle = g; c.beginPath(); c.moveTo(86, -30); c.lineTo(250, -90); c.lineTo(250, 90); c.lineTo(86, 30); c.closePath(); c.fill();
+  if (b.lt) {   // headlight beams: two wide cones with a bright core
+    for (const [r, a] of [[260, 0.5], [170, 0.35]]) {
+      const g = c.createLinearGradient(80, 0, r, 0); g.addColorStop(0, 'rgba(255,246,170,' + a + ')'); g.addColorStop(1, 'rgba(255,246,170,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(78, -28); c.lineTo(r, -r * 0.42); c.lineTo(r, r * 0.42); c.lineTo(78, 28); c.closePath(); c.fill();
+    }
   }
-  if (b.tra > 0.02) { c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -90 - 32 * b.tra, -33, 32 * b.tra + 4, 66, 7); c.fill(); c.stroke(); c.fillStyle = glass; rr(c, -88 - 28 * b.tra, -27, 24 * b.tra, 54, 5); c.fill(); }
-  // tyres
-  const roll = ((b.spin % 6) + 6) % 6;
-  for (const [wx, wy] of [[58, -41], [58, 41], [-58, -41], [-58, 41]]) {
-    c.fillStyle = '#0f1013'; rr(c, wx - 16, wy - 6.5, 32, 13, 5); c.fill();
-    c.strokeStyle = '#2c2f36'; c.lineWidth = 1.4; c.beginPath();
-    for (let x = -14 + roll; x < 14; x += 6) { c.moveTo(wx + x, wy - 5); c.lineTo(wx + x, wy + 5); }
-    c.stroke();
+  const im = carImg(b.cn || 'red');
+  c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -96, 96, 192); c.restore();
+  c.scale(0.92, 0.92);
+  if (b.lt) { c.fillStyle = 'rgba(255,248,190,.9)'; for (const sy of [-25, 25]) { c.beginPath(); c.arc(90, sy, 7, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.95)'; for (const sy of [-25, 25]) { c.beginPath(); c.arc(90, sy, 3.5, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,60,60,.5)'; rr(c, -99, -36, 7, 19, 3); c.fill(); rr(c, -99, 17, 7, 19, 3); c.fill(); }
+  if (b.brk) { c.fillStyle = 'rgba(255,50,50,.85)'; rr(c, -97, -36, 6, 18, 2); c.fill(); rr(c, -97, 18, 6, 18, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; c.beginPath(); c.arc(-102, -26, 11, 0, 7); c.arc(-102, 26, 11, 0, 7); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[92, -38], [92, 38], [-98, -36], [-98, 36]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
+  // open tailgate: cargo floor with luggage, and the lifted hatch behind the car
+  if (b.tra > 0.02) {
+    c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.8; rr(c, -99 - 34 * b.tra, -31, 34 * b.tra + 6, 62, 7); c.fill(); c.stroke();
+    c.fillStyle = glass; rr(c, -96 - 30 * b.tra, -25, 26 * b.tra, 50, 5); c.fill();
+    if (b.tra > 0.3) { c.fillStyle = '#2b2f36'; rr(c, -90, -28, 16, 56, 4); c.fill(); c.fillStyle = '#b4572b'; rr(c, -88, -23, 12, 20, 3); c.fill(); c.fillStyle = '#3a6ea5'; rr(c, -88, 3, 12, 18, 3); c.fill(); }
   }
-  // body
-  c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 2.2; rr(c, -90, -38, 180, 76, 24); c.fill(); c.stroke();
-  c.fillStyle = hi; c.globalAlpha = 0.4; rr(c, 44, -27, 40, 54, 14); c.fill(); c.globalAlpha = 1;
-  c.strokeStyle = low; c.lineWidth = 1.2; c.beginPath(); c.moveTo(42, -30); c.lineTo(42, 30); c.stroke();
-  // cargo floor (seen when the tailgate is up) and luggage
-  if (b.tra > 0.3) { c.fillStyle = '#2b2f36'; rr(c, -88, -30, 20, 60, 4); c.fill(); c.fillStyle = '#b4572b'; rr(c, -86, -24, 14, 22, 3); c.fill(); c.fillStyle = '#3a6ea5'; rr(c, -86, 4, 14, 18, 3); c.fill(); }
-  // door seams
-  c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1; c.beginPath();
-  for (let i = 0; i < 6; i++) { const [sx, sy] = K.seats[i], s = sy < 0 ? -1 : 1; c.moveTo(sx - 15, s * 31); c.lineTo(sx - 15, s * 38); }
-  c.stroke();
-  // seats
-  for (let i = 0; i < 6; i++) {
-    const [sx, sy] = K.seats[i];
-    c.fillStyle = '#15171b'; rr(c, sx - 11, sy - 11, 22, 22, 6); c.fill();
-    c.fillStyle = i === 0 ? '#3a4352' : '#2f343d'; rr(c, sx - 8, sy - 8, 16, 16, 5); c.fill();
-    c.fillStyle = '#15171b'; rr(c, sx - 15, sy - 10, 5, 20, 2.5); c.fill();
-  }
-  // windscreen and tinted roof with sunroof and roof rack
-  c.fillStyle = glass; c.strokeStyle = dark; c.lineWidth = 1.4; c.beginPath(); c.moveTo(26, -31); c.lineTo(41, -28); c.lineTo(41, 28); c.lineTo(26, 31); c.closePath(); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(-75, -31); c.lineTo(-87, -27); c.lineTo(-87, 27); c.lineTo(-75, 31); c.closePath(); c.fill(); c.stroke();
-  c.globalAlpha = 0.58; c.fillStyle = hi; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -75, -33, 101, 66, 14); c.fill(); c.stroke(); c.globalAlpha = 1;
-  c.fillStyle = 'rgba(37,56,76,.75)'; rr(c, -34, -20, 44, 40, 7); c.fill();
-  c.strokeStyle = '#aab3bd'; c.lineWidth = 3; c.beginPath(); c.moveTo(-68, -29); c.lineTo(20, -29); c.moveTo(-68, 29); c.lineTo(20, 29); c.stroke();
-  c.lineWidth = 2.4; c.beginPath(); c.moveTo(-50, -31); c.lineTo(-50, 31); c.moveTo(0, -31); c.lineTo(0, 31); c.stroke();
-  // steering wheel
-  c.strokeStyle = '#101216'; c.lineWidth = 3; c.beginPath(); c.arc(28, -19, 6.5, 0, 7); c.stroke();
-  c.strokeStyle = '#e8ecf2'; c.lineWidth = 1; c.beginPath(); c.moveTo(28, -25.5); c.lineTo(28, -12.5); c.moveTo(21.5, -19); c.lineTo(34.5, -19); c.stroke();
-  // wing mirrors, headlights, taillights
-  c.fillStyle = low; rr(c, 30, -46, 9, 6, 2); c.fill(); rr(c, 30, 40, 9, 6, 2); c.fill();
-  c.fillStyle = b.lt ? '#fff8c4' : '#cfd6de'; rr(c, 85, -31, 6, 13, 3); c.fill(); rr(c, 85, 18, 6, 13, 3); c.fill();
-  c.fillStyle = b.brk ? '#ff3030' : '#8a2020'; rr(c, -92, -33, 4, 14, 2); c.fill(); rr(c, -92, 19, 4, 14, 2); c.fill();
-  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.28)'; c.beginPath(); c.arc(-96, -26, 10, 0, 7); c.arc(-96, 26, 10, 0, 7); c.fill(); }
-  if (b.hz && Math.floor(now / 380) % 2) { c.fillStyle = '#ffa21a'; for (const [hx, hy] of [[88, -34], [88, 34], [-90, -34], [-90, 34]]) { c.globalAlpha = 0.35; c.beginPath(); c.arc(hx, hy, 10, 0, 7); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(hx, hy, 4, 0, 7); c.fill(); } }
-  // open doors swing out from their front edge
+  // open doors: the doorway goes dark and the door swings out from its front edge
   for (let i = 0; i < 6; i++) {
     const a = b.da[i]; if (a < 0.02) continue;
     const [sx, sy] = K.seats[i], s = sy < 0 ? -1 : 1;
-    c.save(); c.translate(sx + 15, s * 38); c.rotate(-s * a * 1.15);
-    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -30, -3, 30, 6, 3); c.fill(); c.stroke();
-    c.fillStyle = glass; rr(c, -25, -1.4, 18, 2.8, 1.4); c.fill();
+    c.fillStyle = '#1b1e24'; rr(c, sx - 16, s < 0 ? -40 : 30, 31, 10, 3); c.fill();
+    c.save(); c.translate(sx + 15, s * 39); c.rotate(-s * a * 1.15);
+    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 2; rr(c, -31, -3.5, 31, 7, 3); c.fill(); c.stroke();
+    c.fillStyle = glass; rr(c, -26, -1.6, 19, 3.2, 1.6); c.fill();
     c.restore();
   }
-  if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-94, 14); c.lineTo(-94 - f, 18); c.lineTo(-94, 22); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-94, 16); c.lineTo(-94 - f * 0.55, 18); c.lineTo(-94, 20); c.closePath(); c.fill(); }
-  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-98 - Math.random() * 5, 18 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+  if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-104, 8); c.lineTo(-104 - f, 12); c.lineTo(-104, 16); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-104, 10); c.lineTo(-104 - f * 0.55, 12); c.lineTo(-104, 14); c.closePath(); c.fill(); }
+  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-108 - Math.random() * 5, 12 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
 function shade(hex, f) {
   const n = parseInt(String(hex).slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, bl = n & 255;
