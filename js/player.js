@@ -25,7 +25,7 @@ import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
-import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, KART } from './npcx.js';
+import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, KART } from './npcx.js';
 import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
@@ -468,13 +468,22 @@ export function driveOn(item) {
 }
 
 /** Go-Kart: the host takes the driver's seat (front left) when it is free; everyone else takes the nearest free passenger seat. */
-function boardKart(item) {
+/** Seats that are taken right now (driver seat included). */
+export function kartTaken(item) {
+  const b = xOf(item), taken = new Set();
+  for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
+  if (b.driver || S.npcGuest) taken.add(0);
+  return taken;
+}
+export function boardKart(item, pick = -1) {
   const P = S.player;
+  if (pick >= 0 && kartTaken(item).has(pick)) { toast(pick === 0 && S.npcGuest ? 'Only the host can drive here.' : 'That seat is taken.'); return; }
   if (P.seat) standUp();
   const b = xOf(item), taken = new Set();
   for (const r of S.remote) if (r.seat && r.seat.kart === item.id) taken.add(r.seat.slot);
   let slot = -1;
-  if (!S.npcGuest && !b.driver && !taken.has(0)) slot = 0;
+  if (pick >= 0) slot = pick;
+  else if (!S.npcGuest && !b.driver && !taken.has(0)) slot = 0;
   else {
     let best = Infinity;
     for (let i = 1; i < KART.seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }
@@ -538,8 +547,9 @@ function P_set(x, y) { S.player.x = x; S.player.y = y; }
 function tryMove(dx, dy) {
   const P = S.player;
   let moved = false;
-  if (dx) { if (!W.circleHits(P.x + dx, P.y, RADIUS)) { P.x += dx; moved = true; } }
-  if (dy) { if (!W.circleHits(P.x, P.y + dy, RADIUS)) { P.y += dy; moved = true; } }
+  const skip = P.seat && P.seat.id, inside = npcBlocks(P.x, P.y, RADIUS, skip);   // NPC bodies (kart, mower, crab) are solid; if one is already on top of you, you may walk out
+  if (dx) { if (!W.circleHits(P.x + dx, P.y, RADIUS) && (inside || !npcBlocks(P.x + dx, P.y, RADIUS, skip))) { P.x += dx; moved = true; } }
+  if (dy) { if (!W.circleHits(P.x, P.y + dy, RADIUS) && (inside || !npcBlocks(P.x, P.y + dy, RADIUS, skip))) { P.y += dy; moved = true; } }
   P.x = Math.max(RADIUS, Math.min(W.world.w * TILE - RADIUS, P.x));
   P.y = Math.max(RADIUS, Math.min(W.world.h * TILE - RADIUS, P.y));
   return moved;

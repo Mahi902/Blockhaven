@@ -320,7 +320,7 @@ pre.bh-input{overflow:auto}
 @keyframes cbp{to{opacity:.25}}
 
 /* go-kart driver controls (js/karthud.js): above the d-pad, bottom right */
-#kartHud{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 144px);z-index:20;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(300px,calc(100vw - 24px))}
+#kartHud{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 56px);z-index:20;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(220px,calc(100vw - 24px))}
 #kartHud.hidden{display:none}
 .kh-tank{height:10px;border-radius:6px;background:rgba(15,23,42,.85);border:2px solid #0f172a;overflow:hidden}
 .kh-tank i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f59e0b,#fde047);transition:width .1s linear}

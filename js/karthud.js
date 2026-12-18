@@ -21,16 +21,7 @@ import { kartStatus } from './npcx.js';
 const $ = id => document.getElementById(id);
 let wired = false, shown = false;
 
-export function initKartHud() {
-  if (wired || !$('kartHud')) return;
-  wired = true;
-  $('kartBeep').addEventListener('click', e => { e.preventDefault(); honk(); });
-  for (const [id, key] of [['kartBoost', 'boost'], ['kartBrake', 'brake']]) {
-    const btn = $(id), set = v => { S.kartBtn[key] = v; btn.classList.toggle('on', v); };
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); set(true); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, () => set(false)));
-  }
-}
+export function initKartHud() {}   // the Beep / Boost / Brake buttons now live in the action stack (js/actions.js)
 
 /** Every frame: show the buttons while driving a kart, and keep the boost tank and horn timer up to date. */
 export function updateKartHud() {
@@ -38,11 +29,7 @@ export function updateKartHud() {
   const q = S.player.seat, it = S.mode === 'play' && q && q.kart && q.slot === 0 ? W.byId('item', q.id) : null;
   if (!!it !== shown) { shown = !!it; hud.classList.toggle('hidden', !shown); }
   if (!it) return;
-  const st = kartStatus(it), beep = $('kartBeep'), boost = $('kartBoost');
+  const st = kartStatus(it);
   $('kartTank').style.width = Math.round(st.en * 100) + '%';
-  boost.classList.toggle('off', st.exh);
   hud.classList.toggle('dry', st.exh);
-  const wait = Math.ceil(st.hcd);
-  beep.classList.toggle('off', wait > 0);
-  $('kartBeepT').textContent = wait > 0 ? wait + 's' : 'H';
 }

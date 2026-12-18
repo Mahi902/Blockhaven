@@ -107,7 +107,7 @@ export function playEmote(id) {
   const d = emotes.get(id), P = S.player;
   if (!d || d.together || !S.started) return false;
   if (S.blockedEmotes && S.blockedEmotes.has(id)) { toast('That emote is banned in this world', 2000); return false; }
-  if (P.seat || P.lock) { toast('Stand up first to emote', 1800); return false; }
+  if (P.seat || P.lock) { toast(P.seat && P.seat.kart ? "You can't emote in a go-kart" : 'Stand up first to emote', 1800); return false; }
   S.path = null; S.pendingInteract = null; P.moving = false;
   P.emote = { id, n: ++seq, t0: performance.now() };
   sound('click');

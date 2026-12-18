@@ -23,7 +23,7 @@ import { sound } from './audio.js';
 // Go-Kart: 2 tiles wide, 3 long, six seats (two per row). Front left is the driver's seat, the rest are passengers.
 // Local kart coordinates: x points forward, y to the right. Speeds are in world px per second (walking is 175).
 export const KART = {
-  base: 230,           // cruising speed: a little faster than walking, like a real go-kart ride
+  base: 340,           // cruising speed: clearly faster than walking (175)
   boost: 1.2,          // boost: up to 20% faster
   brake: 0.6,          // brake: up to 40% slower
   boostSecs: 4,        // a full boost tank lasts this long
@@ -44,7 +44,7 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
@@ -103,6 +103,17 @@ export const xDist = (it, px, py) => {
   const dx = px - b.x, dy = py - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang);
   return Math.hypot(Math.max(Math.abs(dx * c + dy * n) - KART.len, 0), Math.max(Math.abs(-dx * n + dy * c) - KART.wid, 0));
 };
+/** Solid NPC bodies: does a circle at (x,y) touch a kart, mower or crab? `skip` is an item id to ignore (the vehicle you ride / the one asking). */
+export function npcBlocks(x, y, r, skip) {
+  for (const it of W.npcItems()) {
+    if (it.id === skip) continue;
+    const k = kindOf(it); if (!k || k === 'bees') continue;
+    const b = xOf(it);
+    if (k === 'kart') { if (inKart(b, x, y, r)) return true; }
+    else if (Math.hypot(x - b.x, y - b.y) < r + (k === 'crab' ? 12 : 20)) return true;
+  }
+  return false;
+}
 export function xRect(it) {
   const b = xOf(it); if (b.kind !== 'kart') return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 };
   const c = Math.abs(Math.cos(b.ang)), n = Math.abs(Math.sin(b.ang)), ex = c * KART.len + n * KART.wid, ey = n * KART.len + c * KART.wid;
@@ -121,7 +132,7 @@ function kartUpdate(b, dt, dx, dy, ctl) {
   // top speed eases towards 120% (boost), 60% (brake) or 100% of the base speed
   const goal = boosting ? KART.boost : brake ? KART.brake : 1;
   b.bm += (goal - b.bm) * Math.min(1, dt * (boosting ? 2.5 : 5));
-  const max = KART.base * b.bm, acc = 430 * (boosting ? 1.4 : 1);
+  const max = KART.base * b.bm, acc = 640 * (boosting ? 1.4 : 1);
   if (steer) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
     const turn = 4.4 * dt; b.ang += clamp(da, -turn, turn);
@@ -129,9 +140,9 @@ function kartUpdate(b, dt, dx, dy, ctl) {
   } else b.v = Math.max(0, b.v - acc * 0.9 * dt);
   if (b.v > max) b.v = Math.max(max, b.v - (brake ? 620 : 260) * dt);   // braking, or a boost wearing off
   if (brake && !steer) b.v = Math.max(0, b.v - 500 * dt);               // brake without throttle: stop faster
-  const R = KART.R, sp = b.v * dt, nx = b.x + Math.cos(b.ang) * sp, ny = b.y + Math.sin(b.ang) * sp, stuck = blocked(b.x, b.y, R);
-  if (stuck || !blocked(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
-  if (stuck || !blocked(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
+  const R = KART.R, sp = b.v * dt, hit = (x, y, r) => blocked(x, y, r) || npcBlocks(x, y, r * 0.8, b.id), nx = b.x + Math.cos(b.ang) * sp, ny = b.y + Math.sin(b.ang) * sp, stuck = hit(b.x, b.y, R);
+  if (stuck || !hit(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
+  if (stuck || !hit(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
   b.t += dt; b.snd -= dt; b.spin += b.v * dt;
   if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = (boosting ? 0.14 : 0.2); }
   return b;

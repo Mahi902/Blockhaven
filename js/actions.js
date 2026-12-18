@@ -16,10 +16,12 @@
 // An emote-together request adds "Accept ..." and "Decline ..." buttons to the same stack. On a phone just tap the button.
 import { S } from './state.js';
 import { interactWith } from './api.js';
-import { leaveSeatNow, interactablesNear } from './player.js';
+import { leaveSeatNow, interactablesNear, boardKart, kartTaken, honk } from './player.js';
+import { kindOf, kartStatus } from './npcx.js';
+import * as W from './world.js';
 import { pendingRequest, respond } from './together.js';
 
-const CAP = 6;          // most buttons at once
+const CAP = 8;          // most buttons at once
 const PRESS_MS = 320;   // pause after the last E press before the action runs
 const $ = id => document.getElementById(id);
 let sig = '', presses = 0, pressTimer = 0;
@@ -33,10 +35,23 @@ export function updateActions() {
   S.nearbyAll = [];
   if (S.mode === 'play' && S.started && !S.modalOpen) {
     const P = S.player, req = pendingRequest(), room = CAP - (req ? 2 : 0);
-    if (P.seat) A.push({ label: seatText(P.seat), run: () => leaveSeatNow() });
-    else {
+    if (P.seat) {
+      A.push({ label: seatText(P.seat), run: () => leaveSeatNow() });
+      const it = P.seat.kart && P.seat.slot === 0 ? W.byId('item', P.seat.id) : null;   // go-kart driver: Beep / Boost / Brake sit in the same stack (held, not tapped)
+      if (it) {
+        const st = kartStatus(it), wait = Math.ceil(st.hcd);
+        A.push({ label: wait > 0 ? 'Beep ' + wait + 's' : 'Beep', key: 'H', cls: 'bh-blue', off: wait > 0, run: () => honk() },
+               { label: 'Boost', key: 'Shift', cls: 'bh-dgreen', hold: 'boost', off: st.exh, run: () => {} },
+               { label: 'Brake', key: 'X', cls: 'bh-red', hold: 'brake', run: () => {} });
+      }
+    } else {
       S.nearbyAll = interactablesNear(46);
-      for (const e of S.nearbyAll.slice(0, room)) A.push({ label: e.def.tip, target: e, run: () => interactWith(e.kind, e.obj) });
+      for (const e of S.nearbyAll.slice(0, room)) {
+        if (e.obj && kindOf(e.obj) === 'kart') {   // a kart lists every seat, so you can pick one
+          const taken = kartTaken(e.obj);
+          ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat'].forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
+        } else A.push({ label: e.def.tip, target: e, run: () => interactWith(e.kind, e.obj) });
+      }
       if (S.partner && A.length < room) A.push({ label: 'Perform Emote Together', run: () => { if (S.onTogether && S.partner) S.onTogether(S.partner); } });
     }
     if (req) A.push({ label: 'Accept ' + req.label, off: req.why, run: () => respond(true) }, { label: 'Decline ' + req.label, run: () => respond(false) });   // an emote request: the same buttons and keys as everything else
@@ -49,24 +64,28 @@ export function updateActions() {
 
 function paint(A) {
   const list = $('actionList'); if (!list) return;
-  const s = A.map(a => a.label + (a.off ? '!' : '')).join('|');
+  const nE = A.filter(a => !a.key).length, s = A.map(a => a.label + (a.off ? '!' : '')).join('|');
   if (s !== sig) {
     sig = s; list.replaceChildren();
     A.forEach((a, i) => {
       const b = document.createElement('button');
-      b.className = 'bh-btn bh-gold' + (a.off ? ' off' : ''); b.type = 'button'; if (a.off) b.setAttribute('aria-disabled', 'true');
-      const k = document.createElement('kbd'); k.textContent = keyLabel(i, A.length);
+      b.className = 'bh-btn ' + (a.cls || 'bh-gold') + (a.off ? ' off' : ''); b.type = 'button'; if (a.off) b.setAttribute('aria-disabled', 'true');
+      const k = document.createElement('kbd'); k.textContent = a.key || keyLabel(i, nE);
       const t = document.createElement('span'); t.textContent = a.label;
       b.append(k, t);
-      b.addEventListener('click', () => runAction(i));
+      if (a.hold) {
+        const set = v => { S.kartBtn[a.hold] = v; b.classList.toggle('on', v); };
+        b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(true); });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => set(false)));
+      } else b.addEventListener('click', () => runAction(i));
       b.addEventListener('pointerenter', () => { S.actionHover = i; });
       b.addEventListener('pointerleave', () => { if (S.actionHover === i) S.actionHover = -1; });
       list.append(b);
     });
     if (S.actionHover >= A.length) S.actionHover = -1;
   }
-  [...list.children].forEach((b, i) => b.classList.toggle('armed', A.length > 1 && presses === i + 1));
-  S.actionFocus = S.actionHover >= 0 ? S.actionHover : (A.length > 1 && presses ? presses - 1 : -1);
+  [...list.children].forEach((b, i) => b.classList.toggle('armed', nE > 1 && presses === i + 1 && !A[i].key));
+  S.actionFocus = S.actionHover >= 0 ? S.actionHover : (nE > 1 && presses ? presses - 1 : -1);
 }
 
 export function runAction(i) {
@@ -80,11 +99,11 @@ function cancelPresses() { presses = 0; clearTimeout(pressTimer); pressTimer = 0
 /** The E key. One action runs at once; with several, the number of presses in a row picks which. */
 export function pressAction() {
   if (S.modalOpen || !S.started || S.mode !== 'play') return;
-  const n = (S.actions || []).length;
+  const n = (S.actions || []).filter(a => !a.hold && !a.key).length;
   if (!n) return;
   if (n === 1) { runAction(0); return; }
   presses++;
   clearTimeout(pressTimer);
-  const fire = () => { const i = Math.min(presses, S.actions.length) - 1; cancelPresses(); runAction(i); };
+  const fire = () => { const i = Math.min(presses, n) - 1; cancelPresses(); runAction(i); };
   if (presses >= n) fire(); else pressTimer = setTimeout(fire, PRESS_MS);
 }
