@@ -1,0 +1,6 @@
+name=Family Car
+description=The ultimate family SUV: six seats, a door for everyone, a roof rack and a trunk. The driver has lights, hazards, horn, boost and brake.
+block=1
+function=Hop in
+npc=1
+kind=kart

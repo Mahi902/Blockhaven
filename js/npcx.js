@@ -33,6 +33,15 @@ export const KART = {
   R: 30,               // collision circle
   seats: [[14, -17], [14, 17], [-12, -17], [-12, 17], [-38, -17], [-38, 17]],   // [0] is the driver
 };
+// Family Car: an SUV, 2 tiles wide and 4 long, six seats with a door beside each, a tailgate, lights and a roof rack.
+export const CAR = {
+  car: true, base: 440, boost: 1.25, brake: 0.55, boostSecs: 4, rechargeSecs: 7, horn: 3, acc: 520,
+  len: 92, wid: 46, R: 36,
+  seats: [[12, -19], [12, 19], [-22, -19], [-22, 19], [-56, -19], [-56, 19]],   // [0] is the driver
+};
+KART.acc = 640;
+const spec = b => (b.car ? CAR : KART);
+export const kartSpec = it => spec(xOf(it));
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hexOf = it => COLOR_HEX[it.color] || '#e03c3c';
@@ -44,11 +53,11 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { id: it.id, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, car: it.type === 'familycar', dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
-export const xDepth = it => { const b = xOf(it); return b.kind === 'kart' ? b.y - KART.len : b.y + (b.driver ? 6 : b.kind === 'bees' ? 4 : 12); };   // a kart lies flat: everybody sitting in or walking by it is drawn over it
+export const xDepth = it => { const b = xOf(it); return b.kind === 'kart' ? b.y - spec(b).len : b.y + (b.driver ? 6 : b.kind === 'bees' ? 4 : 12); };   // a kart lies flat: everybody sitting in or walking by it is drawn over it
 
 /** The colour of whatever floor is under a point: the painted floor tile, or the plain grass ground where nothing is painted. */
 const GROUND = '#6cc04a';
@@ -70,38 +79,48 @@ export function driveEnd(it) {
   const b = xOf(it); b.driver = false; b.v = 0; b.bst = 0; b.brk = 0; park(it, b);
   return kartExit(it, 0);
 }
-const inKart = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang); return Math.abs(dx * c + dy * n) < KART.len + m && Math.abs(-dx * n + dy * c) < KART.wid + m; };
+const inKart = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang); return Math.abs(dx * c + dy * n) < spec(b).len + m && Math.abs(-dx * n + dy * c) < spec(b).wid + m; };
 /** A free spot beside the vehicle for someone getting off (the side of their own seat first). */
 export function kartExit(it, slot = 0) {
-  const b = xOf(it), side = b.kind === 'kart' && KART.seats[slot] && KART.seats[slot][1] > 0 ? 1 : -1, out = [];
-  const radii = b.kind === 'kart' ? [KART.wid + 20, KART.wid + 36, KART.len + 20, KART.len + 38] : [34, 46, 60];
+  const b = xOf(it), Z = spec(b), side = b.kind === 'kart' && Z.seats[slot] && Z.seats[slot][1] > 0 ? 1 : -1, out = [];
+  const radii = b.kind === 'kart' ? [Z.wid + 20, Z.wid + 36, Z.len + 20, Z.len + 38] : [34, 46, 60];
   for (const r of radii) for (let i = 0; i < 12; i++) { const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2), a = b.ang + side * Math.PI / 2 + k * Math.PI / 6; out.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r }); }
   const free = p => !blocked(p.x, p.y, 13) && (b.kind !== 'kart' || !inKart(b, p.x, p.y, 16));
-  return out.find(free) || { x: b.x + Math.cos(b.ang + side * Math.PI / 2) * (KART.wid + 24), y: b.y + Math.sin(b.ang + side * Math.PI / 2) * (KART.wid + 24) };
+  return out.find(free) || { x: b.x + Math.cos(b.ang + side * Math.PI / 2) * (Z.wid + 24), y: b.y + Math.sin(b.ang + side * Math.PI / 2) * (Z.wid + 24) };
 }
 /** Where seat number `slot` is in the world right now. */
 export function seatPos(it, slot) {
-  const b = xOf(it), s = KART.seats[slot] || KART.seats[0], c = Math.cos(b.ang), n = Math.sin(b.ang);
+  const b = xOf(it), s = spec(b).seats[slot] || spec(b).seats[0], c = Math.cos(b.ang), n = Math.sin(b.ang);
   return { x: b.x + c * s[0] - n * s[1], y: b.y + n * s[0] + c * s[1] };
 }
 /** Beep. One beep every 10 seconds; returns false while it is still cooling down. */
 export function kartHorn(it) {
   const b = xOf(it); if (b.kind !== 'kart' || b.hcd > 0) return false;
-  b.hcd = KART.horn; b.hn++; sound('horn'); return true;
+  b.hcd = spec(b).horn; b.hn++; sound('horn'); return true;
 }
+/** Family Car: doors (one per seat), headlights, hazards and the tailgate. The state lives on the item so everyone sees it. */
+function carSave(it, b) { const st = it.state || (it.state = {}); st.dr = b.dr; st.lt = b.lt; st.hz = b.hz; st.tr = b.tr; W.touch(); }
+export function carToggle(it, what, slot = 0) {
+  const b = xOf(it); if (!b.car) return false;
+  if (what === 'door') b.dr ^= 1 << slot; else if (what === 'lights') { b.lt = b.lt ? 0 : 1; sound('click'); } else if (what === 'hazard') { b.hz = b.hz ? 0 : 1; sound('click'); } else if (what === 'trunk') b.tr = b.tr ? 0 : 1;
+  if (what === 'door' || what === 'trunk') sound('switch');
+  carSave(it, b); return true;
+}
+export function carFlags(it) { const b = xOf(it); return { car: !!b.car, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
 /** What the driver's buttons show: boost tank (0-1), whether it ran dry, seconds left on the horn. */
 export function kartStatus(it) { const b = xOf(it); return { en: b.en, exh: !!b.exh, hcd: b.hcd, bst: !!b.bst, brk: !!b.brk }; }
 const heard = new Map();
 /** Other players' devices: hear the horn when the driver beeps. */
 export function xSync(it) {
   const b = xOf(it); if (b.kind !== 'kart') return;
+  if (b.car && it.state) { b.dr = it.state.dr | 0; b.lt = it.state.lt | 0; b.hz = it.state.hz | 0; b.tr = it.state.tr | 0; }   // guests: follow the host's doors and lights
   const h = heard.get(it.id); heard.set(it.id, b.hn);
   if (h !== undefined && b.hn > h && Math.hypot(b.x - S.player.x, b.y - S.player.y) < 700) sound('horn');
 }
 export const xDist = (it, px, py) => {
   const b = xOf(it); if (b.kind !== 'kart') return Math.hypot(px - b.x, py - b.y) - 17;
   const dx = px - b.x, dy = py - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang);
-  return Math.hypot(Math.max(Math.abs(dx * c + dy * n) - KART.len, 0), Math.max(Math.abs(-dx * n + dy * c) - KART.wid, 0));
+  return Math.hypot(Math.max(Math.abs(dx * c + dy * n) - spec(b).len, 0), Math.max(Math.abs(-dx * n + dy * c) - spec(b).wid, 0));
 };
 /** Solid NPC bodies: does a circle at (x,y) touch a kart, mower or crab? `skip` is an item id to ignore (the vehicle you ride / the one asking). */
 export function npcBlocks(x, y, r, skip) {
@@ -116,11 +135,12 @@ export function npcBlocks(x, y, r, skip) {
 }
 export function xRect(it) {
   const b = xOf(it); if (b.kind !== 'kart') return { x: b.x - 20, y: b.y - 20, w: 40, h: 40 };
-  const c = Math.abs(Math.cos(b.ang)), n = Math.abs(Math.sin(b.ang)), ex = c * KART.len + n * KART.wid, ey = n * KART.len + c * KART.wid;
+  const c = Math.abs(Math.cos(b.ang)), n = Math.abs(Math.sin(b.ang)), ex = c * spec(b).len + n * spec(b).wid, ey = n * spec(b).len + c * spec(b).wid;
   return { x: b.x - ex, y: b.y - ey, w: ex * 2, h: ey * 2 };
 }
 
 function kartUpdate(b, dt, dx, dy, ctl) {
+  const KART = spec(b);
   b.hcd = Math.max(0, b.hcd - dt);
   const brake = !!ctl.brake, steer = dx || dy;
   // boost tank: drains while boosting, refills otherwise; run it dry and you wait until it is 30% full again
@@ -132,10 +152,10 @@ function kartUpdate(b, dt, dx, dy, ctl) {
   // top speed eases towards 120% (boost), 60% (brake) or 100% of the base speed
   const goal = boosting ? KART.boost : brake ? KART.brake : 1;
   b.bm += (goal - b.bm) * Math.min(1, dt * (boosting ? 2.5 : 5));
-  const max = KART.base * b.bm, acc = 640 * (boosting ? 1.4 : 1);
+  const max = KART.base * b.bm, acc = KART.acc * (boosting ? 1.4 : 1);
   if (steer) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    const turn = 4.4 * dt; b.ang += clamp(da, -turn, turn);
+    const turn = (b.car ? 3.2 : 4.4) * dt; b.ang += clamp(da, -turn, turn);
     if (b.v < max) b.v = Math.min(max, b.v + acc * dt * (Math.abs(da) < 1.2 ? 1 : 0.25));
   } else b.v = Math.max(0, b.v - acc * 0.9 * dt);
   if (b.v > max) b.v = Math.max(max, b.v - (brake ? 620 : 260) * dt);   // braking, or a boost wearing off
@@ -210,7 +230,7 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind;
   c.save();
-  if (k === 'kart') { drawKart(c, b, col); c.restore(); return; }
+  if (k === 'kart') { if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);
@@ -325,6 +345,73 @@ function drawKart(c, b, col) {
     c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-72, 13); c.lineTo(-72 - f, 17); c.lineTo(-72, 21); c.closePath(); c.fill();
     c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-72, 15); c.lineTo(-72 - f * 0.55, 17); c.lineTo(-72, 19); c.closePath(); c.fill();
   } else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-76 - Math.random() * 5, 17 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+}
+// ---- the family car (an SUV), seen from above (nose along +x). Mirrors tools/gen_familycar.py, which draws its picture.
+function drawCar(c, b, col) {
+  const K = CAR, dark = '#14161a', glass = '#25384c', hi = shade(col, 0.35), low = shade(col, -0.28);
+  const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (b.t0 || now)) / 1000)); b.t0 = now;
+  b.da = b.da || [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 6; i++) b.da[i] += (((b.dr >> i) & 1) - b.da[i]) * Math.min(1, dt * 7);
+  b.tra = (b.tra || 0) + ((b.tr ? 1 : 0) - (b.tra || 0)) * Math.min(1, dt * 6);
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(b.x, b.y + 10, K.len, K.wid - 2, b.ang, 0, 7); c.fill();
+  c.translate(b.x, b.y); c.rotate(b.ang); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (b.lt) {   // headlight beams
+    const g = c.createLinearGradient(88, 0, 250, 0); g.addColorStop(0, 'rgba(255,244,170,.55)'); g.addColorStop(1, 'rgba(255,244,170,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(86, -30); c.lineTo(250, -90); c.lineTo(250, 90); c.lineTo(86, 30); c.closePath(); c.fill();
+  }
+  if (b.tra > 0.02) { c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -90 - 32 * b.tra, -33, 32 * b.tra + 4, 66, 7); c.fill(); c.stroke(); c.fillStyle = glass; rr(c, -88 - 28 * b.tra, -27, 24 * b.tra, 54, 5); c.fill(); }
+  // tyres
+  const roll = ((b.spin % 6) + 6) % 6;
+  for (const [wx, wy] of [[58, -41], [58, 41], [-58, -41], [-58, 41]]) {
+    c.fillStyle = '#0f1013'; rr(c, wx - 16, wy - 6.5, 32, 13, 5); c.fill();
+    c.strokeStyle = '#2c2f36'; c.lineWidth = 1.4; c.beginPath();
+    for (let x = -14 + roll; x < 14; x += 6) { c.moveTo(wx + x, wy - 5); c.lineTo(wx + x, wy + 5); }
+    c.stroke();
+  }
+  // body
+  c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 2.2; rr(c, -90, -38, 180, 76, 24); c.fill(); c.stroke();
+  c.fillStyle = hi; c.globalAlpha = 0.4; rr(c, 44, -27, 40, 54, 14); c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = low; c.lineWidth = 1.2; c.beginPath(); c.moveTo(42, -30); c.lineTo(42, 30); c.stroke();
+  // cargo floor (seen when the tailgate is up) and luggage
+  if (b.tra > 0.3) { c.fillStyle = '#2b2f36'; rr(c, -88, -30, 20, 60, 4); c.fill(); c.fillStyle = '#b4572b'; rr(c, -86, -24, 14, 22, 3); c.fill(); c.fillStyle = '#3a6ea5'; rr(c, -86, 4, 14, 18, 3); c.fill(); }
+  // door seams
+  c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1; c.beginPath();
+  for (let i = 0; i < 6; i++) { const [sx, sy] = K.seats[i], s = sy < 0 ? -1 : 1; c.moveTo(sx - 15, s * 31); c.lineTo(sx - 15, s * 38); }
+  c.stroke();
+  // seats
+  for (let i = 0; i < 6; i++) {
+    const [sx, sy] = K.seats[i];
+    c.fillStyle = '#15171b'; rr(c, sx - 11, sy - 11, 22, 22, 6); c.fill();
+    c.fillStyle = i === 0 ? '#3a4352' : '#2f343d'; rr(c, sx - 8, sy - 8, 16, 16, 5); c.fill();
+    c.fillStyle = '#15171b'; rr(c, sx - 15, sy - 10, 5, 20, 2.5); c.fill();
+  }
+  // windscreen and tinted roof with sunroof and roof rack
+  c.fillStyle = glass; c.strokeStyle = dark; c.lineWidth = 1.4; c.beginPath(); c.moveTo(26, -31); c.lineTo(41, -28); c.lineTo(41, 28); c.lineTo(26, 31); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(-75, -31); c.lineTo(-87, -27); c.lineTo(-87, 27); c.lineTo(-75, 31); c.closePath(); c.fill(); c.stroke();
+  c.globalAlpha = 0.58; c.fillStyle = hi; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -75, -33, 101, 66, 14); c.fill(); c.stroke(); c.globalAlpha = 1;
+  c.fillStyle = 'rgba(37,56,76,.75)'; rr(c, -34, -20, 44, 40, 7); c.fill();
+  c.strokeStyle = '#aab3bd'; c.lineWidth = 3; c.beginPath(); c.moveTo(-68, -29); c.lineTo(20, -29); c.moveTo(-68, 29); c.lineTo(20, 29); c.stroke();
+  c.lineWidth = 2.4; c.beginPath(); c.moveTo(-50, -31); c.lineTo(-50, 31); c.moveTo(0, -31); c.lineTo(0, 31); c.stroke();
+  // steering wheel
+  c.strokeStyle = '#101216'; c.lineWidth = 3; c.beginPath(); c.arc(28, -19, 6.5, 0, 7); c.stroke();
+  c.strokeStyle = '#e8ecf2'; c.lineWidth = 1; c.beginPath(); c.moveTo(28, -25.5); c.lineTo(28, -12.5); c.moveTo(21.5, -19); c.lineTo(34.5, -19); c.stroke();
+  // wing mirrors, headlights, taillights
+  c.fillStyle = low; rr(c, 30, -46, 9, 6, 2); c.fill(); rr(c, 30, 40, 9, 6, 2); c.fill();
+  c.fillStyle = b.lt ? '#fff8c4' : '#cfd6de'; rr(c, 85, -31, 6, 13, 3); c.fill(); rr(c, 85, 18, 6, 13, 3); c.fill();
+  c.fillStyle = b.brk ? '#ff3030' : '#8a2020'; rr(c, -92, -33, 4, 14, 2); c.fill(); rr(c, -92, 19, 4, 14, 2); c.fill();
+  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.28)'; c.beginPath(); c.arc(-96, -26, 10, 0, 7); c.arc(-96, 26, 10, 0, 7); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { c.fillStyle = '#ffa21a'; for (const [hx, hy] of [[88, -34], [88, 34], [-90, -34], [-90, 34]]) { c.globalAlpha = 0.35; c.beginPath(); c.arc(hx, hy, 10, 0, 7); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(hx, hy, 4, 0, 7); c.fill(); } }
+  // open doors swing out from their front edge
+  for (let i = 0; i < 6; i++) {
+    const a = b.da[i]; if (a < 0.02) continue;
+    const [sx, sy] = K.seats[i], s = sy < 0 ? -1 : 1;
+    c.save(); c.translate(sx + 15, s * 38); c.rotate(-s * a * 1.15);
+    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -30, -3, 30, 6, 3); c.fill(); c.stroke();
+    c.fillStyle = glass; rr(c, -25, -1.4, 18, 2.8, 1.4); c.fill();
+    c.restore();
+  }
+  if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-94, 14); c.lineTo(-94 - f, 18); c.lineTo(-94, 22); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-94, 16); c.lineTo(-94 - f * 0.55, 18); c.lineTo(-94, 20); c.closePath(); c.fill(); }
+  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-98 - Math.random() * 5, 18 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
 function shade(hex, f) {
   const n = parseInt(String(hex).slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, bl = n & 255;

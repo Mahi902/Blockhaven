@@ -25,7 +25,7 @@ import { tickEmote } from './emotes.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
-import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, KART } from './npcx.js';
+import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, kartSpec } from './npcx.js';
 import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
@@ -486,7 +486,7 @@ export function boardKart(item, pick = -1) {
   else if (!S.npcGuest && !b.driver && !taken.has(0)) slot = 0;
   else {
     let best = Infinity;
-    for (let i = 1; i < KART.seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }
+    for (let i = 1; i < kartSpec(item).seats.length; i++) { if (taken.has(i)) continue; const q = seatPos(item, i), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; slot = i; } }
   }
   if (slot < 0) { toast('The kart is full.'); return; }
   const back = { x: P.x, y: P.y };
