@@ -38,8 +38,8 @@ const menu = (api, title, subtitle, rows) => {
 
 export default api => {
   const on = api.state.stage | 0;
-  menu(api, "Air Compressor", on ? "Motor running, tank filling." : "Motor off.", [
-    on ? ["Switch off", "Vent the pressure", () => { api.sound("click"); timed(api, 0, 0); api.glow(null); }] : ["Switch on", "Fill the tank", () => { api.sound("switch"); timed(api, 1, 9000, ["#9fd3ff", 2]); }],
-    ["Release the valve", "A short blast of air", () => { api.sound("switch"); timed(api, 1, 2500, ["#ffffff", 2]); }],
+  menu(api, "Air Compressor", on ? "Motor running." : "Motor off.", [
+    on ? ["Switch off", "Let the motor wind down", () => { api.sound("click"); timed(api, 0, 0); api.glow(null); }] : ["Switch on", "Fill the tank", () => { api.sound("switch"); timed(api, 1, 12000, ["#9fd3ff", 2]); }],
+    ["Pump up a tire", "Hold the hose on the valve", () => { api.sound("switch"); api.lock({ ms: 3500, face: api.itemPos, anim: "scrub" }); timed(api, 1, 3500, ["#9fd3ff", 2]); }],
   ]);
 };

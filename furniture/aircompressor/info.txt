@@ -1,4 +1,4 @@
 name=Air Compressor
-description=Pressurises a tank for tools.
+description=Fill the tank, then use the hose.
 block=1
 function=Run it
