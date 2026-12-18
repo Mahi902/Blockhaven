@@ -1,2 +1,2 @@
 // Written by tools/build_server_catalog.py: the game version this server's furniture list was built for.
-export const CV = '5.94';
+export const CV = '5.95';
