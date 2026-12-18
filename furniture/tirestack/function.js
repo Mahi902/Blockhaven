@@ -36,13 +36,11 @@ const menu = (api, title, subtitle, rows) => {
   api.modal({ title, subtitle, body: h("div", { class: "bh-list" }, rows.filter(Boolean).map(([label, hint, fn]) => choice(label, hint, () => { api.closeModal(); fn(); }))) });
 };
 
-const MODES = [["Take one off the top", "Lean it on the stack", 1, "click"], ["Roll two out", "Spread them on the floor", 2, "good"], ["Restack them", "Back into a tower", 0, "click"]];
+const MODES = [["Take one off the top", "Lean it against the stack", 1], ["Roll two out", "Spread them on the floor", 2], ["Restack them", "Back into a tower", 0]];
 export default api => {
   const cur = api.state.stage | 0;
-  menu(api, "Tire Stack", ["Stacked.", "One tire leaning off the stack.", "Two tires rolled out."][cur], MODES.filter(m => m[2] !== cur).map(([label, hint, stage, snd]) => [label, hint, () => {
-    api.sound(snd);
-    api.state._t = Date.now();
-    if (stage) api.state.stage = stage; else delete api.state.stage;
-    api.save();
+  menu(api, "Tire Stack", ["Stacked.", "One tire leaning off the stack.", "Two tires rolled out."][cur], MODES.filter(m => m[2] !== cur).map(([label, hint, stage]) => [label, hint, () => {
+    api.sound("click"); api.lock({ ms: 1400, face: api.itemPos, anim: "scrub" });
+    api.after(1400, () => { if (!api.exists()) return; api.state._t = Date.now(); if (stage) api.state.stage = stage; else delete api.state.stage; api.save(); });
   }]));
 };
