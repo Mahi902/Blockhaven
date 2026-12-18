@@ -36,8 +36,8 @@ export const KART = {
 // Family Car: an SUV, 2 tiles wide and 4 long, six seats with a door beside each, a tailgate, lights and a roof rack.
 export const CAR = {
   car: true, base: 440, boost: 1.25, brake: 0.55, boostSecs: 4, rechargeSecs: 7, horn: 3, acc: 520,
-  len: 86, wid: 44, R: 34,
-  seats: [[12, -19], [12, 19], [-22, -19], [-22, 19], [-56, -19], [-56, 19]],   // [0] is the driver
+  len: 86, wid: 40, R: 34,
+  seats: [[18, -12.5], [18, 12.5], [-10, -12.5], [-10, 12.5], [-37, -12], [-37, 12]],   // [0] is the driver
 };
 // Aeron Vantor: an open-top supercar, 2 tiles wide and 4 long, two seats with lifting doors. Ultra fast, low grip: it slides, and the handbrake (X) drifts it.
 export const SUPER = {
@@ -421,33 +421,33 @@ function drawCar(c, b, col) {
   if (b.lt) {   // headlight beams: two wide cones with a bright core
     for (const [r, a] of [[260, 0.5], [170, 0.35]]) {
       const g = c.createLinearGradient(80, 0, r, 0); g.addColorStop(0, 'rgba(255,246,170,' + a + ')'); g.addColorStop(1, 'rgba(255,246,170,0)');
-      c.fillStyle = g; c.beginPath(); c.moveTo(78, -28); c.lineTo(r, -r * 0.42); c.lineTo(r, r * 0.42); c.lineTo(78, 28); c.closePath(); c.fill();
+      c.fillStyle = g; c.beginPath(); c.moveTo(80, -24); c.lineTo(r, -r * 0.42); c.lineTo(r, r * 0.42); c.lineTo(80, 24); c.closePath(); c.fill();
     }
   }
   const im = carImg(b.cn || 'red');
   c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -96, 96, 192); c.restore();
-  c.scale(0.92, 0.92);
-  if (b.lt) { c.fillStyle = 'rgba(255,248,190,.9)'; for (const sy of [-25, 25]) { c.beginPath(); c.arc(90, sy, 7, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.95)'; for (const sy of [-25, 25]) { c.beginPath(); c.arc(90, sy, 3.5, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,60,60,.5)'; rr(c, -99, -36, 7, 19, 3); c.fill(); rr(c, -99, 17, 7, 19, 3); c.fill(); }
-  if (b.brk) { c.fillStyle = 'rgba(255,50,50,.85)'; rr(c, -97, -36, 6, 18, 2); c.fill(); rr(c, -97, 18, 6, 18, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; c.beginPath(); c.arc(-102, -26, 11, 0, 7); c.arc(-102, 26, 11, 0, 7); c.fill(); }
-  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[92, -38], [92, 38], [-98, -36], [-98, 36]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
+  const tail = (a) => { c.fillStyle = 'rgba(255,40,40,' + a + ')'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-76, sg * 28); c.lineTo(-81, sg * 18.5); c.lineTo(-83, sg * 20.7); c.lineTo(-78.5, sg * 30); c.closePath(); c.fill(); } };
+  if (b.lt) { c.fillStyle = 'rgba(255,248,190,.9)'; for (const sy of [-24, 24]) { c.beginPath(); c.arc(77, sy, 7, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.95)'; for (const sy of [-24, 24]) { c.beginPath(); c.arc(77, sy, 3.2, 0, 7); c.fill(); } tail(0.9); c.fillStyle = 'rgba(255,60,60,.3)'; c.beginPath(); c.arc(-82, -23, 10, 0, 7); c.arc(-82, 23, 10, 0, 7); c.fill(); }
+  if (b.brk) { tail(1); c.fillStyle = 'rgba(255,60,60,.35)'; c.beginPath(); c.arc(-84, -23, 12, 0, 7); c.arc(-84, 23, 12, 0, 7); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[80, -27], [80, 27], [-82, -26], [-82, 26]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 10, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4, 0, 7); c.fill(); } }
   // open tailgate: cargo floor with luggage, and the lifted hatch behind the car
   if (b.tra > 0.02) {
-    c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.8; rr(c, -99 - 34 * b.tra, -31, 34 * b.tra + 6, 62, 7); c.fill(); c.stroke();
-    c.fillStyle = glass; rr(c, -96 - 30 * b.tra, -25, 26 * b.tra, 50, 5); c.fill();
-    if (b.tra > 0.3) { c.fillStyle = '#2b2f36'; rr(c, -90, -28, 16, 56, 4); c.fill(); c.fillStyle = '#b4572b'; rr(c, -88, -23, 12, 20, 3); c.fill(); c.fillStyle = '#3a6ea5'; rr(c, -88, 3, 12, 18, 3); c.fill(); }
+    c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.8; rr(c, -90 - 32 * b.tra, -26, 32 * b.tra + 6, 52, 6); c.fill(); c.stroke();
+    c.fillStyle = glass; rr(c, -87 - 28 * b.tra, -20, 24 * b.tra, 40, 4); c.fill();
+    if (b.tra > 0.3) { c.fillStyle = '#2b2f36'; rr(c, -84, -22, 15, 44, 4); c.fill(); c.fillStyle = '#b4572b'; rr(c, -82, -18, 11, 16, 3); c.fill(); c.fillStyle = '#3a6ea5'; rr(c, -82, 2, 11, 15, 3); c.fill(); }
   }
   // open doors: the doorway goes dark and the door swings out from its front edge
   for (let i = 0; i < 6; i++) {
     const a = b.da[i]; if (a < 0.02) continue;
     const [sx, sy] = K.seats[i], s = sy < 0 ? -1 : 1;
-    c.fillStyle = '#1b1e24'; rr(c, sx - 16, s < 0 ? -40 : 30, 31, 10, 3); c.fill();
-    c.save(); c.translate(sx + 15, s * 39); c.rotate(-s * a * 1.15);
-    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 2; rr(c, -31, -3.5, 31, 7, 3); c.fill(); c.stroke();
-    c.fillStyle = glass; rr(c, -26, -1.6, 19, 3.2, 1.6); c.fill();
+    c.fillStyle = '#1b1e24'; rr(c, sx - 13, s < 0 ? -37 : 27, 26, 10, 3); c.fill();
+    c.save(); c.translate(sx + 13, s * 35.5); c.rotate(-s * a * 1.15);
+    c.fillStyle = col; c.strokeStyle = dark; c.lineWidth = 2; rr(c, -26, -3, 26, 6, 3); c.fill(); c.stroke();
+    c.fillStyle = glass; rr(c, -22, -1.4, 16, 2.8, 1.4); c.fill();
     c.restore();
   }
-  if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-104, 8); c.lineTo(-104 - f, 12); c.lineTo(-104, 16); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-104, 10); c.lineTo(-104 - f * 0.55, 12); c.lineTo(-104, 14); c.closePath(); c.fill(); }
-  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-108 - Math.random() * 5, 12 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+  if (b.bst) { const f = 18 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-90, 9); c.lineTo(-90 - f, 12); c.lineTo(-90, 15); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-90, 10.5); c.lineTo(-90 - f * 0.55, 12); c.lineTo(-90, 13.5); c.closePath(); c.fill(); }
+  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 500) + ')'; c.beginPath(); c.arc(-94 - Math.random() * 5, 12 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
 // ---- the Aeron Vantor supercar (nose along +x). Body picture: furniture/vantor/<colour>.svg (tools/gen_vantor.py); lifting doors, lights, engine cover, flames, skid marks and tyre smoke are live.
 const supImgs = new Map();

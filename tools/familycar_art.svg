@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 520" width="300" height="520">
+  <defs>
+    <linearGradient id="suvPaint" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#484B4F" />
+      <stop offset="15%" stop-color="#707479" />
+      <stop offset="35%" stop-color="#8C9096" />
+      <stop offset="50%" stop-color="#7D8187" />
+      <stop offset="65%" stop-color="#8C9096" />
+      <stop offset="85%" stop-color="#707479" />
+      <stop offset="100%" stop-color="#484B4F" />
+    </linearGradient>
+    <linearGradient id="hoodHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6B6F74" />
+      <stop offset="100%" stop-color="#8E9298" />
+    </linearGradient>
+    <linearGradient id="darkGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E2329" stop-opacity="0.90" />
+      <stop offset="50%" stop-color="#0E1115" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#181D23" stop-opacity="0.92" />
+    </linearGradient>
+    <linearGradient id="sunroofTint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A2128" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#0E1318" stop-opacity="0.56" />
+    </linearGradient>
+    <radialGradient id="seatGrad" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#52565E" />
+      <stop offset="75%" stop-color="#2D3036" />
+      <stop offset="100%" stop-color="#191B1F" />
+    </radialGradient>
+  </defs>
+  <g>
+    <path d="
+      M 94 46
+      Q 150 34 206 46
+      L 226 64
+      Q 236 102 234 152
+      L 232 378
+      Q 234 432 220 462
+      L 202 476
+      Q 150 484 98 476
+      L 80 462
+      Q 66 432 68 378
+      L 66 152
+      Q 64 102 74 64
+      Z" fill="url(#suvPaint)" stroke="#44474B" stroke-width="1.3" />
+    <path d="M 114 41 Q 150 35 186 41 L 182 46 Q 150 40 118 46 Z" fill="#181A1D" />
+    <circle cx="150" cy="51" r="4.5" fill="#2A2D32" stroke="#B8BDC4" stroke-width="1" />
+    <path d="M 72 68 L 92 51 L 106 55 L 78 81 Z" fill="#121417" stroke="#5A5E64" stroke-width="1" />
+    <path d="M 77 74 L 94 56" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round" />
+    <path d="M 228 68 L 208 51 L 194 55 L 222 81 Z" fill="#121417" stroke="#5A5E64" stroke-width="1" />
+    <path d="M 223 74 L 206 56" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round" />
+    <polygon points="88,66 108,79 114,142 82,147 74,96" fill="url(#hoodHighlight)" opacity="0.55" />
+    <polygon points="212,66 192,79 186,142 218,147 226,96" fill="url(#hoodHighlight)" opacity="0.55" />
+    <line x1="108" y1="76" x2="114" y2="142" stroke="#52555A" stroke-width="1.2" />
+    <line x1="192" y1="76" x2="186" y2="142" stroke="#52555A" stroke-width="1.2" />
+    <path d="M 78 145 Q 150 131 222 145" fill="none" stroke="#45484C" stroke-width="1.3" />
+    <path d="M 68 154 L 40 148 Q 35 154 41 163 L 66 165 Z" fill="#63676C" stroke="#3E4145" stroke-width="1.1" />
+    <path d="M 232 154 L 260 148 Q 265 154 259 163 L 234 165 Z" fill="#63676C" stroke="#3E4145" stroke-width="1.1" />
+    <path d="M 72 168 L 86 186 L 86 392 L 74 420 Q 67 294 72 168 Z" fill="#16191D" />
+    <path d="M 228 168 L 214 186 L 214 392 L 226 420 Q 233 294 228 168 Z" fill="#16191D" />
+    <rect x="69" y="252" width="17" height="6" fill="#5D6166" />
+    <rect x="214" y="252" width="17" height="6" fill="#5D6166" />
+    <rect x="69" y="334" width="17" height="6" fill="#5D6166" />
+    <rect x="214" y="334" width="17" height="6" fill="#5D6166" />
+    <rect x="63.5" y="224" width="3" height="14" rx="1.5" fill="#4A4D52" />
+    <rect x="63.5" y="306" width="3" height="14" rx="1.5" fill="#4A4D52" />
+    <rect x="233.5" y="224" width="3" height="14" rx="1.5" fill="#4A4D52" />
+    <rect x="233.5" y="306" width="3" height="14" rx="1.5" fill="#4A4D52" />
+    <rect x="90" y="180" width="120" height="224" rx="9" fill="#141619" />
+    <rect x="141" y="192" width="18" height="48" rx="3" fill="#23262B" stroke="#3B3F46" stroke-width="0.9" />
+    <g transform="translate(118, 214)">
+      <rect x="-17" y="-15" width="34" height="30" rx="6" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="-8.5" y="9" width="17" height="8" rx="3" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+      <path d="M -12 -20 Q 0 -26 12 -20" fill="none" stroke="#0F1012" stroke-width="3.5" stroke-linecap="round" />
+    </g>
+    <g transform="translate(182, 214)">
+      <rect x="-17" y="-15" width="34" height="30" rx="6" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="-8.5" y="9" width="17" height="8" rx="3" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+    </g>
+    <g transform="translate(118, 286)">
+      <rect x="-16" y="-14" width="32" height="28" rx="6" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="15" y="-7" width="3.5" height="16" rx="1.5" fill="#2A2D33" />
+      <rect x="-8" y="8.5" width="16" height="7.5" rx="3" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+    </g>
+    <g transform="translate(182, 286)">
+      <rect x="-16" y="-14" width="32" height="28" rx="6" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="-18.5" y="-7" width="3.5" height="16" rx="1.5" fill="#2A2D33" />
+      <rect x="-8" y="8.5" width="16" height="7.5" rx="3" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+    </g>
+    <g transform="translate(120, 354)">
+      <rect x="-15" y="-13" width="30" height="26" rx="5.5" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="-7.5" y="8" width="15" height="7" rx="2.5" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+    </g>
+    <g transform="translate(180, 354)">
+      <rect x="-15" y="-13" width="30" height="26" rx="5.5" fill="url(#seatGrad)" stroke="#5A5F68" stroke-width="1" />
+      <rect x="-7.5" y="8" width="15" height="7" rx="2.5" fill="#363A40" stroke="#6B707A" stroke-width="0.8" />
+    </g>
+    <path d="
+      M 80 147
+      Q 150 133 220 147
+      L 206 192
+      Q 150 184 94 192
+      Z" fill="url(#darkGlass)" stroke="#181A1D" stroke-width="1.6" />
+    <rect x="88" y="190" width="4.5" height="224" rx="2.2" fill="#46494E" />
+    <rect x="207.5" y="190" width="4.5" height="224" rx="2.2" fill="#46494E" />
+    <rect x="97" y="199" width="106" height="186" rx="9" fill="url(#sunroofTint)" stroke="#16181B" stroke-width="2" />
+    <line x1="97" y1="258" x2="203" y2="258" stroke="#181B1F" stroke-width="2.5" />
+    <line x1="97" y1="324" x2="203" y2="324" stroke="#181B1F" stroke-width="2.3" />
+    <polygon points="103,202 148,202 114,382 103,382" fill="#FFFFFF" opacity="0.05" />
+    <path d="M 147 395 L 153 395 L 151.5 408 L 148.5 408 Z" fill="#52565B" stroke="#36393D" stroke-width="0.9" />
+    <path d="
+      M 96 420
+      L 204 420
+      L 216 452
+      Q 150 462 84 452
+      Z" fill="#121417" stroke="#22252A" stroke-width="1.4" />
+    <path d="M 90 415 Q 150 423 210 415 L 206 426 Q 150 432 94 426 Z" fill="#686C71" stroke="#45484C" stroke-width="0.9" />
+    <rect x="137" y="420" width="26" height="2.5" rx="1.2" fill="#DC2626" />
+    <path d="M 78 455 L 103 468 L 97 473 L 73 460 Z" fill="#991B1B" />
+    <line x1="76" y1="458" x2="100" y2="470" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" />
+    <path d="M 222 455 L 197 468 L 203 473 L 227 460 Z" fill="#991B1B" />
+    <line x1="224" y1="458" x2="200" y2="470" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" />
+  </g>
+</svg>
