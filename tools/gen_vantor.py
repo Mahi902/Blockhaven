@@ -30,7 +30,7 @@ def tint(m, col):
     if min(r, g, b) < 0xB0 or max(r, g, b) - min(r, g, b) > 0x12: return h
     f = (r + g + b) / 3 / 255; cr, cg, cb = int(col[1:3], 16), int(col[3:5], 16), int(col[5:7], 16)
     return '#%02x%02x%02x' % (round(cr * f), round(cg * f), round(cb * f))
-tyres = ''.join(f'<rect x="{cx - 23}" y="{cy - 68}" width="46" height="136" rx="16" fill="#0d0e10"/>' for cx, cy in [(64, 610), (356, 610), (64, 217), (356, 217)])
+tyres = ''.join(f'<rect x="{cx - 20}" y="{cy - 66}" width="40" height="132" rx="15" fill="#0d0e10"/>' for cx, cy in [(82, 610), (338, 610), (78, 217), (342, 217)])
 out = os.path.join(base, 'furniture', 'vantor'); os.makedirs(out, exist_ok=True)
 for name, hx in COLORS.items():
     body = re.sub(r'#[0-9A-Fa-f]{6}\b', lambda m: tint(m, hx), inner)
