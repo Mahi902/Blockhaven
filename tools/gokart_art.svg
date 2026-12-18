@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 410" width="280" height="410">
+  <defs>
+    <linearGradient id="kartRed" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#991B1B" />
+      <stop offset="28%" stop-color="#DC2626" />
+      <stop offset="50%" stop-color="#F87171" />
+      <stop offset="72%" stop-color="#DC2626" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+    <linearGradient id="kartWhite" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CBD5E1" />
+      <stop offset="50%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+    <linearGradient id="tireRubber" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0D0F12" />
+      <stop offset="30%" stop-color="#252930" />
+      <stop offset="50%" stop-color="#363B44" />
+      <stop offset="70%" stop-color="#252930" />
+      <stop offset="100%" stop-color="#0D0F12" />
+    </linearGradient>
+    <linearGradient id="steelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#64748B" />
+      <stop offset="50%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#475569" />
+    </linearGradient>
+    <radialGradient id="seatGrad" cx="50%" cy="48%" r="55%">
+      <stop offset="0%" stop-color="#2C313A" />
+      <stop offset="72%" stop-color="#16181C" />
+      <stop offset="100%" stop-color="#0B0C0E" />
+    </radialGradient>
+  </defs>
+  <g>
+    <rect x="44" y="318" width="192" height="8" rx="2.5" fill="url(#steelGrad)" />
+    <line x1="54" y1="106" x2="226" y2="106" stroke="url(#steelGrad)" stroke-width="5" stroke-linecap="round" />
+    <line x1="60" y1="99" x2="140" y2="115" stroke="#94A3B8" stroke-width="2.5" />
+    <line x1="220" y1="99" x2="140" y2="115" stroke="#94A3B8" stroke-width="2.5" />
+    <path d="
+      M 106 82
+      L 174 82
+      L 198 182
+      L 206 356
+      L 74 356
+      L 82 182
+      Z" fill="#181A1F" stroke="#DC2626" stroke-width="5.5" stroke-linejoin="round" />
+    <rect x="86" y="308" width="10" height="52" rx="3" fill="#334155" stroke="#0F172A" stroke-width="1" />
+    <rect x="184" y="308" width="10" height="52" rx="3" fill="#334155" stroke="#0F172A" stroke-width="1" />
+    <rect x="54" y="352" width="172" height="14" rx="6" fill="#14161A" stroke="#334155" stroke-width="1.2" />
+    <rect x="92" y="355" width="96" height="8" rx="3" fill="url(#kartRed)" />
+    <rect x="30" y="76" width="26" height="60" rx="7" fill="url(#tireRubber)" stroke="#090A0C" stroke-width="1" />
+    <line x1="43" y1="81" x2="43" y2="131" stroke="#181B20" stroke-width="1.2" stroke-dasharray="4 3" />
+    <circle cx="56" cy="106" r="3" fill="#EAB308" />
+    <rect x="224" y="76" width="26" height="60" rx="7" fill="url(#tireRubber)" stroke="#090A0C" stroke-width="1" />
+    <line x1="237" y1="81" x2="237" y2="131" stroke="#181B20" stroke-width="1.2" stroke-dasharray="4 3" />
+    <circle cx="224" cy="106" r="3" fill="#EAB308" />
+    <rect x="20" y="284" width="36" height="74" rx="9" fill="url(#tireRubber)" stroke="#090A0C" stroke-width="1.2" />
+    <line x1="38" y1="289" x2="38" y2="353" stroke="#181B20" stroke-width="1.4" stroke-dasharray="5 3" />
+    <circle cx="56" cy="322" r="3.5" fill="#EAB308" />
+    <rect x="224" y="284" width="36" height="74" rx="9" fill="url(#tireRubber)" stroke="#090A0C" stroke-width="1.2" />
+    <line x1="242" y1="289" x2="242" y2="353" stroke="#181B20" stroke-width="1.4" stroke-dasharray="5 3" />
+    <circle cx="224" cy="322" r="3.5" fill="#EAB308" />
+    <path d="
+      M 140 32
+      Q 176 34 206 60
+      Q 212 72 198 84
+      L 174 88
+      L 106 88
+      L 82 84
+      Q 68 72 74 60
+      Q 104 34 140 32
+      Z" fill="url(#kartRed)" stroke="#7F1D1D" stroke-width="1.1" />
+    <path d="
+      M 140 33
+      Q 158 35 168 58
+      L 162 88
+      L 118 88
+      L 112 58
+      Q 122 35 140 33
+      Z" fill="url(#kartWhite)" />
+    <line x1="140" y1="34" x2="140" y2="88" stroke="#CBD5E1" stroke-width="1.2" />
+    <path d="M 82 168 L 48 184 L 48 274 L 68 286 L 84 282 Z" fill="url(#kartRed)" stroke="#7F1D1D" stroke-width="1" />
+    <polygon points="54,190 76,180 76,272 54,262" fill="url(#kartWhite)" />
+    <path d="M 198 168 L 232 184 L 232 274 L 212 286 L 196 282 Z" fill="url(#kartRed)" stroke="#7F1D1D" stroke-width="1" />
+    <polygon points="226,190 204,180 204,272 226,262" fill="url(#kartWhite)" />
+    <rect x="108" y="96" width="64" height="28" rx="3" fill="#262A30" />
+    <rect x="113" y="90" width="8" height="16" rx="1.5" fill="url(#steelGrad)" />
+    <rect x="159" y="90" width="8" height="16" rx="1.5" fill="url(#steelGrad)" />
+    <path d="M 122 88 L 158 88 L 165 158 L 115 158 Z" fill="url(#kartWhite)" stroke="#94A3B8" stroke-width="1" />
+    <polygon points="126,93 154,93 159,151 121,151" fill="url(#kartRed)" />
+    <circle cx="140" cy="122" r="12" fill="#FFFFFF" />
+    <text x="140" y="127" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#111315" text-anchor="middle">07</text>
+    <line x1="140" y1="106" x2="140" y2="178" stroke="url(#steelGrad)" stroke-width="4" stroke-linecap="round" />
+    <g transform="translate(140, 178)">
+      <ellipse cx="0" cy="0" rx="22" ry="7.5" fill="none" stroke="#111315" stroke-width="5" />
+      <rect x="-8" y="-6" width="16" height="8" rx="1.5" fill="#0F172A" stroke="#475569" stroke-width="0.8" />
+    </g>
+    <path d="M 110 212 C 102 234, 106 264, 118 278 Q 140 288 162 278 C 174 264, 178 234, 170 212 Q 140 220 110 212 Z" fill="url(#seatGrad)" stroke="#374151" stroke-width="1.4" />
+    <path d="M 120 218 C 116 236, 118 258, 126 269 Q 140 276 154 269 C 162 258, 164 236, 160 218 Z" fill="#23272E" />
+    <rect x="137.5" y="214" width="5" height="18" rx="2.5" fill="#111315" />
+    <rect x="102" y="307" width="5" height="30" rx="1.5" fill="#94A3B8" stroke="#1E293B" stroke-width="0.8" />
+    <rect x="98" y="315" width="13" height="12" rx="2" fill="#DC2626" />
+    <rect x="168" y="294" width="8" height="36" rx="2" fill="#0F172A" stroke="#475569" stroke-width="0.8" />
+    <rect x="169" y="306" width="6" height="32" rx="1.5" fill="#EAB308" stroke="#713F12" stroke-width="0.8" />
+    <ellipse cx="184" cy="260" rx="7.5" ry="11" fill="#111315" stroke="#475569" stroke-width="1" />
+    <rect x="176" y="272" width="30" height="34" rx="4" fill="#374151" stroke="#9CA3AF" stroke-width="1" />
+    <line x1="180" y1="280" x2="202" y2="280" stroke="#E2E8F0" stroke-width="1.5" />
+    <line x1="180" y1="286" x2="202" y2="286" stroke="#E2E8F0" stroke-width="1.5" />
+    <line x1="180" y1="292" x2="202" y2="292" stroke="#E2E8F0" stroke-width="1.5" />
+    <circle cx="191" cy="286" r="2.8" fill="#DC2626" />
+    <path d="M 191 306 Q 191 338 162 338 L 116 338" fill="none" stroke="#334155" stroke-width="8" stroke-linecap="round" />
+    <rect x="112" y="332" width="44" height="12" rx="4" fill="#1E293B" stroke="#64748B" stroke-width="1" />
+  </g>
+</svg>

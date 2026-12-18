@@ -54,7 +54,7 @@ export function updateActions() {
         if (e.obj && kindOf(e.obj) === 'kart') {   // a kart lists every seat, so you can pick one
           const taken = kartTaken(e.obj);
           if (carFlags(e.obj).car) A.push({ label: carFlags(e.obj).sc ? (carFlags(e.obj).tr ? 'Close engine cover' : 'Lift engine cover') : carFlags(e.obj).tr ? 'Close trunk' : 'Open trunk', target: e, run: () => carToggle(e.obj, 'trunk') });
-          (carFlags(e.obj).sc ? ['Drive (left seat)', 'Passenger seat'] : ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat']).forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
+          (carFlags(e.obj).sc ? ['Drive (left seat)', 'Passenger seat'] : carFlags(e.obj).car ? ['Drive (front left)', 'Front right seat', 'Middle left seat', 'Middle right seat', 'Back left seat', 'Back right seat'] : ['Drive']).forEach((label, slot) => A.push({ label, off: taken.has(slot), target: e, run: () => boardKart(e.obj, slot) }));
         } else A.push({ label: e.def.tip, target: e, run: () => interactWith(e.kind, e.obj) });
       }
       if (S.partner && A.length < room) A.push({ label: 'Perform Emote Together', run: () => { if (S.onTogether && S.partner) S.onTogether(S.partner); } });

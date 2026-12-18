@@ -1,5 +1,5 @@
 name=Go-Kart
-description=A six-seat kart, two per row. The front left seat drives (Beep, Boost, Brake); everyone else rides along.
+description=A one-seat racing kart. Hop in to drive: Beep, Boost and Brake.
 block=1
 function=Hop in
 npc=1

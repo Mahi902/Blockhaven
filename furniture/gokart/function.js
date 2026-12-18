@@ -11,6 +11,6 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-// Go-Kart: 2 wide, 3 long, six seats. The host takes the driver's seat (front left); other riders take the nearest free seat.
+// Go-Kart: 2 wide, 3 long, one seat for the driver.
 // Driver: arrow keys or WASD steer, H beeps (every 10 s), Shift boosts (up to +20%, the tank runs dry), X brakes (down to 60%). E or a tap gets out.
 export default api => { api.drive(); };

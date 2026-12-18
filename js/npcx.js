@@ -20,7 +20,7 @@ import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound } from './audio.js';
 
-// Go-Kart: 2 tiles wide, 3 long, six seats (two per row). Front left is the driver's seat, the rest are passengers.
+// Go-Kart: 2 tiles wide, 3 long, one seat for the driver.
 // Local kart coordinates: x points forward, y to the right. Speeds are in world px per second (walking is 175).
 export const KART = {
   base: 340,           // cruising speed: clearly faster than walking (175)
@@ -29,9 +29,9 @@ export const KART = {
   boostSecs: 4,        // a full boost tank lasts this long
   rechargeSecs: 7,     // and takes this long to refill when you are not boosting
   horn: 10,            // seconds between beeps
-  len: 70, wid: 48,    // half length / half width of the body
+  len: 66, wid: 46,    // half length / half width of the body
   R: 30,               // collision circle
-  seats: [[14, -17], [14, 17], [-12, -17], [-12, 17], [-38, -17], [-38, 17]],   // [0] is the driver
+  seats: [[-18, 0]],   // one seat: the driver's
 };
 // Family Car: an SUV, 2 tiles wide and 4 long, six seats with a door beside each, a tailgate, lights and a roof rack.
 export const CAR = {
@@ -344,63 +344,23 @@ export function drawX(c, it) {
   c.restore();
 }
 // ---- the go-kart, seen from above (the nose points along +x). Mirrors tools/gen_gokart.py, which draws its picture.
+const kartImgs = new Map();
+function kartImg(name) {
+  let im = kartImgs.get(name);
+  if (!im) { im = new Image(); im.src = 'furniture/gokart/' + encodeURIComponent(name) + '.svg'; kartImgs.set(name, im); }
+  return im;
+}
+/** The one-seat go-kart (nose along +x). The body is the baked picture furniture/gokart/<colour>.svg (tools/gen_gokart.py); brake lights, flames and smoke are live. */
 function drawKart(c, b, col) {
-  const dark = '#14161a', steel = '#3b4049', hi = shade(col, 0.4), K = KART;
+  const K = KART;
   c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 8, K.len, K.wid - 4, b.ang, 0, 7); c.fill();
   c.translate(b.x, b.y); c.rotate(b.ang);
   c.lineJoin = 'round'; c.lineCap = 'round';
-  // rubber bumper ring all the way round
-  c.strokeStyle = dark; c.lineWidth = 5; rr(c, -68, -38, 136, 76, 18); c.stroke();
-  c.strokeStyle = '#3a3f47'; c.lineWidth = 1.2; rr(c, -68, -38, 136, 76, 18); c.stroke();
-  // tyres, with tread that rolls as the kart moves
-  const roll = ((b.spin % 6) + 6) % 6;
-  for (const [wx, wy, wl, ww] of [[44, -39, 28, 14], [44, 39, 28, 14], [-42, -39, 32, 14], [-42, 39, 32, 14]]) {
-    c.fillStyle = '#0f1013'; rr(c, wx - wl / 2, wy - ww / 2, wl, ww, 5); c.fill();
-    c.strokeStyle = '#2c2f36'; c.lineWidth = 1.4; c.beginPath();
-    for (let x = -wl / 2 + 2 + roll; x < wl / 2 - 1; x += 6) { c.moveTo(wx + x, wy - ww / 2 + 1.5); c.lineTo(wx + x, wy + ww / 2 - 1.5); }
-    c.stroke();
-    c.fillStyle = '#a9afb8'; c.beginPath(); c.arc(wx, wy < 0 ? wy + ww / 2 - 0.5 : wy - ww / 2 + 0.5, 2.2, 0, 7); c.fill();
-  }
-  // axles and the tubular chassis
-  c.strokeStyle = '#8b9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(44, -34); c.lineTo(44, 34); c.moveTo(-42, -34); c.lineTo(-42, 34); c.stroke();
-  c.fillStyle = steel; c.strokeStyle = dark; c.lineWidth = 2; rr(c, -58, -30, 112, 60, 10); c.fill(); c.stroke();
-  c.strokeStyle = '#59606b'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-50, -26); c.lineTo(48, -26); c.moveTo(-50, 26); c.lineTo(48, 26); c.stroke();
-  // engine at the back, with cooling fins and a tailpipe
-  c.fillStyle = '#2a2d33'; c.strokeStyle = dark; c.lineWidth = 1.6; rr(c, -67, -24, 17, 48, 5); c.fill(); c.stroke();
-  c.strokeStyle = '#5b616c'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(-64 + i * 4, -20); c.lineTo(-64 + i * 4, 20); } c.stroke();
-  c.strokeStyle = '#b9bec7'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-50, 17); c.lineTo(-72, 17); c.stroke();
-  c.strokeStyle = '#6b7079'; c.lineWidth = 1; c.beginPath(); c.moveTo(-72, 17); c.lineTo(-72, 17.1); c.stroke();
-  // the painted body: side pods and the nose cone
-  c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 1.8;
-  rr(c, -50, -35, 82, 10, 5); c.fill(); c.stroke();
-  rr(c, -50, 25, 82, 10, 5); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(26, -27); c.lineTo(50, -25); c.quadraticCurveTo(68, -20, 68, -7); c.lineTo(68, 7); c.quadraticCurveTo(68, 20, 50, 25); c.lineTo(26, 27); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = hi; c.globalAlpha = 0.55; rr(c, -46, -33, 70, 3, 1.5); c.fill(); rr(c, -46, 30, 70, 3, 1.5); c.fill(); rr(c, 30, -2, 32, 4, 2); c.fill(); c.globalAlpha = 1;
-  // front bumper and the race number on the nose
-  c.strokeStyle = dark; c.lineWidth = 4; c.beginPath(); c.moveTo(72, -17); c.quadraticCurveTo(77, 0, 72, 17); c.stroke();
-  c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.beginPath(); c.arc(52, 0, 9, 0, 7); c.fill(); c.stroke();
-  c.fillStyle = '#111'; c.font = '700 11px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('7', 52, 1);
-  // six bucket seats, two per row; the driver's is front left
-  for (let i = 0; i < 6; i++) {
-    const [sx, sy] = K.seats[i];
-    c.fillStyle = '#15171b'; rr(c, sx - 10, sy - 11, 21, 22, 6); c.fill();
-    c.fillStyle = i === 0 ? '#3a4352' : '#2a2e36'; rr(c, sx - 7, sy - 8, 16, 16, 5); c.fill();
-    c.fillStyle = '#15171b'; rr(c, sx - 14, sy - 11.5, 6, 23, 3); c.fill();
-    c.fillStyle = col; rr(c, sx - 13, sy - 5, 3, 10, 1.5); c.fill();
-  }
-  // steering wheel, column and the gear/brake light at the back
-  const [dx0, dy0] = K.seats[0];
-  c.strokeStyle = '#4a4f58'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(dx0 + 20, dy0); c.lineTo(dx0 + 12, dy0); c.stroke();
-  c.strokeStyle = '#101216'; c.lineWidth = 3; c.beginPath(); c.arc(dx0 + 21, dy0, 6.5, 0, 7); c.stroke();
-  c.strokeStyle = '#e8ecf2'; c.lineWidth = 1; c.beginPath(); c.moveTo(dx0 + 21, dy0 - 6.5); c.lineTo(dx0 + 21, dy0 + 6.5); c.moveTo(dx0 + 14.5, dy0); c.lineTo(dx0 + 27.5, dy0); c.stroke();
-  c.fillStyle = b.brk ? '#ff3030' : '#6b1c1c'; rr(c, -71, -30, 4, 12, 2); c.fill(); rr(c, -71, 18, 4, 12, 2); c.fill();
-  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.28)'; c.beginPath(); c.arc(-74, -24, 9, 0, 7); c.arc(-74, 24, 9, 0, 7); c.fill(); }
-  // boost: a flame out of the tailpipe; otherwise a little exhaust puff while rolling
-  if (b.bst) {
-    const f = 16 + Math.random() * 12;
-    c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-72, 13); c.lineTo(-72 - f, 17); c.lineTo(-72, 21); c.closePath(); c.fill();
-    c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-72, 15); c.lineTo(-72 - f * 0.55, 17); c.lineTo(-72, 19); c.closePath(); c.fill();
-  } else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-76 - Math.random() * 5, 17 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
+  const im = kartImg(b.cn || 'red');
+  c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -72, 96, 144); c.restore();
+  if (b.brk) { c.fillStyle = '#ff3030'; rr(c, -64, -18.5, 5, 37, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; c.beginPath(); c.arc(-66, -12, 10, 0, 7); c.arc(-66, 12, 10, 0, 7); c.fill(); }
+  if (b.bst) { const f = 16 + Math.random() * 14; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-64, -14); c.lineTo(-64 - f, -11); c.lineTo(-64, -8); c.closePath(); c.fill(); c.fillStyle = '#ffe36a'; c.beginPath(); c.moveTo(-64, -12.6); c.lineTo(-64 - f * 0.55, -11); c.lineTo(-64, -9.4); c.closePath(); c.fill(); }
+  else if (b.v > 20) { c.fillStyle = 'rgba(210,210,215,' + Math.min(0.5, b.v / 400) + ')'; c.beginPath(); c.arc(-68 - Math.random() * 5, -11 + (Math.random() - .5) * 4, 2.5 + Math.random() * 2, 0, 7); c.fill(); }
 }
 // ---- the family car (an SUV), seen from above (nose along +x). The body is the baked picture furniture/familycar/<colour>.svg
 // (made by tools/gen_familycar.py); doors, lights, trunk and flames are drawn live on top of it.
