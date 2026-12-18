@@ -56,12 +56,15 @@ function thock(freq, dur, vol, delay = 0, slideTo = null) {
   o.start(t); o.stop(t + dur + 0.02);
 }
 
-/** a plain two-note car horn voice: a triangle wave with a touch of grit */
+/** a car horn blast: two detuned saw/triangle voices held at full level, then cut (the old one died away at once and was too quiet to hear) */
 function horn(freq, dur, vol, delay = 0) {
-  const a = ac(), t = a.currentTime + delay;
-  for (const [type, f, v] of [['triangle', freq, vol], ['square', freq * 1.005, vol * 0.18]]) {
-    const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
-    o.connect(env(a, t, v, dur)); o.start(t); o.stop(t + dur + 0.02);
+  const a = ac(), t = a.currentTime + delay, g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
+  g.gain.setValueAtTime(vol, t + Math.max(0.02, dur - 0.05)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  g.connect(master);
+  for (const [type, f, v] of [['sawtooth', freq, 0.45], ['triangle', freq * 1.004, 0.8], ['square', freq * 2, 0.08]]) {
+    const o = a.createOscillator(), og = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); og.gain.value = v;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.02);
   }
 }
 
@@ -114,7 +117,7 @@ const STEPS = {
   mud: () => { thock(110, 0.09, 0.14, 0, 70); tick(350, 0.08, 0.14, 0.02); },
   metal: () => { thock(220, 0.05, 0.08); tick(1600, 0.03, 0.18); thock(330, 0.08, 0.04, 0.01); },
   splash: () => { tick(950, 0.08, 0.2); tick(520, 0.1, 0.12, 0.03); },
-  horn: () => { horn(392, 0.22, 0.2); horn(494, 0.22, 0.2); horn(392, 0.22, 0.2, 0.3); horn(494, 0.22, 0.2, 0.3); },   // two-tone "beep beep"
+  horn: () => { for (const d of [0, 0.34]) { horn(420, 0.26, 0.5, d); horn(528, 0.26, 0.5, d); } },   // two-tone "beep beep"
   engine: () => { thock(78, 0.07, 0.09, 0, 52); tick(240, 0.04, 0.05, 0.02); },
   buzz: () => { for (let i = 0; i < 4; i++) tick(2400 + Math.random() * 600, 0.025, 0.05, i * 0.03); },
   silent: () => {},
