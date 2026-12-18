@@ -103,6 +103,68 @@ const SOUNDS = {
 };
 
 // ---- footsteps: each floor has a step sound. A world's admin panel can pick one per floor; otherwise it's guessed from the name.
+// ---------------------------------------------------------------- vehicle engines: one continuous synth per driven vehicle
+// A few detuned saw/square voices (the firing rate) go through soft clipping and a low-pass that opens with the revs, plus intake noise, wind,
+// tyre screech and turbo whoosh. A gearbox keeps the revs rising and falling as the speed climbs, so it sounds like shifting, not a siren.
+const ENG = {
+  kart:  { lo: 85, hi: 270, idle: 0.3, cut: [1500, 4800], gears: [0, 0.34, 0.7, 1.8], vol: 0.2, rough: 0.1, v: 'buzz' },
+  car:   { lo: 34, hi: 190, idle: 0.2, cut: [450, 2300], gears: [0, 0.16, 0.34, 0.54, 0.76, 1.8], vol: 0.24, rough: 0.2, v: 'v6' },
+  super: { lo: 55, hi: 640, idle: 0.22, cut: [900, 7000], gears: [0, 0.15, 0.3, 0.46, 0.63, 0.82, 1.9], vol: 0.26, rough: 0.07, v: 'v10' },
+};
+let eng = null, engTimer = 0, engNoiseBuf = null;
+function engNoise(a) {
+  if (!engNoiseBuf) { engNoiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = engNoiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = a.createBufferSource(); n.buffer = engNoiseBuf; n.loop = true; return n;
+}
+function burst(a, dur, cut, vol, hp) {   // one short noise burst straight to the speakers (pops, blow-off)
+  const t = a.currentTime, n = engNoise(a), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = hp ? 'highpass' : 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(f); f.connect(g); g.connect(a.destination); n.start(t); n.stop(t + dur + 0.05);
+}
+function engBuild(a, kind) {
+  const P = ENG[kind], out = a.createGain(); out.gain.value = 0; out.connect(a.destination);
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = kind === 'super' ? 2.2 : 1.4; lp.frequency.value = P.cut[0];
+  const shaper = a.createWaveShaper(), curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.4); } shaper.curve = curve;
+  const mix = a.createGain(); mix.gain.value = 0.55; mix.connect(shaper); shaper.connect(lp); lp.connect(out);
+  const voices = [['sawtooth', 1, 0.5, 0], ['sawtooth', 2, 0.22, 9], ['square', 0.5, 0.28, -6]].map(([type, mul, v, det]) => {
+    const o = a.createOscillator(), g = a.createGain(); o.type = type; o.detune.value = det; o.frequency.value = P.lo * mul; g.gain.value = v; o.connect(g); g.connect(mix); o.start(); return { o, mul };
+  });
+  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 10; lg.gain.value = 0.1; lfo.connect(lg); lg.connect(mix.gain); lfo.start();   // engine roughness
+  const mk = (type, freq, q) => { const n = engNoise(a), f = a.createBiquadFilter(), g = a.createGain(); f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(out); n.start(); return { n, f, g }; };
+  const intake = mk('bandpass', 600, 0.8), wind = mk('highpass', 900, 0.5), screech = mk('bandpass', 2000, 9), whoosh = mk('highpass', 2600, 0.6);
+  return { kind, P, out, lp, mix, voices, lfo, lg, intake, wind, screech, whoosh, gear: 1, rpm: P.idle, shiftUntil: 0, thr: 0, boost: 0, nodes: [...voices.map(v => v.o), lfo, intake.n, wind.n, screech.n, whoosh.n] };
+}
+/** Call every frame while driving. s = { spd: speed as a fraction of the base top speed, thr: 0/1 gas, boost: 0/1, slip: 0..1 sliding, brake: 0/1 } */
+export function engineSound(kind, s) {
+  if (!soundOn || !ENG[kind]) { engineStop(); return; }
+  const a = ac(); if (!eng || eng.kind !== kind) { engineStop(true); eng = engBuild(a, kind); }
+  const e = eng, P = e.P, t = a.currentTime, G = P.gears.length - 1, spd = Math.max(0, s.spd);
+  if (spd > P.gears[e.gear] && e.gear < G) { e.gear++; e.shiftUntil = t + 0.13; }                      // up-shift: revs drop, power cuts for a moment
+  else if (e.gear > 1 && spd < P.gears[e.gear - 1] * 0.9) { e.gear--; e.shiftUntil = t + 0.08; }         // down-shift
+  const lo = P.gears[e.gear - 1], hi = P.gears[e.gear], shifting = t < e.shiftUntil;
+  let r = P.idle + (1 - P.idle) * Math.min(1, Math.max(0, (spd - lo) / (hi - lo)));
+  if (s.thr && spd < 0.06) r = Math.max(r, 0.5);                                                          // revving from standstill
+  if (shifting) r = Math.max(P.idle, r - 0.28);
+  e.rpm += (r - e.rpm) * Math.min(1, 0.35 + (s.thr ? 0.1 : 0));
+  const f0 = P.lo + (P.hi - P.lo) * e.rpm, tc = 0.04;
+  for (const v of e.voices) v.o.frequency.setTargetAtTime(f0 * v.mul, t, tc);
+  e.lp.frequency.setTargetAtTime(P.cut[0] + (P.cut[1] - P.cut[0]) * e.rpm * (s.thr ? 1 : 0.6), t, 0.06);
+  e.lfo.frequency.setTargetAtTime(5 + e.rpm * 28, t, 0.1); e.lg.gain.setTargetAtTime(P.rough * (1.3 - e.rpm), t, 0.1);
+  e.out.gain.setTargetAtTime(P.vol * (shifting ? 0.25 : s.thr ? 1 : 0.55) * (0.7 + 0.3 * e.rpm), t, 0.04);
+  e.intake.f.frequency.setTargetAtTime(350 + e.rpm * 1400, t, 0.08); e.intake.g.gain.setTargetAtTime(s.thr ? 0.05 + e.rpm * 0.08 : 0.01, t, 0.08);
+  e.wind.g.gain.setTargetAtTime(Math.min(0.1, Math.max(0, spd - 0.3) * 0.12), t, 0.15);
+  const sl = s.slip || 0; e.screech.f.frequency.setTargetAtTime(1700 + sl * 1300 + Math.random() * 150, t, 0.05); e.screech.g.gain.setTargetAtTime(sl > 0.22 ? Math.min(0.11, (sl - 0.2) * 0.16) : 0, t, 0.05);
+  e.whoosh.g.gain.setTargetAtTime(s.boost ? 0.06 : 0, t, 0.08);
+  if (e.boost && !s.boost && spd > 0.5 && kind !== 'kart') burst(a, 0.4, 2500, 0.11, true);              // turbo blow-off when the boost ends
+  if (kind === 'super' && e.thr && !s.thr && e.rpm > 0.5) { burst(a, 0.08, 900, 0.22); setTimeout(() => { if (eng === e) burst(a, 0.07, 700, 0.18); }, 70 + Math.random() * 80); }   // backfire pops on lift-off
+  e.thr = s.thr ? 1 : 0; e.boost = s.boost ? 1 : 0;
+  clearTimeout(engTimer); engTimer = setTimeout(() => engineStop(), 300);                                   // no updates (menu, paused): shut the engine off
+}
+export function engineStop(now) {
+  clearTimeout(engTimer); const e = eng; if (!e) return; eng = null;
+  try { const a = ctx, t = a.currentTime; e.out.gain.cancelScheduledValues(t); e.out.gain.setTargetAtTime(0, t, now ? 0.01 : 0.08); for (const n of e.nodes) n.stop(t + 0.4); } catch (_) {}
+}
+
 export const STEP_KINDS = ['soft', 'grass', 'wood', 'stone', 'tile', 'carpet', 'gravel', 'sand', 'snow', 'mud', 'metal', 'splash', 'silent'];
 const STEPS = {
   soft: () => tick(380 + Math.random() * 160, 0.035, 0.28),

@@ -18,7 +18,7 @@ import { TILE, COLOR_HEX, FLOOR_COLORS } from './config.js';
 import { S } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
-import { sound } from './audio.js';
+import { sound, engineSound, engineStop } from './audio.js';
 
 // Go-Kart: 2 tiles wide, 3 long, one seat for the driver.
 // Local kart coordinates: x points forward, y to the right. Speeds are in world px per second (walking is 175).
@@ -82,7 +82,7 @@ export function driveStart(it) {
   return b;
 }
 export function driveEnd(it) {
-  const b = xOf(it); b.driver = false; b.v = 0; b.vx = 0; b.vy = 0; b.bst = 0; b.brk = 0; park(it, b);
+  const b = xOf(it); engineStop(); b.driver = false; b.v = 0; b.vx = 0; b.vy = 0; b.bst = 0; b.brk = 0; park(it, b);
   return kartExit(it, 0);
 }
 const inKart = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, c = Math.cos(b.ang), n = Math.sin(b.ang); return Math.abs(dx * c + dy * n) < spec(b).len + m && Math.abs(-dx * n + dy * c) < spec(b).wid + m; };
@@ -191,7 +191,7 @@ function superUpdate(b, dt, dx, dy, ctl) {
   } else b.pw = null;
   if (b.sk.length > 260) b.sk.splice(0, b.sk.length - 260);
   if (b.smk.length > 60) b.smk.splice(0, b.smk.length - 60);
-  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = Math.max(0.05, (boosting ? 0.09 : 0.14) - b.v / 14000); }
+  b.sl = b.v > 120 ? Math.min(1, slip / 260) : 0;
   return b;
 }
 function kartUpdate(b, dt, dx, dy, ctl) {
@@ -220,12 +220,11 @@ function kartUpdate(b, dt, dx, dy, ctl) {
   if (stuck || !hit(nx, b.y, R)) b.x = nx; else b.v *= 0.35;
   if (stuck || !hit(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
   b.t += dt; b.snd -= dt; b.spin += b.v * dt;
-  if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = (boosting ? 0.14 : 0.2); }
   return b;
 }
 export function driveUpdate(it, dt, dx, dy, ctl) {
   const b = xOf(it);
-  if (b.kind === 'kart') return kartUpdate(b, dt, dx, dy, ctl || {});
+  if (b.kind === 'kart') { const r = kartUpdate(b, dt, dx, dy, ctl || {}); engineSound(b.sc ? 'super' : b.car ? 'car' : 'kart', { spd: b.v / spec(b).base, thr: dx || dy ? 1 : 0, boost: b.bst, slip: b.sc ? b.sl : 0, brake: b.brk }); return r; }
   const max = 80, acc = 280, R = 12;
   if (dx || dy) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
