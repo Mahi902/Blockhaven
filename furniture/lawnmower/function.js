@@ -39,7 +39,7 @@ const menu = (api, title, subtitle, rows) => {
 export default api => {
   const on = api.state.stage | 0;
   menu(api, "Lawn Mower", on ? "Engine running." : "Engine off.", [
-    on ? ["Stop the engine", "Let the blade wind down", () => { api.sound("click"); timed(api, 0, 0); }] : ["Start the engine", "Pull the cord", () => { api.sound("switch"); timed(api, 1, 10000); }],
-    api.inside ? null : ["Push it along", "Walk behind it", () => { api.sound("switch"); api.run(1); timed(api, 1, 10000); }],
+    on ? ["Stop the engine", "Let the blade wind down", () => { api.sound("click"); timed(api, 0, 0); }] : ["Start the engine", "Pull the cord", () => { api.sound("switch"); api.lock({ ms: 1200, face: api.itemPos, anim: "scrub" }); timed(api, 1, 12000); }],
+    ["Push it along", "Walk behind it", () => { api.sound("switch"); api.run(1); timed(api, 1, 12000); }],
   ]);
 };

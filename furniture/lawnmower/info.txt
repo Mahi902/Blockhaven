@@ -1,4 +1,4 @@
 name=Lawn Mower
-description=Push it to cut the grass.
+description=Start it and push it along.
 block=1
 function=Mow
