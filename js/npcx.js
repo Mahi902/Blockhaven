@@ -473,7 +473,7 @@ function drawSuper(c, b, col) {
   if (b.lt) {   // long, sharp headlight beams
     for (const [r, a] of [[340, 0.55], [220, 0.4]]) {
       const g = c.createLinearGradient(80, 0, r, 0); g.addColorStop(0, 'rgba(235,245,255,' + a + ')'); g.addColorStop(1, 'rgba(235,245,255,0)');
-      c.fillStyle = g; c.beginPath(); c.moveTo(78, -20); c.lineTo(r, -r * 0.34); c.lineTo(r, r * 0.34); c.lineTo(78, 20); c.closePath(); c.fill();
+      c.fillStyle = g; c.beginPath(); c.moveTo(80, -11); c.lineTo(r, -r * 0.34); c.lineTo(r, r * 0.34); c.lineTo(80, 11); c.closePath(); c.fill();
     }
     c.fillStyle = 'rgba(80,190,255,.16)'; c.beginPath(); c.ellipse(0, 0, 100, 52, 0, 0, 7); c.fill();   // underglow
   }
@@ -481,11 +481,11 @@ function drawSuper(c, b, col) {
   c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -96, 96, 192); c.restore();
   c.scale(0.92, 0.92);
   if (b.lt) {
-    c.fillStyle = 'rgba(255,255,255,.95)'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(80, sg * 10); c.lineTo(64, sg * 16.5); c.lineTo(63, sg * 14); c.lineTo(78, sg * 8.5); c.closePath(); c.fill(); }
-    c.fillStyle = 'rgba(255,40,40,.85)'; rr(c, -98, -30, 5, 60, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; rr(c, -106, -33, 14, 66, 6); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 4; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(76, sg * 11.5); c.lineTo(87, sg * 7.4); c.stroke(); c.beginPath(); c.arc(88, sg * 7.4, 3.5, 0, 7); c.fill(); }
+    c.fillStyle = 'rgba(255,40,40,.9)'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-82, sg * 12); c.lineTo(-86, sg * 18); c.lineTo(-90, sg * 22); c.lineTo(-86, sg * 24); c.lineTo(-83, sg * 18); c.closePath(); c.fill(); }
   }
-  if (b.brk) { c.fillStyle = 'rgba(255,40,40,.9)'; rr(c, -99, -32, 6, 64, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.35)'; c.beginPath(); c.arc(-104, -22, 12, 0, 7); c.arc(-104, 22, 12, 0, 7); c.fill(); }
-  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[94, -20], [94, 20], [-98, -34], [-98, 34]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
+  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.4)'; c.beginPath(); c.arc(-100, -22, 12, 0, 7); c.arc(-100, 22, 12, 0, 7); c.fill(); c.fillStyle = '#ff2a2a'; for (const sg of [-1, 1]) { c.beginPath(); c.arc(-88, sg * 20, 4, 0, 7); c.fill(); } }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[92, -8], [92, 8], [-96, -22], [-96, 22]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
   // lifted engine cover: the vents glow and the hatch swings up behind the wing
   if (b.tra > 0.02) {
     c.fillStyle = 'rgba(255,110,40,' + (0.35 * b.tra) + ')'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-36, sg * 5); c.lineTo(-42, sg * 22); c.lineTo(-74, sg * 24); c.lineTo(-80, sg * 9); c.lineTo(-60, sg * 5); c.closePath(); c.fill(); }
