@@ -1,5 +1,5 @@
 name=Lawn Mower
-description=Start it and push it around the yard.
+description=Start it and push it around. The clippings take the colour of the floor under it.
 block=1
 function=Mow
 npc=1

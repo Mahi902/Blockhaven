@@ -14,7 +14,7 @@
 // Blockhaven - NPCs. An NPC is a furniture folder with npc=1 in info.txt; the piece on the grid is its dock/home,
 // Blockhaven - NPC creatures and vehicles: Go-Kart and Lawn Mower (drivable), Crab (roams), Bees (a swarm round its hive).
 // Like the cat and the robot, each placed piece has a live body kept here; npc.js and render.js call in.
-import { TILE, COLOR_HEX } from './config.js';
+import { TILE, COLOR_HEX, FLOOR_COLORS } from './config.js';
 import { S } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
@@ -50,6 +50,9 @@ export function xOf(it) {
 }
 export const xDepth = it => { const b = xOf(it); return b.kind === 'kart' ? b.y - KART.len : b.y + (b.driver ? 6 : b.kind === 'bees' ? 4 : 12); };   // a kart lies flat: everybody sitting in or walking by it is drawn over it
 
+/** The colour of whatever floor is under a point: the painted floor tile, or the plain grass ground where nothing is painted. */
+const GROUND = '#6cc04a';
+const groundAt = (x, y) => { const f = W.world.floors[W.ckey(Math.floor(x / TILE), Math.floor(y / TILE))]; return f ? (FLOOR_COLORS[f] || COLOR_HEX[f] || GROUND) : GROUND; };
 const blocked = (x, y, r) => x < r || y < r || x > W.world.w * TILE - r || y > W.world.h * TILE - r || W.circleHits(x, y, r);
 
 function park(it, b) {
@@ -147,7 +150,7 @@ export function driveUpdate(it, dt, dx, dy, ctl) {
   if (!blocked(b.x, ny, R)) b.y = ny; else b.v *= 0.35;
   b.t += dt; b.snd -= dt; b.spin += dt * 40;
   if (b.v > 8 && b.snd <= 0) { sound('engine'); b.snd = 0.28; }
-  if (b.v > 6) for (let i = 0; i < 2; i++) b.parts.push({ x: b.x + Math.cos(b.ang + 1.57) * 8, y: b.y + Math.sin(b.ang + 1.57) * 8, vx: Math.cos(b.ang + 1.2 + Math.random() * .8) * 45 + (Math.random() - .5) * 20, vy: -30 - Math.random() * 30, z: 4, l: 0.7 });
+  if (b.v > 6) for (let i = 0; i < 2; i++) b.parts.push({ c: shade(groundAt(b.x, b.y), (Math.random() - .5) * .3), x: b.x + Math.cos(b.ang + 1.57) * 8, y: b.y + Math.sin(b.ang + 1.57) * 8, vx: Math.cos(b.ang + 1.2 + Math.random() * .8) * 45 + (Math.random() - .5) * 20, vy: -30 - Math.random() * 30, z: 4, l: 0.7 });
   return b;
 }
 
@@ -211,7 +214,7 @@ export function drawX(c, it) {
     for (let i = 0; i < 2; i++) { const a = b.spin + i * Math.PI; c.moveTo(1 + Math.cos(a) * 5.5, Math.sin(a) * 5.5); c.lineTo(1 - Math.cos(a) * 5.5, -Math.sin(a) * 5.5); } c.stroke();
     c.fillStyle = dark; rr(c, 8, 8, 6, 5, 1.5); c.fill();
     c.restore();
-    c.fillStyle = '#6cc04a'; for (const p of b.parts) { c.globalAlpha = Math.max(0, p.l / 0.7); c.fillRect(p.x, p.y - p.z, 2.2, 2.2); } c.globalAlpha = 1;
+    for (const p of b.parts) { c.fillStyle = p.c || GROUND; c.globalAlpha = Math.max(0, p.l / 0.7); c.fillRect(p.x, p.y - p.z, 2.2, 2.2); } c.globalAlpha = 1;
     return;
   }
   const t = b.t;
