@@ -47,15 +47,19 @@ const field = (api, tag, props) => {
 
 const TOOLS = ["Hammer", "Wrench", "Screwdriver", "Pliers", "Tape measure", "Handsaw"];
 export default api => {
-  const { h } = api.ui, st = api.state, open = !!st.stage, out = st.out || (st.out = []);
+  const st = api.state, open = !!st.stage;
   if (!open) { api.sound("click"); api.lock(Object.assign({ ms: 700 }, face(api))); api.after(700, () => { if (api.exists()) setStage(api, 1); }); return; }
+  show(api);
+};
+function show(api) {
+  const { h } = api.ui, st = api.state, out = st.out || (st.out = []);
   const rows = TOOLS.map(t => api.ui.choice(t, out.includes(t) ? "Taken out" : "In the box", () => {
     api.closeModal(); api.sound("click");
     if (out.includes(t)) out.splice(out.indexOf(t), 1); else out.push(t);
-    api.save(); api.after(0, () => api.ride ? null : null);
+    api.save(); show(api);
   }));
   api.modal({ title: "Toolbox", subtitle: out.length + " of " + TOOLS.length + " tools out", body: h("div", { class: "bh-list" }, rows), buttons: [
-    out.length && { label: "Put everything back", kind: "green", onClick: () => { api.closeModal(); api.sound("click"); st.out = []; api.save(); } },
+    out.length && { label: "Put everything back", kind: "green", onClick: () => { api.closeModal(); api.sound("click"); st.out = []; api.save(); show(api); } },
     { label: "Close the lid", kind: "blue", onClick: () => { api.closeModal(); api.sound("switch"); setStage(api, 0); } },
   ].filter(Boolean) });
 };
