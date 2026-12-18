@@ -1,4 +1,6 @@
-name=Beehive
-description=Buzzing quietly.
+name=Bees
+description=A skep with a swarm of bees circling it. Poke it and they come after you.
 block=1
-function=Listen
+function=Poke
+npc=1
+kind=bees
