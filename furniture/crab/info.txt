@@ -1,4 +1,6 @@
 name=Crab
-description=Scuttles sideways. Pinches when poked.
+description=Scuttles around its spot. Pinches when poked.
 block=1
 function=Poke
+npc=1
+kind=crab

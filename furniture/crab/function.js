@@ -11,4 +11,6 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-export default api => { api.state._t = Date.now(); const s = api.state.stage | 0; if (s) { delete api.state.stage; api.say("Sorry, little guy."); } else { api.state.stage = 1; api.say(["Ow! He pinched me!", "Snip snip! Okay, okay!"][Math.floor(Math.random() * 2)]); } api.sound("click"); };
+// A TV with real channels. Each has its own live-synthesised soundtrack and a flickering screen glow.
+// Crab: it wanders near where it was placed. Poking it makes it raise its claws and scurry away.
+export default api => { api.bot.poke(); };
