@@ -68,9 +68,9 @@ export default api => {
     ring();
   };
   const pad = h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;" }, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map(k => h("button", { style: "padding:14px;font:800 20px sans-serif;border:3px solid #0f172a;border-radius:12px;background:#fff;", onclick: () => key(k) }, k)));
-  api.modal({ title: "Desk Phone", subtitle: "Handset off the hook.", body: h("div", {}, [readout, pad]), buttons: [
+  api.modal({ title: "Desk Phone", subtitle: "Handset off the hook.", body: h("div", {}, [readout, pad]), onClose: () => { ringing = 0; if (api.exists()) setStage(api, 0); }, buttons: [
     { label: "Call", kind: "green", onClick: () => { call(); return false; } },
     { label: "Clear", kind: "blue", onClick: () => { if (!ringing) { num = ""; show(""); } return false; } },
-    { label: "Hang up", kind: "blue", onClick: () => { ringing = 0; api.closeModal(); api.sound("switch"); setStage(api, 0); } },
+    { label: "Hang up", kind: "blue", onClick: () => { api.sound("switch"); api.closeModal(); } },
   ] });
 };
