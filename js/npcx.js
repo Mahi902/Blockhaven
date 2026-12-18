@@ -43,7 +43,7 @@ export const CAR = {
 export const SUPER = {
   car: true, sc: true, base: 900, boost: 1.4, brake: 0.55, boostSecs: 5, rechargeSecs: 6, horn: 2, acc: 1150,
   len: 88, wid: 42, R: 30,
-  seats: [[4, -14], [4, 14]],   // [0] is the driver
+  seats: [[1, -17], [1, 17]],   // [0] is the driver
 };
 KART.acc = 640;
 const spec = b => (b.sc ? SUPER : b.car ? CAR : KART);
@@ -473,22 +473,23 @@ function drawSuper(c, b, col) {
   if (b.lt) {   // long, sharp headlight beams
     for (const [r, a] of [[340, 0.55], [220, 0.4]]) {
       const g = c.createLinearGradient(80, 0, r, 0); g.addColorStop(0, 'rgba(235,245,255,' + a + ')'); g.addColorStop(1, 'rgba(235,245,255,0)');
-      c.fillStyle = g; c.beginPath(); c.moveTo(80, -11); c.lineTo(r, -r * 0.34); c.lineTo(r, r * 0.34); c.lineTo(80, 11); c.closePath(); c.fill();
+      c.fillStyle = g; c.beginPath(); c.moveTo(86, -22); c.lineTo(r, -r * 0.36); c.lineTo(r, r * 0.36); c.lineTo(86, 22); c.closePath(); c.fill();
     }
     c.fillStyle = 'rgba(80,190,255,.16)'; c.beginPath(); c.ellipse(0, 0, 100, 52, 0, 0, 7); c.fill();   // underglow
   }
   const im = supImg(b.cn || 'white');
   c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -48, -96, 96, 192); c.restore();
-  c.scale(0.92, 0.92);
   if (b.lt) {
-    c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 4; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(76, sg * 11.5); c.lineTo(87, sg * 7.4); c.stroke(); c.beginPath(); c.arc(88, sg * 7.4, 3.5, 0, 7); c.fill(); }
-    c.fillStyle = 'rgba(255,40,40,.9)'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-82, sg * 12); c.lineTo(-86, sg * 18); c.lineTo(-90, sg * 22); c.lineTo(-86, sg * 24); c.lineTo(-83, sg * 18); c.closePath(); c.fill(); }
+    for (const sg of [-1, 1]) {   // headlight glow on the fender corners, tail lights under the wing
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(76, sg * 26, 8, 0, 7); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(76, sg * 26, 3.2, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,40,40,.9)'; rr(c, -97, sg * 17 - 7, 6, 14, 2); c.fill(); c.fillStyle = 'rgba(255,60,60,.3)'; rr(c, -106, sg * 17 - 10, 14, 20, 6); c.fill();
+    }
   }
-  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.4)'; c.beginPath(); c.arc(-100, -22, 12, 0, 7); c.arc(-100, 22, 12, 0, 7); c.fill(); c.fillStyle = '#ff2a2a'; for (const sg of [-1, 1]) { c.beginPath(); c.arc(-88, sg * 20, 4, 0, 7); c.fill(); } }
-  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[92, -8], [92, 8], [-96, -22], [-96, 22]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
+  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.4)'; c.beginPath(); c.arc(-100, -17, 13, 0, 7); c.arc(-100, 17, 13, 0, 7); c.fill(); c.fillStyle = '#ff2a2a'; for (const sg of [-1, 1]) { rr(c, -97, sg * 17 - 7, 6, 14, 2); c.fill(); } }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[78, -28], [78, 28], [-96, -17], [-96, 17]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 11, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); } }
   // lifted engine cover: the vents glow and the hatch swings up behind the wing
   if (b.tra > 0.02) {
-    c.fillStyle = 'rgba(255,110,40,' + (0.35 * b.tra) + ')'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-36, sg * 5); c.lineTo(-42, sg * 22); c.lineTo(-74, sg * 24); c.lineTo(-80, sg * 9); c.lineTo(-60, sg * 5); c.closePath(); c.fill(); }
+    c.fillStyle = 'rgba(255,110,40,' + (0.35 * b.tra) + ')'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-66, sg * 17.4); c.lineTo(-72, sg * 10.6); c.lineTo(-67, sg * 3.9); c.lineTo(-44, sg * 3.9); c.lineTo(-39, sg * 11.8); c.lineTo(-48, sg * 17.4); c.closePath(); c.fill(); }
     c.fillStyle = low; c.strokeStyle = dark; c.lineWidth = 1.8; rr(c, -99 - 30 * b.tra, -22, 30 * b.tra + 6, 44, 6); c.fill(); c.stroke();
     c.fillStyle = '#08090b'; rr(c, -95 - 24 * b.tra, -16, 20 * b.tra, 32, 4); c.fill();
   }
@@ -496,13 +497,13 @@ function drawSuper(c, b, col) {
   for (let i = 0; i < 2; i++) {
     const a = b.da[i]; if (a < 0.02) continue;
     const s = i === 0 ? -1 : 1;
-    c.fillStyle = '#0a0b0e'; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(8, s * 35); c.lineTo(-8, s * 37); c.lineTo(-8, s * 30); c.lineTo(8, s * 27); c.closePath(); c.globalAlpha = a; c.fill(); c.globalAlpha = 1;
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(10, s * (44 + 12 * a), 20, 4 + 2 * a, 0, 0, 7); c.fill();
-    c.save(); c.translate(0, s * 8 * a); c.translate(0, s * 33); c.scale(1, 1 - 0.45 * a); c.translate(0, -s * 33);
-    c.fillStyle = lit; c.strokeStyle = dark; c.lineWidth = 1.8; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(8, s * 35); c.lineTo(-8, s * 38); c.lineTo(-8, s * 31); c.lineTo(8, s * 28); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#1b2a3a'; c.beginPath(); c.moveTo(24, s * 29.5); c.lineTo(10, s * 33.5); c.lineTo(2, s * 34.5); c.lineTo(2, s * 31.5); c.lineTo(10, s * 30); c.closePath(); c.fill();
+    c.fillStyle = '#0a0b0e'; c.beginPath(); c.moveTo(22, s * 31); c.lineTo(2, s * 38); c.lineTo(-18, s * 38.5); c.lineTo(-18, s * 31); c.lineTo(2, s * 30); c.closePath(); c.globalAlpha = a; c.fill(); c.globalAlpha = 1;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(2, s * (46 + 10 * a), 20, 4 + 2 * a, 0, 0, 7); c.fill();
+    c.save(); c.translate(0, s * 9 * a); c.translate(0, s * 34); c.scale(1, 1 - 0.5 * a); c.translate(0, -s * 34);
+    c.fillStyle = lit; c.strokeStyle = dark; c.lineWidth = 1.8; c.beginPath(); c.moveTo(22, s * 31); c.lineTo(2, s * 38); c.lineTo(-18, s * 39.5); c.lineTo(-18, s * 31); c.lineTo(2, s * 30); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#1b2a3a'; c.beginPath(); c.moveTo(16, s * 32); c.lineTo(3, s * 36); c.lineTo(-8, s * 36.5); c.lineTo(-8, s * 33); c.lineTo(3, s * 32); c.closePath(); c.fill();
     c.restore();
-    c.strokeStyle = '#9aa3ae'; c.lineWidth = 2; c.beginPath(); c.moveTo(31, s * 28); c.lineTo(32, s * (28 + 12 * a)); c.stroke();
+    c.strokeStyle = '#9aa3ae'; c.lineWidth = 2; c.beginPath(); c.moveTo(22, s * 31); c.lineTo(23, s * (31 + 14 * a)); c.stroke();
   }
   if (b.bst) {   // boost: twin flames, blue core
     const f = 26 + Math.random() * 22;

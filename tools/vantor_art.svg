@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 820" width="420" height="820">
+  <defs>
+    <linearGradient id="whiteBodyMain" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B8BDC2" />
+      <stop offset="14%" stop-color="#EAEEF2" />
+      <stop offset="35%" stop-color="#FFFFFF" />
+      <stop offset="50%" stop-color="#F2F4F7" />
+      <stop offset="65%" stop-color="#FFFFFF" />
+      <stop offset="86%" stop-color="#EAEEF2" />
+      <stop offset="100%" stop-color="#B0B5BA" />
+    </linearGradient>
+    <linearGradient id="whiteFacetLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CFD4D9" />
+    </linearGradient>
+    <linearGradient id="whiteFacetRight" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7F9FA" />
+      <stop offset="100%" stop-color="#B8BEC4" />
+    </linearGradient>
+    <linearGradient id="matteBlack" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B0C0E" />
+      <stop offset="50%" stop-color="#1E2024" />
+      <stop offset="100%" stop-color="#0B0C0E" />
+    </linearGradient>
+    <radialGradient id="seatLeather" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#2B2D30" />
+      <stop offset="70%" stop-color="#141517" />
+      <stop offset="100%" stop-color="#09090B" />
+    </radialGradient>
+    <linearGradient id="rossoTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF3B2F" />
+      <stop offset="50%" stop-color="#D91E18" />
+      <stop offset="100%" stop-color="#96110D" />
+    </linearGradient>
+    <linearGradient id="windshieldGlass" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#1A2228" stop-opacity="0.65" />
+      <stop offset="50%" stop-color="#0D1216" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#2E3B44" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+  <g>
+    <path d="M 92 104 Q 210 74 328 104 L 325 134 Q 210 106 95 134 Z" fill="url(#matteBlack)" stroke="#2A2D32" stroke-width="1" />
+    <polygon points="90,104 97,102 98,136 91,134" fill="#0A0A0C" />
+    <polygon points="330,104 323,102 322,136 329,134" fill="#0A0A0C" />
+    <rect x="166" y="106" width="5" height="22" fill="#181A1D" />
+    <rect x="249" y="106" width="5" height="22" fill="#181A1D" />
+    <path d="
+      M 102 126
+      Q 210 96 318 126
+      L 342 152
+      Q 358 215 352 295
+      L 346 390
+      L 344 510
+      Q 356 595 344 655
+      L 318 692
+      L 272 718
+      L 210 732
+      L 148 718
+      L 102 692
+      L 76 655
+      Q 64 595 76 510
+      L 74 390
+      L 68 295
+      Q 62 215 78 152
+      Z" fill="url(#whiteBodyMain)" stroke="#8E949A" stroke-width="1.2" />
+    <polygon points="102,126 142,118 124,295 82,265 78,152" fill="url(#whiteFacetLeft)" opacity="0.85" />
+    <polygon points="318,126 278,118 296,295 338,265 342,152" fill="url(#whiteFacetRight)" opacity="0.85" />
+    <polygon points="94,182 122,162 126,272 88,248" fill="#111315" />
+    <polygon points="326,182 298,162 294,272 332,248" fill="#111315" />
+    <polygon points="100,192 118,178 120,235 96,225" fill="#23262B" />
+    <polygon points="320,192 302,178 300,235 324,225" fill="#23262B" />
+    <polygon points="196,112 224,112 222,258 198,258" fill="#FFFFFF" />
+    <line x1="210" y1="112" x2="210" y2="258" stroke="#CFD4D9" stroke-width="1.5" />
+    <polygon points="148,168 172,146 196,164 196,246 168,264 148,232" fill="#0D0E10" stroke="#A6ACB2" stroke-width="1.5" />
+    <polygon points="272,168 248,146 224,164 224,246 252,264 272,232" fill="#0D0E10" stroke="#A6ACB2" stroke-width="1.5" />
+    <g fill="#3E4247" stroke="#6E737B" stroke-width="0.8">
+      <rect x="158" y="168" width="28" height="12" rx="2" />
+      <rect x="156" y="188" width="32" height="16" rx="3" />
+      <rect x="160" y="212" width="26" height="18" rx="2" />
+      <circle cx="174" cy="196" r="4" fill="#18191C" />
+      <line x1="154" y1="175" x2="192" y2="232" stroke="#8C929B" stroke-width="2" />
+      <rect x="234" y="168" width="28" height="12" rx="2" />
+      <rect x="232" y="188" width="32" height="16" rx="3" />
+      <rect x="234" y="212" width="26" height="18" rx="2" />
+      <circle cx="246" cy="196" r="4" fill="#18191C" />
+      <line x1="266" y1="175" x2="228" y2="232" stroke="#8C929B" stroke-width="2" />
+    </g>
+    <polygon points="210,256 196,282 224,282" fill="#121316" stroke="#B5BBC2" stroke-width="1.2" />
+    <polygon points="210,264 203,278 217,278" fill="#3A3E44" />
+    <polygon points="122,295 144,252 178,298 242,298 276,252 298,295 288,334 132,334" fill="#121315" />
+    <polygon points="144,252 178,298 186,286 164,258" fill="#EEF1F4" />
+    <polygon points="276,252 242,298 234,286 256,258" fill="#D5DBE0" />
+    <polygon points="90,304 98,309 98,319 90,324 82,319 82,309" fill="#F4F6F8" stroke="#9AA0A6" stroke-width="1" />
+    <polygon points="68,285 76,295 75,345 69,332" fill="#111214" />
+    <polygon points="352,285 344,295 345,345 351,332" fill="#111214" />
+    <path d="
+      M 104 332
+      L 316 332
+      L 326 485
+      Q 210 512 94 485
+      Z" fill="#101113" stroke="#2C2F34" stroke-width="2" />
+    <rect x="114" y="324" width="192" height="18" rx="4" fill="#1B1D20" />
+    <rect x="136" y="330" width="38" height="10" rx="3" fill="#2A2D32" />
+    <rect x="246" y="330" width="38" height="10" rx="3" fill="#2A2D32" />
+    <polygon points="190,348 230,348 236,488 184,488" fill="#191B1E" stroke="#2E3238" stroke-width="1" />
+    <rect x="196" y="422" width="28" height="44" rx="2" fill="#0D0E10" stroke="#454952" stroke-width="1" />
+    <g fill="#6E7480">
+      <rect x="200" y="432" width="4" height="8" rx="1" />
+      <rect x="206" y="432" width="4" height="8" rx="1" />
+      <rect x="212" y="432" width="4" height="8" rx="1" />
+      <rect x="218" y="432" width="4" height="8" rx="1" />
+      <circle cx="210" cy="452" r="4" fill="#D91E18" />
+    </g>
+    <g transform="translate(148, 405)">
+      <ellipse cx="0" cy="5" rx="36" ry="56" fill="url(#seatLeather)" stroke="#2A2D32" stroke-width="1.5" />
+      <rect x="-15" y="-56" width="30" height="22" rx="8" fill="#1B1D20" stroke="#34383E" stroke-width="1" />
+      <path d="
+        M -4 -36
+        L 4 -36
+        L 6 -26
+        C 24 -22, 30 -4, 26 18
+        C 22 36, 10 46, 0 50
+        C -10 46, -22 36, -26 18
+        C -30 -4, -24 -22, -6 -26
+        Z" fill="none" stroke="url(#rossoTrim)" stroke-width="5.5" stroke-linejoin="round" />
+      <ellipse cx="0" cy="12" rx="18" ry="28" fill="#141517" />
+    </g>
+    <g transform="translate(272, 405)">
+      <ellipse cx="0" cy="5" rx="36" ry="56" fill="url(#seatLeather)" stroke="#2A2D32" stroke-width="1.5" />
+      <rect x="-15" y="-56" width="30" height="22" rx="8" fill="#1B1D20" stroke="#34383E" stroke-width="1" />
+      <path d="
+        M -4 -36
+        L 4 -36
+        L 6 -26
+        C 24 -22, 30 -4, 26 18
+        C 22 36, 10 46, 0 50
+        C -10 46, -22 36, -26 18
+        C -30 -4, -24 -22, -6 -26
+        Z" fill="none" stroke="url(#rossoTrim)" stroke-width="5.5" stroke-linejoin="round" />
+      <ellipse cx="0" cy="12" rx="18" ry="28" fill="#141517" />
+    </g>
+    <path d="M 102 480 Q 210 508 318 480 L 310 558 Q 210 578 110 558 Z" fill="#15171A" />
+    <path d="M 244 486 L 298 486 L 294 526 Q 271 536 248 526 Z" fill="#23272C" stroke="#3B4048" stroke-width="1" />
+    <path d="M 250 474 Q 271 464 292 474" fill="none" stroke="#0C0D0F" stroke-width="6" stroke-linecap="round" />
+    <line x1="142" y1="506" x2="174" y2="506" stroke="#8C929B" stroke-width="1.2" stroke-dasharray="3 2" />
+    <path d="
+      M 118 468
+      Q 210 488 302 468
+      L 322 562
+      Q 210 594 98 562
+      Z" fill="url(#windshieldGlass)" />
+    <path d="
+      M 114 464
+      Q 210 484 306 464
+      L 328 566
+      Q 210 598 92 566
+      Z" fill="none" stroke="#111214" stroke-width="9" stroke-linejoin="round" />
+    <path d="M 114 464 Q 210 484 306 464 L 302 478 Q 210 496 118 478 Z" fill="#0E0F11" />
+    <polygon points="94,486 52,478 55,494 92,496" fill="#0F1012" />
+    <polygon points="52,478 68,480 66,492 55,494" fill="#2A2E33" />
+    <polygon points="326,486 368,478 365,494 328,496" fill="#0F1012" />
+    <polygon points="368,478 352,480 354,492 365,494" fill="#2A2E33" />
+    <polygon points="96,574 134,588 128,598 92,584" fill="#101113" />
+    <polygon points="324,574 286,588 292,598 328,584" fill="#101113" />
+    <polygon points="134,592 162,718 148,718 102,692 86,610" fill="url(#whiteFacetLeft)" opacity="0.7" />
+    <polygon points="286,592 258,718 272,718 318,692 334,610" fill="url(#whiteFacetRight)" opacity="0.7" />
+    <line x1="136" y1="594" x2="162" y2="718" stroke="#B8BEC4" stroke-width="1.3" />
+    <line x1="284" y1="594" x2="258" y2="718" stroke="#B8BEC4" stroke-width="1.3" />
+    <path d="M 150 704 Q 210 718 270 704" fill="none" stroke="#9AA0A6" stroke-width="1.2" />
+    <g>
+      <polygon points="92,642 126,664 134,694 102,684" fill="#0B0C0E" stroke="#5A6066" stroke-width="1" />
+      <path d="M 104 676 L 116 668 L 124 678 M 116 668 L 116 656" fill="none" stroke="#F8FAFC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g>
+      <polygon points="328,642 294,664 286,694 318,684" fill="#0B0C0E" stroke="#5A6066" stroke-width="1" />
+      <path d="M 316 676 L 304 668 L 296 678 M 304 668 L 304 656" fill="none" stroke="#F8FAFC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <circle cx="210" cy="716" r="4" fill="#0B0C0E" stroke="#D4AF37" stroke-width="1.2" />
+  </g>
+</svg>
