@@ -1,0 +1,6 @@
+name=Zephyr Rapide
+description=An ultra-fast sportbike for two: same speed, boost and drift handbrake as the supercar. Lights, hazards and a horn for the rider.
+block=1
+function=Hop on
+npc=1
+kind=kart

@@ -53,8 +53,10 @@ export const BUS = {
   seats: [[112, -24], ...[62, 34, 6, -22, -50, -78, -106].flatMap(x => [[x, -26], [x, 26]])],   // [0] is the driver
   doors: [96, -16],   // x of the two folding doors on the right side
 };
+// Zephyr Rapide: a sportbike, 1 tile wide and 3 long, rider + one passenger. Exactly the supercar's speed, boost, grip and handbrake drift.
+export const BIKE = { ...SUPER, bike: true, len: 62, wid: 18, R: 15, seats: [[10, 0], [-14, 0]] };
 KART.acc = 640;
-const spec = b => (b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
+const spec = b => (b.bike ? BIKE : b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
 export const kartSpec = it => spec(xOf(it));
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -67,7 +69,7 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor' || it.type === 'metrobus', sc: it.type === 'vantor', bus: it.type === 'metrobus', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor' || it.type === 'metrobus' || it.type === 'sportbike', sc: it.type === 'vantor' || it.type === 'sportbike', bike: it.type === 'sportbike', bus: it.type === 'metrobus', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
@@ -116,12 +118,12 @@ export function kartHorn(it) {
 function carSave(it, b) { const st = it.state || (it.state = {}); st.dr = b.dr; st.lt = b.lt; st.hz = b.hz; st.tr = b.tr; W.touch(); }
 export function carToggle(it, what, slot = 0) {
   const b = xOf(it); if (!b.car) return false;
-  if (b.bus && what !== 'trunk' && !(S.player.seat && S.player.seat.kart === it.id && S.player.seat.slot === 0)) return false;   // bus: only the driver works the doors and lights
+  if ((b.bus || b.bike) && what !== 'trunk' && !(S.player.seat && S.player.seat.kart === it.id && S.player.seat.slot === 0)) return false;   // bus: only the driver works the doors and lights
   if (what === 'door') b.dr = b.bus ? (b.dr ? 0 : 3) : b.dr ^ (1 << slot); else if (what === 'lights') { b.lt = b.lt ? 0 : 1; sound('click'); } else if (what === 'hazard') { b.hz = b.hz ? 0 : 1; sound('click'); } else if (what === 'trunk') b.tr = b.tr ? 0 : 1;
   if (what === 'door' || what === 'trunk') sound('switch');
   carSave(it, b); return true;
 }
-export function carFlags(it) { const b = xOf(it); return { car: !!b.car, sc: !!b.sc, bus: !!b.bus, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
+export function carFlags(it) { const b = xOf(it); return { car: !!b.car, sc: !!b.sc, bus: !!b.bus, bike: !!b.bike, dr: b.dr, lt: !!b.lt, hz: !!b.hz, tr: !!b.tr }; }
 /** What the driver's buttons show: boost tank (0-1), whether it ran dry, seconds left on the horn. */
 export function kartStatus(it) { const b = xOf(it); return { en: b.en, exh: !!b.exh, hcd: b.hcd, bst: !!b.bst, brk: !!b.brk }; }
 const heard = new Map();
@@ -156,7 +158,7 @@ export function xRect(it) {
 
 /** Supercar physics: the car keeps its own velocity, so it slides. Grip falls with speed, the handbrake (brake) frees the rear for drifts, boost adds a launch. */
 function superUpdate(b, dt, dx, dy, ctl) {
-  const K = SUPER; b.hcd = Math.max(0, b.hcd - dt);
+  const K = spec(b); b.hcd = Math.max(0, b.hcd - dt);
   const brake = !!ctl.brake, steer = !!(dx || dy);
   if (b.exh && b.en >= 0.3) b.exh = 0;
   const boosting = !!ctl.boost && !brake && !b.exh && b.en > 0 && (steer || b.v > 20);
@@ -191,8 +193,8 @@ function superUpdate(b, dt, dx, dy, ctl) {
   b.v = Math.hypot(b.vx, b.vy); b.t += dt; b.snd -= dt; b.spin += b.v * dt;
   const slip = Math.abs(lat), now = performance.now();
   if (slip > 80 && b.v > 120) {   // tyre marks and smoke from both rear wheels
-    for (const sy of [-30, 30]) {
-      const wx = b.x - c * 56 - n * sy, wy = b.y - n * 56 + c * sy;
+    for (const sy of (b.bike ? [0] : [-30, 30])) {
+      const wx = b.x - c * (b.bike ? 48 : 56) - n * sy, wy = b.y - n * (b.bike ? 48 : 56) + c * sy;
       if (b.pw && b.pw[sy]) b.sk.push({ x1: b.pw[sy].x, y1: b.pw[sy].y, x2: wx, y2: wy, t: now });
       (b.pw || (b.pw = {}))[sy] = { x: wx, y: wy };
       if (Math.random() < 0.6) b.smk.push({ x: wx, y: wy, vx: -b.vx * 0.1 + (Math.random() - .5) * 30, vy: -b.vy * 0.1 + (Math.random() - .5) * 30, t: now, r: 6 + Math.random() * 6 });
@@ -233,7 +235,7 @@ function kartUpdate(b, dt, dx, dy, ctl) {
 }
 export function driveUpdate(it, dt, dx, dy, ctl) {
   const b = xOf(it);
-  if (b.kind === 'kart') { const r = kartUpdate(b, dt, dx, dy, ctl || {}); engineSound(b.sc ? 'super' : b.bus ? 'bus' : b.car ? 'car' : 'kart', { spd: b.v / spec(b).base, thr: dx || dy ? 1 : 0, boost: b.bst, slip: b.sc ? b.sl : 0, brake: b.brk }); return r; }
+  if (b.kind === 'kart') { const r = kartUpdate(b, dt, dx, dy, ctl || {}); engineSound(b.bike ? 'bike' : b.sc ? 'super' : b.bus ? 'bus' : b.car ? 'car' : 'kart', { spd: b.v / spec(b).base, thr: dx || dy ? 1 : 0, boost: b.bst, slip: b.sc ? b.sl : 0, brake: b.brk }); return r; }
   const max = 80, acc = 280, R = 12;
   if (dx || dy) {
     let da = Math.atan2(dy, dx) - b.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -294,7 +296,7 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind; b.cn = it.color;
   c.save();
-  if (k === 'kart') { if (b.sc) drawSuper(c, b, col); else if (b.bus) drawBus(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
+  if (k === 'kart') { if (b.bike) drawBike(c, b, col); else if (b.sc) drawSuper(c, b, col); else if (b.bus) drawBus(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);
@@ -464,6 +466,35 @@ function drawBus(c, b, col) {
   if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[162, -39], [162, 39], [-162, -39], [-162, 39], [10, 49], [10, -49]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 10, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 4, 0, 7); c.fill(); } }
   // the exhaust pipe sticks out of the back left
   c.fillStyle = '#2a2d33'; rr(c, -172, -34, 8, 8, 3); c.fill();
+}
+// ---- the Zephyr Rapide sportbike (nose along +x). Body picture: furniture/sportbike/<colour>.svg (tools/gen_sportbike.py); lights, hazards, flames, skid marks and tyre smoke are live.
+const bikeImgs = new Map();
+function bikeImg(name) {
+  let im = bikeImgs.get(name);
+  if (!im) { im = new Image(); im.src = 'furniture/sportbike/' + encodeURIComponent(name) + '.svg'; bikeImgs.set(name, im); }
+  return im;
+}
+function drawBike(c, b, col) {
+  const now = performance.now();
+  c.lineCap = 'round'; c.lineWidth = 4;
+  b.sk = b.sk.filter(s => now - s.t < 7000);
+  for (const s of b.sk) { c.strokeStyle = 'rgba(15,15,18,' + (0.5 * (1 - (now - s.t) / 7000)).toFixed(2) + ')'; c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke(); }
+  b.smk = b.smk.filter(s => now - s.t < 900);
+  for (const s of b.smk) { const k = (now - s.t) / 900; c.fillStyle = 'rgba(225,225,230,' + (0.45 * (1 - k)).toFixed(2) + ')'; c.beginPath(); c.arc(s.x + s.vx * k * 0.9, s.y + s.vy * k * 0.9, s.r * (1 + k * 1.6), 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(b.x, b.y + 6, BIKE.len, BIKE.wid - 4, b.ang, 0, 7); c.fill();
+  c.translate(b.x, b.y); c.rotate(b.ang); c.lineJoin = 'round';
+  if (b.lt) {
+    for (const [r, a] of [[320, 0.55], [200, 0.4]]) {
+      const g = c.createLinearGradient(50, 0, r, 0); g.addColorStop(0, 'rgba(235,245,255,' + a + ')'); g.addColorStop(1, 'rgba(235,245,255,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(52, -7); c.lineTo(r, -r * 0.2); c.lineTo(r, r * 0.2); c.lineTo(52, 7); c.closePath(); c.fill();
+    }
+  }
+  const im = bikeImg(b.cn || 'red');
+  c.save(); c.rotate(-Math.PI / 2); if (im.complete && im.naturalWidth) c.drawImage(im, -24, -72, 48, 144); c.restore();
+  if (b.lt) { c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(46, 0, 7, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(46, 0, 3, 0, 7); c.fill(); c.fillStyle = 'rgba(255,40,40,.9)'; rr(c, -59, -4, 4, 8, 2); c.fill(); }
+  if (b.brk) { c.fillStyle = 'rgba(255,60,60,.4)'; c.beginPath(); c.arc(-60, 0, 10, 0, 7); c.fill(); c.fillStyle = '#ff2a2a'; rr(c, -59, -4, 4, 8, 2); c.fill(); }
+  if (b.hz && Math.floor(now / 380) % 2) { for (const [hx, hy] of [[44, -17], [44, 17], [-58, -6], [-58, 6]]) { c.fillStyle = 'rgba(255,162,26,.35)'; c.beginPath(); c.arc(hx, hy, 8, 0, 7); c.fill(); c.fillStyle = '#ffa21a'; c.beginPath(); c.arc(hx, hy, 3.5, 0, 7); c.fill(); } }
+  if (b.bst) { const f = 22 + Math.random() * 20; c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(-62, -4); c.lineTo(-62 - f, 0); c.lineTo(-62, 4); c.closePath(); c.fill(); c.fillStyle = '#7fd0ff'; c.beginPath(); c.moveTo(-62, -2); c.lineTo(-62 - f * 0.5, 0); c.lineTo(-62, 2); c.closePath(); c.fill(); }
 }
 // ---- the Aeron Vantor supercar (nose along +x). Body picture: furniture/vantor/<colour>.svg (tools/gen_vantor.py); lifting doors, lights, engine cover, flames, skid marks and tyre smoke are live.
 const supImgs = new Map();

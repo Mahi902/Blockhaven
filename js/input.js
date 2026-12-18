@@ -94,7 +94,7 @@ function onKeyDown(e) {
   if (key === 'b') { handlers.toggleBuild && handlers.toggleBuild(); return; }
   if (S.mode === 'play') {
     if (key === 'h') { if (!e.repeat) honk(); return; }   // go-kart driver: beep
-    if (key === 'l') { const q = S.player.seat, it = q && q.kart ? WW.byId('item', q.id) : null; if (it && carFlags(it).car && (!carFlags(it).bus || q.slot === 0) && !e.repeat) carToggle(it, 'lights'); return; }   // family car: headlights
+    if (key === 'l') { const q = S.player.seat, it = q && q.kart ? WW.byId('item', q.id) : null; if (it && carFlags(it).car && (!(carFlags(it).bus || carFlags(it).bike) || q.slot === 0) && !e.repeat) carToggle(it, 'lights'); return; }   // family car: headlights
     if (key === 'e' || key === ' ') { e.preventDefault(); if (!e.repeat) pressAction(); }
   } else {
     if (key === 'r') B.rotateCurrent();
