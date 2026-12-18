@@ -1,4 +1,4 @@
 name=Oil Drum
-description=A barrel that can keep you warm.
+description=A steel drum for a fire.
 block=1
 function=Check it
