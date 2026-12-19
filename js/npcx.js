@@ -19,6 +19,7 @@ import { S } from './state.js';
 import * as W from './world.js';
 import { catalog } from './catalog.js';
 import { sound, engineSound, engineStop } from './audio.js';
+import { drawApexLive } from './apexgt.js';
 
 // Go-Kart: 2 tiles wide, 3 long, one seat for the driver.
 // Local kart coordinates: x points forward, y to the right. Speeds are in world px per second (walking is 175).
@@ -45,6 +46,13 @@ export const SUPER = {
   len: 88, wid: 42, R: 30,
   seats: [[1, -17], [1, 17]],   // [0] is the driver
 };
+// Apex GT: a second supercar, 2 tiles wide and 4 long, two seats, butterfly doors. Same handling as the Vantor (grip, slide, handbrake drift) but with lower specs:
+// about 70% of its top speed, a bit less boost and acceleration, a smaller nitro tank. Still far quicker than the family car (440).
+export const APEX = {
+  ...SUPER, ap: true, base: 620, boost: 1.3, brake: 0.55, boostSecs: 4, rechargeSecs: 8, acc: 820,
+  len: 94, wid: 44, R: 32,
+  seats: [[8, -13], [8, 13]],   // [0] is the driver
+};
 // Urbanline Metrobus: a city bus, 3 tiles wide and 7 long. A driver's seat plus 14 passenger seats (two rows of 7 either side of the aisle), two folding doors on the right.
 // Heavy: slow to pick up speed, slow to turn, slow to stop. Checks three circles (middle, front, rear) so the long body does not clip walls.
 export const BUS = {
@@ -56,7 +64,7 @@ export const BUS = {
 // Zephyr Rapide: a sportbike, 1 tile wide and 3 long, rider + one passenger. Exactly the supercar's speed, boost, grip and handbrake drift.
 export const BIKE = { ...SUPER, bike: true, len: 62, wid: 18, R: 15, seats: [[10, 0], [-14, 0]] };
 KART.acc = 640;
-const spec = b => (b.bike ? BIKE : b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
+const spec = b => (b.ap ? APEX : b.bike ? BIKE : b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
 export const kartSpec = it => spec(xOf(it));
 const live = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -69,7 +77,7 @@ export function xOf(it) {
   const c = W.itemCenter(it), st = it.state || (it.state = {});
   let x = c.x, y = c.y, ang = it.rot * Math.PI / 2 + (kindOf(it) === 'kart' ? Math.PI / 2 : 0);   // the kart's nose points down on the build grid, like its picture
   if (st.hx === Math.round(c.x) && st.hy === Math.round(c.y) && st.px != null) { x = st.px; y = st.py; ang = st.pa || 0; }
-  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor' || it.type === 'metrobus' || it.type === 'sportbike', sc: it.type === 'vantor' || it.type === 'sportbike', bike: it.type === 'sportbike', bus: it.type === 'metrobus', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
+  b = { id: it.id, car: it.type === 'familycar' || it.type === 'vantor' || it.type === 'metrobus' || it.type === 'sportbike' || it.type === 'apexgt', sc: it.type === 'vantor' || it.type === 'sportbike' || it.type === 'apexgt', ap: it.type === 'apexgt', bike: it.type === 'sportbike', bus: it.type === 'metrobus', vx: 0, vy: 0, sk: [], smk: [], dr: st.dr | 0, lt: st.lt | 0, hz: st.hz | 0, tr: st.tr | 0, kind: kindOf(it), x, y, ang, v: 0, t: Math.random() * 9, hx: c.x, hy: c.y, driver: false, wait: 1 + Math.random() * 2, tx: x, ty: y, claw: 0, flee: 0, swarm: 0, fx: c.x, fy: c.y, snd: 0, spin: 0, bubble: null, parts: [], en: 1, exh: 0, bst: 0, brk: 0, bm: 1, hcd: 0, hn: 0 };
   live.set(it.id, b);
   return b;
 }
@@ -296,7 +304,7 @@ function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 export function drawX(c, it) {
   const b = xOf(it), col = hexOf(it), k = b.kind; b.cn = it.color;
   c.save();
-  if (k === 'kart') { if (b.bike) drawBike(c, b, col); else if (b.sc) drawSuper(c, b, col); else if (b.bus) drawBus(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
+  if (k === 'kart') { if (b.ap) drawApexLive(c, b, col); else if (b.bike) drawBike(c, b, col); else if (b.sc) drawSuper(c, b, col); else if (b.bus) drawBus(c, b, col); else if (b.car) drawCar(c, b, col); else drawKart(c, b, col); c.restore(); return; }
   if (k === 'mower') {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(b.x, b.y + 6, 15, 9, 0, 0, 7); c.fill();
     c.translate(b.x, b.y); c.rotate(b.ang);

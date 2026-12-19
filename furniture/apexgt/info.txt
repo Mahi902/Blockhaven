@@ -1,0 +1,6 @@
+name=Apex GT
+description=A sleek two-seat supercar with butterfly doors, LED lights, hazards, quad exhausts and nitro flames. Quick and grippy, but a step below the Aeron Vantor.
+block=1
+function=Hop in
+npc=1
+kind=kart
