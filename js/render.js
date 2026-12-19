@@ -468,7 +468,7 @@ const dockPath = (c, k) => {   // flat vector icons, drawn along +x, about 100 l
 };
 function drawDocks(c, z, vx0, vy0, vx1, vy1) {
   for (const it of W.npcItems()) {
-    const k0 = kindOf(it); if (!k0) continue; const k = it.type === 'vantor' || it.type === 'apexgt' ? 'super' : k0;
+    const k0 = kindOf(it); if (!k0) continue; const k = it.type === 'vantor' || it.type === 'apexgt' || it.type === 'monstertruck' ? 'super' : k0;
     const f = W.footprint(it), x = f.x * TILE, y = f.y * TILE, w = f.w * TILE, h = f.h * TILE;
     if (x > vx1 || y > vy1 || x + w < vx0 || y + h < vy0) continue;
     const sel = !!S.selected && S.selected.kind === 'item' && S.selected.id === it.id;

@@ -34,6 +34,7 @@ export function partyWobble(it) {
     case 'familycar':
     case 'vantor':
     case 'apexgt':
+    case 'monstertruck':
     case 'gokart': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
     case 'ladder': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;
     case 'lawnmower': return a < 700 ? { dx: Math.sin(a / 35) * 1.4 * (1 - a / 700), dy: 0, rot: Math.sin(a / 70) * 0.04 * (1 - a / 700) } : null;

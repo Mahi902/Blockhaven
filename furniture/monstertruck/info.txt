@@ -1,0 +1,6 @@
+name=Rhino Rampage
+description=A monster truck on giant tyres: bouncy suspension, flame paint, roof light bar, bed with a drop-down tailgate. Heavy and wide, with a big nitro kick.
+block=1
+function=Hop in
+npc=1
+kind=kart
