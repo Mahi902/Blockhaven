@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 540" width="380" height="540">
+  <defs>
+    <linearGradient id="truckBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="18%" stop-color="#2563EB" />
+      <stop offset="38%" stop-color="#60A5FA" />
+      <stop offset="50%" stop-color="#93C5FD" />
+      <stop offset="62%" stop-color="#60A5FA" />
+      <stop offset="82%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="mudTire" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#090A0C" />
+      <stop offset="25%" stop-color="#1E2126" />
+      <stop offset="50%" stop-color="#2E333B" />
+      <stop offset="75%" stop-color="#1E2126" />
+      <stop offset="100%" stop-color="#090A0C" />
+    </linearGradient>
+    <linearGradient id="chromeSteel" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="35%" stop-color="#CBD5E1" />
+      <stop offset="55%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+    <linearGradient id="cabGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#1E293B" stop-opacity="0.80" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.94" />
+    </linearGradient>
+    <linearGradient id="bedLiner" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F1115" />
+      <stop offset="50%" stop-color="#1F232A" />
+      <stop offset="100%" stop-color="#0F1115" />
+    </linearGradient>
+    <filter id="monsterShadow" x="-20%" y="-10%" width="140%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000000" flood-opacity="0.32" />
+    </filter>
+  </defs>
+  <ellipse cx="190" cy="276" rx="164" ry="228" fill="#000000" opacity="0.18" />
+  <g filter="url(#monsterShadow)">
+    <rect x="64" y="122" width="252" height="14" rx="4" fill="#1E293B" stroke="#475569" stroke-width="1.2" />
+    <rect x="64" y="394" width="252" height="14" rx="4" fill="#1E293B" stroke="#475569" stroke-width="1.2" />
+    <g stroke="#FACC15" stroke-width="4" stroke-linecap="round">
+      <line x1="82" y1="114" x2="108" y2="146" />
+      <line x1="298" y1="114" x2="272" y2="146" />
+      <line x1="82" y1="386" x2="108" y2="418" />
+      <line x1="298" y1="386" x2="272" y2="418" />
+    </g>
+    <g stroke="#64748B" stroke-width="3.5" stroke-linecap="round">
+      <line x1="88" y1="136" x2="122" y2="180" />
+      <line x1="292" y1="136" x2="258" y2="180" />
+      <line x1="88" y1="394" x2="122" y2="350" />
+      <line x1="292" y1="394" x2="258" y2="350" />
+    </g>
+    <g transform="translate(22, 66)">
+      <rect x="0" y="0" width="58" height="124" rx="16" fill="url(#mudTire)" stroke="#050608" stroke-width="1.5" />
+      <g stroke="#111317" stroke-width="4.5" stroke-linecap="round">
+        <path d="M 6 18 L 26 28 M 52 18 L 32 28" />
+        <path d="M 6 40 L 26 50 M 52 40 L 32 50" />
+        <path d="M 6 62 L 26 72 M 52 62 L 32 72" />
+        <path d="M 6 84 L 26 94 M 52 84 L 32 94" />
+        <path d="M 6 106 L 26 114 M 52 106 L 32 114" />
+      </g>
+    </g>
+    <g transform="translate(300, 66)">
+      <rect x="0" y="0" width="58" height="124" rx="16" fill="url(#mudTire)" stroke="#050608" stroke-width="1.5" />
+      <g stroke="#111317" stroke-width="4.5" stroke-linecap="round">
+        <path d="M 6 18 L 26 28 M 52 18 L 32 28" />
+        <path d="M 6 40 L 26 50 M 52 40 L 32 50" />
+        <path d="M 6 62 L 26 72 M 52 62 L 32 72" />
+        <path d="M 6 84 L 26 94 M 52 84 L 32 94" />
+        <path d="M 6 106 L 26 114 M 52 106 L 32 114" />
+      </g>
+    </g>
+    <g transform="translate(22, 338)">
+      <rect x="0" y="0" width="58" height="124" rx="16" fill="url(#mudTire)" stroke="#050608" stroke-width="1.5" />
+      <g stroke="#111317" stroke-width="4.5" stroke-linecap="round">
+        <path d="M 6 18 L 26 28 M 52 18 L 32 28" />
+        <path d="M 6 40 L 26 50 M 52 40 L 32 50" />
+        <path d="M 6 62 L 26 72 M 52 62 L 32 72" />
+        <path d="M 6 84 L 26 94 M 52 84 L 32 94" />
+        <path d="M 6 106 L 26 114 M 52 106 L 32 114" />
+      </g>
+    </g>
+    <g transform="translate(300, 338)">
+      <rect x="0" y="0" width="58" height="124" rx="16" fill="url(#mudTire)" stroke="#050608" stroke-width="1.5" />
+      <g stroke="#111317" stroke-width="4.5" stroke-linecap="round">
+        <path d="M 6 18 L 26 28 M 52 18 L 32 28" />
+        <path d="M 6 40 L 26 50 M 52 40 L 32 50" />
+        <path d="M 6 62 L 26 72 M 52 62 L 32 72" />
+        <path d="M 6 84 L 26 94 M 52 84 L 32 94" />
+        <path d="M 6 106 L 26 114 M 52 106 L 32 114" />
+      </g>
+    </g>
+    <path d="M 122 50 Q 190 36 258 50 L 252 62 Q 190 50 128 62 Z" fill="#181A1F" stroke="#475569" stroke-width="1.2" />
+    <path d="
+      M 126 56
+      Q 190 46 254 56
+      L 272 74
+      L 282 102
+      L 282 162
+      L 270 184
+      L 270 342
+      L 282 364
+      L 282 426
+      L 270 462
+      Q 190 474 110 462
+      L 98 426
+      L 98 364
+      L 110 342
+      L 110 184
+      L 98 162
+      L 98 102
+      L 108 74
+      Z" fill="url(#truckBlue)" stroke="#1E3A8A" stroke-width="1.5" />
+    <path d="M 98 96 L 106 96 L 106 168 L 98 168 Z" fill="#111317" />
+    <path d="M 282 96 L 274 96 L 274 168 L 282 168 Z" fill="#111317" />
+    <path d="M 98 358 L 106 358 L 106 432 L 98 432 Z" fill="#111317" />
+    <path d="M 282 358 L 274 358 L 274 432 L 282 432 Z" fill="#111317" />
+    <path d="M 142 52 Q 190 46 238 52 L 234 58 Q 190 52 146 58 Z" fill="#0F172A" />
+    <rect x="114" y="62" width="24" height="8" rx="2" fill="#0F172A" />
+    <line x1="117" y1="66" x2="135" y2="66" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round" />
+    <rect x="242" y="62" width="24" height="8" rx="2" fill="#0F172A" />
+    <line x1="245" y1="66" x2="263" y2="66" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round" />
+    <polygon points="156,64 176,64 174,178 152,178" fill="#FFFFFF" opacity="0.88" />
+    <polygon points="204,64 224,64 228,178 206,178" fill="#FFFFFF" opacity="0.88" />
+    <path d="M 122 180 Q 190 166 258 180" fill="none" stroke="#1E3A8A" stroke-width="1.5" />
+    <g transform="translate(190, 118)">
+      <rect x="-24" y="-34" width="48" height="68" rx="6" fill="#0F1115" stroke="#475569" stroke-width="1.5" />
+      <rect x="-18" y="-26" width="36" height="52" rx="4" fill="url(#chromeSteel)" stroke="#334155" stroke-width="1" />
+      <rect x="-13" y="-32" width="26" height="44" rx="5" fill="url(#chromeSteel)" stroke="#1E293B" stroke-width="1.2" />
+      <circle cx="-6" cy="-26" r="3" fill="#DC2626" />
+      <circle cx="0" cy="-26" r="3" fill="#DC2626" />
+      <circle cx="6" cy="-26" r="3" fill="#DC2626" />
+    </g>
+    <path d="M 110 190 L 82 184 Q 78 190 83 200 L 108 202 Z" fill="#181A1F" stroke="#475569" stroke-width="1" />
+    <path d="M 270 190 L 298 184 Q 302 190 297 200 L 272 202 Z" fill="#181A1F" stroke="#475569" stroke-width="1" />
+    <path d="
+      M 122 182
+      Q 190 168 258 182
+      L 246 226
+      Q 190 218 134 226
+      Z" fill="url(#cabGlass)" stroke="#0F172A" stroke-width="2" />
+    <polygon points="134,184 176,178 158,221 136,223" fill="#FFFFFF" opacity="0.08" />
+    <line x1="158" y1="178" x2="136" y2="196" stroke="#090D16" stroke-width="2" stroke-linecap="round" />
+    <line x1="222" y1="178" x2="200" y2="196" stroke="#090D16" stroke-width="2" stroke-linecap="round" />
+    <rect x="134" y="218" width="112" height="8" rx="3" fill="#0F172A" stroke="#475569" stroke-width="1" />
+    <rect x="138" y="220" width="104" height="4" rx="1.5" fill="#FEF08A" />
+    <rect x="132" y="226" width="116" height="86" rx="10" fill="url(#truckBlue)" stroke="#1E3A8A" stroke-width="1.3" />
+    <rect x="156" y="226" width="20" height="86" fill="#FFFFFF" opacity="0.88" />
+    <rect x="204" y="226" width="20" height="86" fill="#FFFFFF" opacity="0.88" />
+    <path d="M 116 200 L 128 228 L 128 308 L 116 322 Z" fill="#0F172A" />
+    <path d="M 264 200 L 252 228 L 252 308 L 264 322 Z" fill="#0F172A" />
+    <rect x="140" y="312" width="100" height="10" rx="3" fill="#0F172A" />
+    <rect x="124" y="328" width="132" height="122" rx="8" fill="url(#bedLiner)" stroke="#1E3A8A" stroke-width="1.5" />
+    <g stroke="#2D323B" stroke-width="2">
+      <line x1="142" y1="336" x2="142" y2="442" />
+      <line x1="166" y1="336" x2="166" y2="442" />
+      <line x1="190" y1="336" x2="190" y2="442" />
+      <line x1="214" y1="336" x2="214" y2="442" />
+      <line x1="238" y1="336" x2="238" y2="442" />
+    </g>
+    <g transform="translate(190, 396)">
+      <rect x="-46" y="-22" width="92" height="44" rx="12" fill="url(#mudTire)" stroke="#050608" stroke-width="1.4" />
+      <g stroke="#111317" stroke-width="3.5" stroke-linecap="round">
+        <line x1="-28" y1="-16" x2="-20" y2="0" />
+        <line x1="-28" y1="16" x2="-20" y2="0" />
+        <line x1="0" y1="-16" x2="8" y2="0" />
+        <line x1="0" y1="16" x2="8" y2="0" />
+        <line x1="28" y1="-16" x2="36" y2="0" />
+        <line x1="28" y1="16" x2="36" y2="0" />
+      </g>
+      <rect x="-6" y="-23" width="12" height="46" rx="2" fill="#EAB308" opacity="0.9" />
+    </g>
+    <g fill="none" stroke="url(#chromeSteel)" stroke-width="6.5" stroke-linecap="round">
+      <line x1="126" y1="336" x2="254" y2="336" />
+      <line x1="142" y1="336" x2="132" y2="438" />
+      <line x1="238" y1="336" x2="248" y2="438" />
+    </g>
+    <g fill="#FEF08A" stroke="#1E293B" stroke-width="1">
+      <rect x="148" y="331" width="14" height="6" rx="2" />
+      <rect x="172" y="331" width="14" height="6" rx="2" />
+      <rect x="194" y="331" width="14" height="6" rx="2" />
+      <rect x="218" y="331" width="14" height="6" rx="2" />
+    </g>
+    <rect x="156" y="452" width="20" height="12" fill="#FFFFFF" opacity="0.88" />
+    <rect x="204" y="452" width="20" height="12" fill="#FFFFFF" opacity="0.88" />
+    <rect x="112" y="456" width="18" height="6" rx="2" fill="#DC2626" />
+    <rect x="250" y="456" width="18" height="6" rx="2" fill="#DC2626" />
+    <path d="M 124 466 Q 190 476 256 466 L 250 474 Q 190 483 130 474 Z" fill="#181A1F" stroke="#475569" stroke-width="1.2" />
+  </g>
+</svg>
