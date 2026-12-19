@@ -14,7 +14,7 @@
 """Writes furniture/monstertruck/<colour>.svg (+ <colour>~1.svg): the Rhino Rampage monster truck seen from above, 3 tiles wide and 4 long (144 x 192), nose pointing down.
 The artwork is tools/monstertruck_art.svg (blue, nose up): it is turned round, fitted to 144 x 192, and its blue paint is re-tinted per colour.
 js/monstertruck.js draws doors, tailgate, lights, hazards and nitro flames live on top, so keep the two in step. Run: python3 tools/gen_monstertruck.py
-Also writes preview pictures to docs/monstertruck/ when cairosvg and Pillow are installed (pip install cairosvg pillow)."""
+Also writes preview pictures to docs/misc/monstertruck/ when cairosvg and Pillow are installed (pip install cairosvg pillow)."""
 import os, re
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COLORS = {'white': '#ffffff', 'light gray': '#c9cdd3', 'gray': '#8b919a', 'black': '#3a3c44', 'brown': '#8a5a3b', 'red': '#e03c3c',
@@ -45,11 +45,11 @@ print('wrote', len(COLORS) * 2, 'monstertruck pictures')
 try:
     import cairosvg
     from PIL import Image
-    docs = os.path.join(base, 'docs', 'monstertruck'); os.makedirs(docs, exist_ok=True)
+    docs = os.path.join(base, 'docs', 'misc', 'monstertruck'); os.makedirs(docs, exist_ok=True)
     sheet = Image.new('RGBA', (4 * 300, 4 * 396), (74, 140, 58, 255))
     for i, (name, svg) in enumerate(svgs.items()):
         p = os.path.join(docs, name.replace(' ', '-') + '.png'); cairosvg.svg2png(bytestring=svg.encode(), write_to=p)
         sheet.alpha_composite(Image.open(p).convert('RGBA'), ((i % 4) * 300 + 6, (i // 4) * 396 + 6))
-    sheet.save(os.path.join(docs, 'all-colours.png')); print('wrote previews to docs/monstertruck')
+    sheet.save(os.path.join(docs, 'all-colours.png')); print('wrote previews to docs/misc/monstertruck')
 except ImportError:
-    print('cairosvg/Pillow missing: skipped the docs/monstertruck previews')
+    print('cairosvg/Pillow missing: skipped the docs/misc/monstertruck previews')
