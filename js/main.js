@@ -132,7 +132,8 @@ function syncFs() {
 
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...S.settings, sound: soundOn })); } catch (e) { /* ignore */ } }
 
-function openSettings() {
+function openSettings(home) {
+  home = home === true;
   const row = (label, sub, get, set) => {
     const b = button(get() ? 'On' : 'Off', { kind: get() ? 'green' : 'dark', small: true, onClick: () => {
       set(!get()); saveSettings(); syncBar();
@@ -169,7 +170,11 @@ function openSettings() {
         if (!confirm('Reset your home to the starter apartment? This removes your changes.')) return;
         buildStarter(); placeAtSpawn(); B.select(null); toast('Home reset'); import('./ui.js').then(u => u.closeModal());
       } }))]));
-  openModal({ title: 'Settings', body, onClose: applyName });
+  if (home) {   // home screen: only name, click to move, sound and full screen apply
+    [...body.children].slice(3).forEach(e => e.remove());
+    body.append(h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Full screen'), h('div', { class: 'bh-set-s' }, 'Fill the whole display.')), button('Toggle', { kind: 'blue', small: true, onClick: toggleFullscreen })));
+  }
+  openModal({ title: 'Settings', body, onClose: () => { applyName(); syncHomeName(); } });
 }
 
 let chatOpen = false;   // user's own open/closed choice; only the chat button / Escape change it
@@ -297,6 +302,8 @@ async function boot() {
   MPm.init({ syncBar, exitToMenu, startHost: id => { curId = id; start().then(() => MPm.onHostStart()); }, hostLan: id => { curId = id; MPm.beginLan(id).then(() => start()).then(() => { MPm.onHostStart(); MPm.lanHost(id, Wm.get(id).name); }); }, startGuest });
   const mpBtn = button('Multiplayer', { kind: 'dgreen', icon: 'multiplayer', onClick: () => { S.player.name = $('nameInput').value.trim() || 'Guest'; savePlayer(); MPm.openMultiplayer(Wm.list()); } });
   mpBtn.classList.add('mp-btn'); $('startBtn').after(mpBtn);
+  const setBtn = button('Settings', { kind: 'dark', icon: 'gear', onClick: () => openSettings(true) });
+  setBtn.classList.add('set-btn'); $('startBtn').after(setBtn);
   initPreviewSpin();
   $('whoBtn').addEventListener('click', () => { pvIdx = 0; setPreview2(); $('paneLook').classList.remove('hidden'); });
   $('goPlay').addEventListener('click', () => $('paneLook').classList.add('hidden'));
