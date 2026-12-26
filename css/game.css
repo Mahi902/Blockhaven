@@ -349,3 +349,6 @@ pre.bh-input{overflow:auto}
   #introCorner{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;width:auto;opacity:1}
   #introCorner button[title]{display:none}
 }
+/* a message box opened by a server plugin */
+.plug-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;width:min(360px,calc(100vw - 32px));max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:16px;background:#1e293b;color:#f1f5f9;border:3px solid #0f172a;border-radius:14px;box-shadow:0 8px 0 rgba(0,0,0,.45)}
+.plug-panel b{font:700 18px Fredoka,sans-serif}.plug-panel small{color:#94a3b8}.plug-panel p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.plug-panel button{align-self:flex-end}

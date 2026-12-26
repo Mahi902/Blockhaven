@@ -33,6 +33,8 @@ export class Registry extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS hist (t INTEGER PRIMARY KEY, peak INTEGER, fin INTEGER, ev INTEGER)');
     // the notification feed: every change on the server, by anybody, plus the periodic full reports
     this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, kind TEXT, room TEXT, wname TEXT, who TEXT, text TEXT, data TEXT)');
+    // scripts and plugins the server owner uploaded (players' browsers run them in a sandbox)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, name TEXT, ver TEXT, descr TEXT, kind TEXT, on1 INTEGER, t INTEGER, code TEXT)');
     this.sql.exec('INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)', 'since', String(Date.now()));
   }
   one(q, ...a) { return [...this.sql.exec(q, ...a)][0] || null; }
@@ -149,6 +151,34 @@ export class Registry extends DurableObject {
     const r = this.one('SELECT n FROM climit WHERE iph=? AND day=?', iph, day); if (r && r.n >= max) return false;
     this.sql.exec('INSERT INTO climit (iph, day, n) VALUES (?, ?, 1) ON CONFLICT (iph, day) DO UPDATE SET n = n + 1', iph, day); return true;
   }
+  // ---------- scripts and plugins ----------
+  pluginList() { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, length(code) AS size FROM plugins ORDER BY t, id')].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size })); }
+  pluginActive() { return [...this.sql.exec('SELECT id, name, ver, code FROM plugins WHERE on1=1 ORDER BY t, id')].map(r => ({ id: r.id, name: r.name, version: r.ver, code: r.code })); }
+  /** Adds a plugin, or replaces the one with the same name (an update keeps its on/off state). */
+  pluginPut(p, max) {
+    const old = this.one('SELECT id, on1, t FROM plugins WHERE name=?', p.name);
+    if (!old && this.one('SELECT COUNT(*) AS n FROM plugins').n >= max) return { ok: false };
+    this.sql.exec('INSERT OR REPLACE INTO plugins (id, name, ver, descr, kind, on1, t, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : 1, old ? old.t : Date.now(), p.code);
+    return { ok: true, updated: !!old };
+  }
+  pluginOn(id, on) { this.sql.exec('UPDATE plugins SET on1=? WHERE id=?', on ? 1 : 0, id); }
+  pluginDel(id) { this.sql.exec('DELETE FROM plugins WHERE id=?', id); }
+  // ---------- world export / import: what the registry knows about one world ----------
+  worldExtras(id) {
+    const icon = this.getKv('icon:' + id) || '', shots = [];
+    let uids = []; try { uids = JSON.parse(this.getKv('shots:' + id) || '[]'); } catch (e) { uids = []; }
+    for (const u of uids) { const d = this.getKv('shot:' + id + ':' + u); if (d) shots.push(d); }
+    return { icon, shots, contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
+  }
+  setWorldExtras(id, x) {
+    this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id);
+    if (x.icon) { this.setKv('icon:' + id, x.icon); this.setKv('iconv:' + id, Date.now()); }
+    const uids = []; for (const d of x.shots) { const u = crypto.randomUUID().replace(/-/g, '').slice(0, 12); this.setKv('shot:' + id + ':' + u, d); uids.push(u); }
+    if (uids.length) this.setKv('shots:' + id, JSON.stringify(uids));
+    this.sql.exec('DELETE FROM contacts WHERE dest=?', id);
+    for (const c of x.contacts) this.sql.exec('INSERT INTO contacts (t, dest, name, email, phone, ver, msg, th, reply, rt, rby) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', c.t, id, c.name, c.email, c.phone, c.ver, c.msg, c.th, c.reply, c.rt, c.rby);
+  }
+  setCreated(id, t) { this.sql.exec('UPDATE rooms SET created=? WHERE id=?', t, id); }
   getKv(k) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; }
   setKv(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, String(v)); }
   histRows(t) { return [...this.sql.exec('SELECT t, peak, fin, ev FROM hist WHERE t >= ? ORDER BY t', t)]; }

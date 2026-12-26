@@ -219,7 +219,7 @@ export function setLook(part) {
 export function say(text) {
   text = String(text || '').trim().slice(0, 140);
   if (!text) return;
-  if (S.onSay) S.onSay(text);
+  if (S.onSay && S.onSay(text) === false) return;   // a plugin's /command: nothing was said
   S.bubbles = [{ text, ttl: 4 + Math.min(5, text.length * 0.06), max: 4 + Math.min(5, text.length * 0.06) }];
 }
 

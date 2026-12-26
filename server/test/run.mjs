@@ -196,6 +196,50 @@ try {
 
   // ---- delete
   const bye = await again.adm('delete', { confirm: true }); assert.equal(bye.ok, true); await sleep(400); assert.equal((await get('/api/room/' + ROOM)).s, 404); ok('delete world');
+  // ---- plugins and world zips: server owner only
+  {
+    const A = (b, owner = true) => rawPost('/api/admin', { adminKey: 'test-admin-key', ...(owner ? { ownerKey: 'test-owner-key' } : {}), ...b });
+    for (const action of ['plist', 'padd', 'pon', 'pdel', 'wzx', 'wzi']) assert.equal((await A({ action, id: 'AAAAAAAA' }, false)).s, 403, action); ok('plugins and world zips need the owner key');
+    let x = await A({ action: 'padd', name: 'Hello', version: '1.0', code: "bh.on('join', () => bh.toast('hi'));" }); assert.equal(x.s, 200, JSON.stringify(x.j)); const pid = x.j.plugins[0].id;
+    assert.equal((await get('/api/plugins')).j.plugins[0].name, 'Hello');
+    x = await A({ action: 'padd', name: 'Hello', version: '1.1', code: '1;' }); assert.equal(x.j.plugins.length, 1); assert.equal(x.j.plugins[0].version, '1.1');
+    await A({ action: 'pon', id: pid, on: false }); assert.equal((await get('/api/plugins')).j.plugins.length, 0);
+    assert.equal((await A({ action: 'padd', name: 'Big', code: 'x'.repeat(200001) })).s, 400);
+    assert.equal((await A({ action: 'pdel', id: pid })).j.plugins.length, 0); ok('plugin add, update, switch off, delete');
+
+    const k = keyFor(master(), HOST); const made = (await post('/api/rooms', { key: k, name: 'Zip me', desc: 'd', public: true, ownerName: 'Zed' })).j, id = made.id; assert.ok(id, JSON.stringify(made));
+    const act = p => A({ action: 'act', id, p });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48"/></svg>';
+    assert.equal((await act({ a: 'texset', type: '~floor', items: [{ color: 'red', svg }] })).j.ok, true);
+    const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(2_000_000, 7)]);
+    assert.equal((await act({ a: 'music', name: 'song.mp3', data: mp3.toString('base64') })).j.ok, true);
+    await act({ a: 'addword', word: 'zork' });
+    await act({ a: 'import', confirm: true, world: JSON.stringify({ items: [{ id: 5000, type: 'chair', x: 3, y: 3, rot: 0 }], edges: [], rooms: [{ id: 5001, name: 'Den', x: 1, y: 1, w: 4, h: 4 }], floors: { '2,2': 'red' } }) });
+    const dumpAll = async wid => {
+      const out = { head: (await A({ action: 'wzx', id: wid, part: 'head' })).j };
+      for (const part of ['ent', 'flr', 'members', 'bans', 'tex', 'music']) { const rows = []; let after = 0; do { const j = (await A({ action: 'wzx', id: wid, part, after })).j; rows.push(...j.rows); after = j.next; } while (after !== null); out[part] = rows; }
+      return out;
+    };
+    const d = await dumpAll(id); assert.equal(d.ent.length, 2); assert.equal(d.flr.length, 1); assert.equal(d.tex.length, 1); assert.equal(d.members.length, 1);
+    assert.ok(Buffer.concat(d.music.map(s => Buffer.from(s, 'base64'))).equals(mp3)); ok('export holds build, floors, players, textures and music');
+    const restore = async (from, mode, data = d) => {
+      const b = (await A({ action: 'wzi', step: 'begin', id: from, mode })).j; if (b.skip) return b;
+      assert.ok(b.id, JSON.stringify(b));
+      for (const part of ['ent', 'flr', 'members', 'bans', 'tex', 'music']) for (const row of data[part]) assert.equal((await A({ action: 'wzi', step: 'part', id: b.id, part, rows: [row] })).s, 200);
+      const c = await A({ action: 'wzi', step: 'commit', id: b.id, copy: b.copy, head: data.head }); return { ...b, s: c.s, res: c.j };
+    };
+    assert.equal((await restore(id, 'skip')).skip, true);
+    const copy = await restore(id, 'copy'); assert.equal(copy.s, 200, JSON.stringify(copy.res)); assert.notEqual(copy.id, id); assert.equal(copy.res.dropped, 0);
+    const d2 = await dumpAll(copy.id); assert.equal(d2.ent.length, 2); assert.equal(d2.tex.length, 1); assert.deepEqual(d2.head.meta.words, ['zork']); assert.notEqual(d2.head.meta.invite, d.head.meta.invite); assert.equal(d2.music.join(''), d.music.join(''));
+    assert.equal((await get('/api/room/' + copy.id)).j.name, 'Zip me'); ok('import as a copy restores everything under a new id');
+    await act({ a: 'wipe' }); await act({ a: 'settings', name: 'Changed' });
+    const rep = await restore(id, 'replace'); assert.equal(rep.s, 200); assert.equal(rep.id, id);
+    assert.equal((await dumpAll(id)).ent.length, 2); assert.equal((await get('/api/room/' + id)).j.name, 'Zip me'); ok('import can replace a world');
+    const bad = await restore(id, 'replace', { ...d, head: { meta: { ...d.head.meta, owner: 'x' } } }); assert.equal(bad.s, 400); assert.equal((await dumpAll(id)).ent.length, 2); ok('a bad zip leaves the world alone');
+    await A({ action: 'delete', id }); const back = await restore(id, 'copy'); assert.equal(back.id, id); assert.equal(back.s, 200, JSON.stringify(back.res)); assert.equal((await dumpAll(id)).ent.length, 2); ok('a deleted world comes back with its old id');
+    const c2 = new Client('Zed', k); await c2.connect(id, ''); const w = await c2.type('welcome'); assert.equal(w.role, 'owner'); c2.close(); ok('the owner is still the owner after import');
+    await A({ action: 'delete', id }); await A({ action: 'delete', id: copy.id });
+  }
   console.log(`\n${passed} checks passed`);
 } catch (e) { console.error('\nFAILED:', e && e.stack || e); process.exitCode = 1; }
 finally { await stop(); process.exit(process.exitCode || 0); }

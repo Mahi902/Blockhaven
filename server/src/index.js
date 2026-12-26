@@ -16,6 +16,7 @@
 //   GET  /api/status     the numbers behind that page
 //   GET  /api/ping       a tiny reply, so the page can time the connection
 //   GET  /api/info       what this server is
+//   GET  /api/plugins    the scripts and plugins that are switched on (the game runs them sandboxed)
 //   GET  /api/widget     a flat summary for home-screen widgets (the same public numbers as /api/status)
 //   GET  /api/widget/join   sends a tap to the game, to the busiest open public world
 //   GET  /api/rooms      the public worlds
@@ -277,6 +278,7 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
+      if (path === '/api/plugins' && request.method === 'GET') return json({ plugins: (await effCfg(env)).on ? await reg(env).pluginActive() : [] });   // what the game runs, sandboxed, while a player is on this server
       if (path === '/api/contact' && request.method === 'POST') return await contactSubmit(request, env);
       if (path === '/api/reviews' && request.method === 'GET') return await reviewsGet(request, env, url);
       if (path === '/api/reviews' && request.method === 'POST') return await reviewsPost(request, env);
@@ -351,6 +353,10 @@ async function adminApi(request, env, host) {
   const R = reg(env), c = await effCfg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
   if (b.action === 'srvcfg' || b.action === 'srvset' || /^gh(cfg|save|pull|backup|off)$/.test(String(b.action))) return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
+  if (/^(plist|padd|pon|pdel|wzx|wzi)$/.test(String(b.action))) {   // scripts, plugins and whole-world zips: the server owner only
+    const e = await ownerCheck(env, b); if (e) return e;
+    return b.action[0] === 'p' ? await pluginArea(env, b, R) : await worldZip(env, b, R, room, c);
+  }
   if (b.action === 'create') {
     if (!c.on) return fail('off', OFF_MSG, 503);   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
     if (!env.CREATE_KEY) return fail('closed', 'World creation is turned off on this server. The server owner needs to set the secret CREATE_KEY.', 403);
@@ -559,6 +565,73 @@ async function ghArea(env, b, R, room, c, cnt) {
     const bk = await backupWorlds(g, (await R.all()).map(r => r.id), id => room(id).adminAct({ a: 'export' }), 10); g.bkMsg = bk.msg; await ghSave(R, g); await note(env, 'github', 'Server owner', 'World backup to GitHub: ' + bk.msg);   // ghbackup
     return done({ msg: bk.msg });
   } catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; await ghSave(R, g); return fail('github', ghMsg(e), 400); }
+}
+
+const PLUGIN_MAX = 20, PLUGIN_BYTES = 200000;
+async function pluginArea(env, b, R) {
+  const done = async (msg) => json({ ok: true, msg, plugins: await R.pluginList(), max: PLUGIN_MAX });
+  if (b.action === 'plist') return done('');
+  if (b.action === 'padd') {
+    const name = cleanText(b.name, 40), code = typeof b.code === 'string' ? b.code : '';
+    if (name.length < 2) return fail('name', 'The plugin needs a name (at least 2 letters)');
+    if (!code.trim()) return fail('empty', 'That file has no code in it');
+    if (new TextEncoder().encode(code).length > PLUGIN_BYTES) return fail('big', 'A script or plugin can be 200 KB at most');
+    const r = await R.pluginPut({ id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: b.kind === 'plugin' ? 'plugin' : 'script' }, PLUGIN_MAX);
+    if (!r.ok) return fail('full', 'This server already has ' + PLUGIN_MAX + ' scripts and plugins. Delete one first.');
+    await note(env, 'server', 'Server owner', (r.updated ? 'Plugin updated: ' : 'Plugin added: ') + name);
+    return done(name + (r.updated ? ' was updated' : ' was added') + '. Players get it the next time they join.');
+  }
+  const p = (await R.pluginList()).find(x => x.id === b.id); if (!p) return fail('gone', 'That plugin is already gone', 404);
+  if (b.action === 'pon') await R.pluginOn(p.id, b.on === true); else await R.pluginDel(p.id);
+  const what = b.action === 'pdel' ? ' was deleted' : b.on === true ? ' is on' : ' is off';
+  await note(env, 'server', 'Server owner', 'Plugin ' + p.name + what); return done(p.name + what);
+}
+
+// Whole worlds as zip files. The browser builds and reads the zip; the server hands out and takes in pieces small enough for one request.
+async function worldZip(env, b, R, room, c) {
+  const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id)) return fail('bad', 'That request was not understood');
+  const exists = !!(await R.get(id));
+  if (b.action === 'wzx') {
+    if (!exists) return fail('gone', 'That world does not exist', 404);
+    if (b.part === 'extras') return json(await R.worldExtras(id));
+    const d = await room(id).dump(String(b.part), b.after); if (!d) return fail('bad', 'That part of the world could not be read');
+    if (b.part === 'head') await note(env, 'server', 'Server owner', 'World exported to a zip', id);
+    return json(d);
+  }
+  // import
+  if (b.step === 'begin') {
+    if (exists && b.mode === 'skip') return json({ ok: true, skip: true });
+    let to = id;
+    if (exists && b.mode !== 'replace') { to = ''; for (let i = 0; i < 6 && !to; i++) { const x = randomId(); if (!(await R.get(x))) to = x; } if (!to) return fail('server', 'Could not pick a world id. Try again.', 500); }
+    const isNew = !(await R.get(to));
+    if (isNew && (await R.all()).length >= c.maxWorlds) return fail('full', 'This server already has the most worlds it allows (' + c.maxWorlds + '). Raise the limit in Server settings first.', 409);
+    await room(to).restoreBegin();
+    return json({ ok: true, id: to, replaced: !isNew, copy: to !== id });
+  }
+  if (b.step === 'part') { const r = await room(id).restorePart(String(b.part), b.rows); return r.ok ? json(r) : fail('bad', r.msg); }
+  if (b.step === 'commit') {
+    const res = await room(id).restoreCommit({ head: b.head, id, fresh: b.copy === true });
+    if (!res.ok) return fail('bad', res.msg);
+    if (!exists) {
+      const rs = await R.reserve({ id, name: res.row.name, desc: res.row.descr, pub: !!res.row.pub, max: res.row.max, owner: res.row.owner, okh: res.okh, defaultRole: res.row.defrole }, c.maxWorlds, 1e9);
+      if (!rs.ok) { await room(id).destroy(); return fail(rs.error, rs.msg, 409); }
+      await R.setCreated(id, res.created);
+    }
+    await R.setOwner(id, res.okh, res.row.owner); await R.touch(id, res.row);
+    await note(env, 'danger', 'Server owner', (exists ? 'World replaced from a zip: ' : 'World imported from a zip: ') + res.row.name, id, res.row.name);
+    return json({ ...res, row: undefined, okh: undefined, id, name: res.row.name });
+  }
+  if (b.step === 'extras') {
+    if (!exists) return fail('gone', 'That world does not exist', 404);
+    const x = b.extras && typeof b.extras === 'object' ? b.extras : {}, t = (v, n) => String(v == null ? '' : v).slice(0, n), num0 = v => (Number.isFinite(v) ? v : null);
+    await R.setWorldExtras(id, {
+      icon: typeof x.icon === 'string' && x.icon.length <= ICON_BYTES && ICON_RE.test(x.icon) ? x.icon : '',
+      shots: (Array.isArray(x.shots) ? x.shots : []).filter(s => typeof s === 'string' && s.length <= SHOT_BYTES && SHOT_RE.test(s)).slice(0, SHOT_MAX),
+      contacts: (Array.isArray(x.contacts) ? x.contacts : []).slice(0, 2000).filter(m => m && typeof m === 'object').map(m => ({ t: num0(m.t), name: t(m.name, 60), email: t(m.email, 120), phone: t(m.phone, 30), ver: t(m.ver, 40), msg: t(m.msg, 2000), th: t(m.th, 64), reply: m.reply == null ? null : t(m.reply, 1000), rt: num0(m.rt), rby: m.rby == null ? null : t(m.rby, 40) })),
+    });
+    return json({ ok: true });
+  }
+  return fail('bad', 'That request was not understood');
 }
 
 async function ownerCheck(env, b) {

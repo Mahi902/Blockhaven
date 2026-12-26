@@ -1207,9 +1207,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- the server Owner Area (server overview): same gate as the owner area inside a world ----------
   function drawOA() {
     var el = $('oa'); if (!el) return;
-    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'The mega switch, GitHub sync and resetting the settings live here.'); return; }
+    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'The mega switch, GitHub sync, plugins, world zips and resetting the settings live here.'); return; }
     if (!S.cfg || !S.cfg.owner) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
-    el.innerHTML = tOwnerArea(S.cfg);
+    el.innerHTML = tOwnerArea(S.cfg) + '<div id="xtra"></div>'; drawExtras(); if (!PL.list) loadPlugins();
   }
   function loadCfg() { if (S.cfgBusy) return; S.cfgBusy = true; api({ action: 'srvcfg' }).then(function (j) { S.cfgBusy = false; S.cfg = j; S.gh = j.gh || null; drawSS(); drawOA(); }).catch(function (e) { S.cfgBusy = false; toast(e.message, false); if (S.sgate) { S.sgate = false; S.ok = ''; } drawOA(); }); }
   function drawSS() {
@@ -1279,6 +1279,156 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'switch') { var on = b.getAttribute('data-on') === '1'; if (!on && !sure(b, 'Really turn it off?')) return; saveOA({ action: 'srvset', enabled: on }, on ? 'Server is on' : 'Server is off'); }
   });
   ['scroll', 'wheel', 'touchstart', 'touchmove', 'keydown', 'input', 'pointerdown'].forEach(function (ev) { $('main').addEventListener(ev, function () { S.busy = Date.now() + 5000; }, { capture: true, passive: true }); });
+  // ---------- scripts & plugins, and world zips (server owner only; drawn inside the unlocked Owner area) ----------
+  var PL = { list: null, max: 20, busy: false }, ZIP = { busy: false, msg: '' };
+  function tExtras() {
+    var rows = !PL.list ? '<div class="mut">Loading...</div>' : !PL.list.length ? '<div class="mut">Nothing uploaded yet. Choose a .js script or a .zip plugin above.</div>' :
+      '<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Type</th><th>Size</th><th></th></tr>' + PL.list.map(function (p) {
+        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.desc ? '<div class="mut">' + esc(p.desc) + '</div>' : '') + '</td><td>' + esc(p.version) + '</td><td>' + esc(p.kind) + '</td><td>' + Math.ceil(p.size / 1024) + ' KB</td><td><button class="btn sm ' + (p.on ? 'blue' : '') + '" data-x="pon" data-id="' + esc(p.id) + '" data-on="' + (p.on ? 0 : 1) + '" type="button">' + (p.on ? 'Turn off' : 'Turn on') + '</button> <button class="btn sm red" data-x="pdel" data-id="' + esc(p.id) + '" type="button">Delete</button></td></tr>';
+      }).join('') + '</table></div>';
+    return '<h3>Scripts and plugins</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">JavaScript that runs for every player on this server, in a sandbox on their own device: it can show messages and add chat commands, but cannot read their keys, change the page or reach the internet. Upload a <b>.js</b> file, or a <b>.zip</b> with a plugin.json inside. Uploading the same name again updates it. Guide: <a href="https://github.com/Mahi902/Blockhaven/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener">how to write one</a>.</div>' +
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="plfile" accept=".js,.zip"><button class="btn gold" data-x="padd" type="button">Upload</button></div>' + rows + '</div>' +
+      '<h3>Export and import worlds</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">A zip holds everything in a world: the build, settings, players and roles, bans, chat, logs, custom textures, music, favicon, screenshots and contact messages. It contains personal information, so keep it private. Stay on this page until it finishes.</div>' +
+      '<div class="row"><select class="inp" id="zipw"><option value="*">Every world (' + S.worlds.length + ')</option>' + S.worlds.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + ' (' + esc(r.id) + ')</option>'; }).join('') + '</select><button class="btn blue" data-x="zexport" type="button">Export to zip</button></div>' +
+      '<div class="row" style="margin-top:10px"><input type="file" id="zipfile" accept=".zip"><label class="mut">If a world is already here <select class="inp" id="zipmode"><option value="copy">add it as a copy</option><option value="replace">replace it</option><option value="skip">skip it</option></select></label><button class="btn gold" data-x="zimport" type="button">Import from zip</button></div>' +
+      '<div class="mut" id="zipmsg" style="margin-top:8px" aria-live="polite">' + esc(ZIP.msg) + '</div></div>';
+  }
+  function drawExtras() { var el = $('xtra'); if (el) el.innerHTML = tExtras(); }
+  function loadPlugins() {
+    if (PL.busy) return; PL.busy = true;
+    api({ action: 'plist' }).then(function (j) { PL.busy = false; PL.list = j.plugins; PL.max = j.max; drawExtras(); }).catch(function (e) { PL.busy = false; toast(e.message, false); });
+  }
+  function zipSay(t) { ZIP.msg = t; var el = $('zipmsg'); if (el) el.textContent = t; }
+
+  // a small zip writer and reader, so nothing has to be downloaded from elsewhere
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { var c = 0xFFFFFFFF, i; for (i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function utf8(s) { return new TextEncoder().encode(s); }
+  function pipe(u, stream) { return new Response(new Blob([u]).stream().pipeThrough(stream)).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  async function zipWrite(files) {   // [{ name, data: Uint8Array }]
+    var parts = [], central = [], off = 0, size = 0, i;
+    var rec = function (n, fill) { var u = new Uint8Array(n), v = new DataView(u.buffer); fill(function (p, x) { v.setUint16(p, x, true); }, function (p, x) { v.setUint32(p, x, true); }); return u; };
+    for (i = 0; i < files.length; i++) {
+      var name = utf8(files[i].name), data = files[i].data, packed = await pipe(data, new CompressionStream('deflate-raw')), m = packed.length < data.length ? 8 : 0, body = m ? packed : data, crc = crc32(data), at = off;
+      var head = function (u2, u4, p) { u2(p, 20); u2(p + 2, 0x800); u2(p + 4, m); u2(p + 8, 33); u4(p + 10, crc); u4(p + 14, body.length); u4(p + 18, data.length); u2(p + 22, name.length); };
+      var local = rec(30, function (u2, u4) { u4(0, 0x04034b50); head(u2, u4, 4); });
+      var dir = rec(46, function (u2, u4) { u4(0, 0x02014b50); u2(4, 20); head(u2, u4, 6); u4(42, at); });
+      parts.push(local, name, body); central.push(dir, name); off += 30 + name.length + body.length; size += 46 + name.length;
+    }
+    if (files.length > 65000 || off > 4000000000) throw new Error('That is too much for one zip. Export the worlds one at a time.');
+    central.push(rec(22, function (u2, u4) { u4(0, 0x06054b50); u2(8, files.length); u2(10, files.length); u4(12, size); u4(16, off); }));
+    return new Blob(parts.concat(central), { type: 'application/zip' });
+  }
+  async function zipRead(file) {   // { name: function () -> Promise<Uint8Array> }
+    var buf = await file.arrayBuffer(), v = new DataView(buf), e = buf.byteLength - 22, out = Object.create(null), i;
+    while (e >= 0 && e > buf.byteLength - 65600 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0 || v.getUint32(e, true) !== 0x06054b50) throw new Error('That is not a zip file');
+    var n = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true);
+    for (i = 0; i < n; i++) {
+      (function () {
+        var m = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), usize = v.getUint32(p + 24, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+        var name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
+        p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+        out[name] = async function () {
+          if (usize > 200000000) throw new Error(name + ' is too big');
+          var raw = new Uint8Array(buf, at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), csize);
+          if (m === 0) return raw; if (m !== 8) throw new Error('This zip uses a compression that is not supported');
+          return pipe(raw, new DecompressionStream('deflate-raw'));
+        };
+      })();
+    }
+    return out;
+  }
+  function b64bytes(s) { var b = atob(s), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function bytes64(u) { var s = '', i; for (i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  var EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+  async function exportWorld(id, dir, files, label) {
+    var call = function (part, after) { return api({ action: 'wzx', id: id, part: part, after: after }); };
+    var all = async function (part) { var rows = [], after = 0; do { var j = await call(part, after); rows = rows.concat(j.rows); after = j.next; } while (after !== null); return rows; };
+    var json = function (n, o) { files.push({ name: dir + n, data: utf8(JSON.stringify(o, null, 1)) }); };
+    var pic = function (base, url) { var m = /^data:([^;]+);base64,(.*)$/.exec(url || ''); if (m && EXT[m[1]]) files.push({ name: dir + base + '.' + EXT[m[1]], data: b64bytes(m[2]) }); };
+    zipSay(label + ': settings'); var head = await call('head'); json('settings.json', head.meta); json('log.json', head.log); json('chat.json', head.chat); json('activity.json', head.act); json('wind.json', head.wind);
+    zipSay(label + ': the build'); var ent = await all('ent'), flr = await all('flr'), world = { w: head.meta.w, h: head.meta.h, next: head.meta.nextId, items: [], edges: [], rooms: [], floors: {} };
+    var seen = {}; ent.forEach(function (r) { seen[r.k + r.id] = r; }); Object.keys(seen).forEach(function (k) { var r = seen[k]; world[r.k === 'i' ? 'items' : r.k === 'e' ? 'edges' : 'rooms'].push(JSON.parse(r.v)); });
+    flr.forEach(function (r) { world.floors[r.c] = r.v; }); json('world.json', world);   // also works with "Start from a world file"
+    zipSay(label + ': players'); json('members.json', await all('members')); json('bans.json', await all('bans'));
+    zipSay(label + ': textures and music');
+    (await all('tex')).forEach(function (r) { files.push({ name: dir + 'textures/' + r.t + '/' + r.c + '.svg', data: utf8(r.s) }); });
+    var mus = await all('music'); if (mus.length) { var chunks = mus.map(b64bytes), total = chunks.reduce(function (a, c) { return a + c.length; }, 0), u = new Uint8Array(total), o = 0; chunks.forEach(function (c) { u.set(c, o); o += c.length; }); files.push({ name: dir + 'music.mp3', data: u }); }
+    zipSay(label + ': pictures and messages'); var x = await call('extras'); pic('favicon', x.icon); x.shots.forEach(function (s, i) { pic('screenshots/' + two(i + 1), s); }); json('messages.json', x.contacts);
+  }
+  async function doExport(which) {
+    var list = S.worlds.filter(function (r) { return which === '*' || r.id === which; }); if (!list.length) throw new Error('There is no world to export');
+    var files = [], i;
+    for (i = 0; i < list.length; i++) await exportWorld(list[i].id, 'worlds/' + list[i].id + '/', files, 'World ' + (i + 1) + ' of ' + list.length);
+    files.unshift({ name: 'manifest.json', data: utf8(JSON.stringify({ blockhaven: 'worlds', format: 1, version: CV, exported: new Date().toISOString(), worlds: list.map(function (r) { return { id: r.id, name: r.name }; }) }, null, 1)) });
+    zipSay('Building the zip...'); var blob = await zipWrite(files), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'blockhaven-' + (which === '*' ? 'all-worlds' : which) + '-' + new Date().toISOString().slice(0, 10) + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    zipSay('Exported ' + list.length + ' world' + (list.length === 1 ? '' : 's') + '. Check your downloads.');
+  }
+  async function importWorld(z, dir, id, mode, label) {
+    var read = async function (n, d) { return z[dir + n] ? JSON.parse(new TextDecoder().decode(await z[dir + n]())) : d; };
+    var head = { meta: await read('settings.json', null), log: await read('log.json', []), chat: await read('chat.json', []), act: await read('activity.json', []), wind: await read('wind.json', null) };
+    if (!head.meta) throw new Error(label + ' has no settings.json');
+    var world = await read('world.json', null); if (!world) throw new Error(label + ' has no world.json');
+    var b = await api({ action: 'wzi', step: 'begin', id: id, mode: mode }); if (b.skip) return null;
+    var send = async function (part, rows) { var batch = [], n = 0, i; for (i = 0; i < rows.length; i++) { batch.push(rows[i]); n += JSON.stringify(rows[i]).length; if (n > 400000 || batch.length >= 2000 || i === rows.length - 1) { await api({ action: 'wzi', step: 'part', id: b.id, part: part, rows: batch }); batch = []; n = 0; } } };
+    zipSay(label + ': uploading the build');
+    var ent = []; [['i', world.items], ['e', world.edges], ['r', world.rooms]].forEach(function (p) { (p[1] || []).forEach(function (o) { ent.push({ k: p[0], v: JSON.stringify(o) }); }); });
+    await send('ent', ent); await send('flr', Object.keys(world.floors || {}).map(function (c) { return { c: c, v: world.floors[c] }; }));
+    zipSay(label + ': uploading players'); await send('members', await read('members.json', [])); await send('bans', await read('bans.json', []));
+    zipSay(label + ': uploading textures and music');
+    var names = Object.keys(z).filter(function (n) { return n.indexOf(dir + 'textures/') === 0 && /\.svg$/.test(n); }), tex = [], i;
+    for (i = 0; i < names.length; i++) { var p = names[i].slice(dir.length + 9, -4).split('/'); tex.push({ t: p[0], c: p[1], s: new TextDecoder().decode(await z[names[i]]()) }); }
+    await send('tex', tex);
+    if (z[dir + 'music.mp3']) { var u = await z[dir + 'music.mp3'](), o; for (o = 0; o < u.length; o += 786432) await send('music', [bytes64(u.subarray(o, o + 786432))]); }
+    var done = await api({ action: 'wzi', step: 'commit', id: b.id, copy: b.copy, head: head });
+    var url = async function (n) { var m = /\.(png|jpg|webp)$/.exec(n); return 'data:image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]) + ';base64,' + bytes64(await z[n]()); };
+    var icon = ['png', 'webp'].map(function (e) { return dir + 'favicon.' + e; }).filter(function (n) { return z[n]; })[0], shots = [], sn = Object.keys(z).filter(function (n) { return n.indexOf(dir + 'screenshots/') === 0 && /\.(png|jpg|webp)$/.test(n); }).sort().slice(0, 10);
+    for (i = 0; i < sn.length; i++) shots.push(await url(sn[i]));
+    await api({ action: 'wzi', step: 'extras', id: b.id, extras: { icon: icon ? await url(icon) : '', shots: shots, contacts: await read('messages.json', []) } });
+    return done;
+  }
+  async function doImport(file, mode) {
+    var z = await zipRead(file), man = Object.keys(z).filter(function (n) { return /(^|\/)manifest\.json$/.test(n); }).sort(function (a, b) { return a.length - b.length; })[0];
+    if (!man) throw new Error('This zip was not made by Blockhaven world export');
+    var root = man.slice(0, -13), m = JSON.parse(new TextDecoder().decode(await z[man]()));
+    if (m.blockhaven !== 'worlds' || m.format !== 1 || !Array.isArray(m.worlds)) throw new Error('This zip was not made by Blockhaven world export');
+    var n = 0, skipped = 0, dropped = 0, i;
+    for (i = 0; i < m.worlds.length; i++) {
+      var w = m.worlds[i], r = await importWorld(z, root + 'worlds/' + w.id + '/', w.id, mode, 'World ' + (i + 1) + ' of ' + m.worlds.length);
+      if (r) { n++; dropped += r.dropped; } else skipped++;
+    }
+    zipSay('Imported ' + n + ' world' + (n === 1 ? '' : 's') + (skipped ? ', skipped ' + skipped : '') + (dropped ? '. ' + dropped + ' pieces this server does not know were left out' : '') + '.');
+  }
+  async function doUpload(file) {
+    if (file.size > 1000000) throw new Error('That file is too big (200 KB of code at most)');
+    var meta = { name: file.name.replace(/\.(js|zip)$/i, ''), version: '1.0', desc: '', kind: 'script' }, code;
+    if (/\.zip$/i.test(file.name)) {
+      var z = await zipRead(file), mf = Object.keys(z).filter(function (n) { return /(^|\/)plugin\.json$/.test(n); }).sort(function (a, b) { return a.length - b.length; })[0];
+      if (!mf) throw new Error('The zip needs a plugin.json file');
+      var root = mf.slice(0, -11), j = JSON.parse(new TextDecoder().decode(await z[mf]())), list = Array.isArray(j.files) ? j.files : [j.main || 'main.js'], out = [], i;
+      for (i = 0; i < list.length; i++) { if (!z[root + list[i]]) throw new Error('plugin.json lists ' + list[i] + ' but it is not in the zip'); out.push(new TextDecoder().decode(await z[root + list[i]]())); }
+      meta = { name: String(j.name || meta.name), version: String(j.version || '1.0'), desc: String(j.description || ''), kind: 'plugin' }; code = out.join('\n;\n');
+    } else if (/\.js$/i.test(file.name)) code = await file.text();
+    else throw new Error('Choose a .js or .zip file');
+    try { new Function(code); } catch (e) { if (e instanceof SyntaxError) throw new Error('That code has a mistake: ' + e.message); }   // only checks that it parses; nothing runs here
+    var r = await api({ action: 'padd', name: meta.name, version: meta.version, desc: meta.desc, kind: meta.kind, code: code });
+    PL.list = r.plugins; drawExtras(); toast(r.msg, true);
+  }
+  $('main').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#xtra [data-x]'); if (!b) return; var a = b.getAttribute('data-x');
+    var fail = function (err) { toast(err.message, false); };
+    if (a === 'padd') { var f = $('plfile').files[0]; if (!f) return toast('Choose a .js or .zip file first', false); doUpload(f).catch(fail); return; }
+    if (a === 'pon' || a === 'pdel') { if (a === 'pdel' && !sure(b, 'Really delete?')) return; api({ action: a, id: b.getAttribute('data-id'), on: b.getAttribute('data-on') === '1' }).then(function (j) { PL.list = j.plugins; drawExtras(); toast(j.msg, true); }).catch(fail); return; }
+    if (ZIP.busy) return toast('Still working on the last one', false);
+    var job;
+    if (a === 'zexport') job = function () { return doExport($('zipw').value); };
+    else { var zf = $('zipfile').files[0], mode = $('zipmode').value; if (!zf) return toast('Choose a zip file first', false); if (mode === 'replace' && !sure(b, 'Really replace?')) return; job = function () { return doImport(zf, mode); }; }
+    ZIP.busy = true;
+    job().then(function () { toast(ZIP.msg, true); return loadList(); }).catch(function (err) { zipSay('Stopped: ' + err.message); toast(err.message, false); }).then(function () { ZIP.busy = false; });
+  });
   // ---------- the owner area gate: hold for 3 seconds, then type the owner key ----------
   var HD = { raf: 0, t0: 0 };
   function holdSet(p) { var b = $('holdbtn'), g = $('gbar'); if (b) b.style.setProperty('--p', p); if (g) g.parentNode.style.setProperty('--p', p); }

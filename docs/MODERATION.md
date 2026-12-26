@@ -39,6 +39,8 @@ The **Server overview** of the Server Admin panel has an **Owner area** under **
 
 **GitHub sync** (also in the Owner Area): with a fine-grained token (Contents read and write, one or two repos) the server commits saved settings to `server/bss-settings.jsonc` (made on the first save), picks up changes made to that file in the repo (every 2 hours or **Sync now**), and can back worlds up to a **private** repo. Public repos are refused for world backups. See [BSS-SETUP.md](BSS-SETUP.md).
 
+**Scripts, plugins and world zips** also live in the Owner Area and need the owner key: see [PLUGINS.md](PLUGINS.md).
+
 ## Quick glossary
 
 | Name | What it is | Secret in Cloudflare |

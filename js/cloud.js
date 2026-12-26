@@ -20,6 +20,7 @@ import { S } from './state.js';
 import * as W from './world.js';
 import * as Weather from './weather.js';
 import { VERSION } from './config.js';
+import { startPlugins, stopPlugins, emitPlugin, pluginCommand } from './plugins.js';
 import { setOverrides } from './catalog.js';
 import { toast, h } from './ui.js';
 import { sound } from './audio.js';
@@ -196,6 +197,7 @@ export function leave(silent) {
 function cleanup() {
   setOverrides('', '', {});   // back to the default furniture art outside this server
   stopBgm();
+  stopPlugins();
   clearInterval(hbT); clearInterval(posT); clearTimeout(rcT); clearTimeout(connT); clearTimeout(flushT);
   const i = W.listeners.indexOf(onWorldChange); if (i >= 0) W.listeners.splice(i, 1);
   W.hooks.nid = null; ws = null;
@@ -229,8 +231,8 @@ function onMsg(m) {
     case 'kick': C.fatal = m.why || 'You were removed from this world'; if (m.noretry) C.fatal = m.why; return;
     case 'ban': C.fatal = 'You were banned' + (m.why ? ': ' + m.why : '.'); return;
     case 'closed': C.fatal = m.why || 'This world is closed'; return;
-    case 'join': { const r = addRemote(m.p); if (r) { toast(r.name + ' joined', 2200); sound('chat'); } return refreshUi(); }
-    case 'leave': { const r = rmap.get(m.id); if (r) { rmap.delete(m.id); S.remote = S.remote.filter(o => o.id !== m.id); toast(r.name + ' left', 2000); } return refreshUi(); }
+    case 'join': { const r = addRemote(m.p); if (r) { toast(r.name + ' joined', 2200); sound('chat'); emitPlugin('playerjoin', { name: r.name }); } return refreshUi(); }
+    case 'leave': { const r = rmap.get(m.id); if (r) { rmap.delete(m.id); S.remote = S.remote.filter(o => o.id !== m.id); toast(r.name + ' left', 2000); emitPlugin('playerleave', { name: r.name }); } return refreshUi(); }
     case 'p': for (const u of m.l) updRemote(u); return;
     case 'prof': { const r = rmap.get(m.id); if (r) { r.name = m.name; if (m.look) r.look = m.look; } return refreshUi(); }
     case 'role': {
@@ -239,7 +241,7 @@ function onMsg(m) {
     }
     case 'mute': { if (m.id === C.id) return; const r = rmap.get(m.id); if (r) r.muted = !!m.on; return refreshUi(); }
     case 'settings': C.info = m.room; applyTex(); blockEmotes(); syncMusic(); return refreshUi();
-    case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); return; }
+    case 'chat': { const r = rmap.get(m.from); if (r) r.bubble = { text: m.text, ttl: 6 }; toast(roleTag(m.role) + m.name + ': ' + m.text, 3500); sound('chat'); emitPlugin('chat', { name: m.name, text: m.text, role: m.role }); return; }
     case 'perfask': send({ t: 'perf', f: perfTake(), d: window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'phone' : 'desktop' }); return;
     case 'sys': toast(m.text, m.big ? 5200 : 3200); return;
     case 'ops': return applyRemote(m.d);
@@ -301,7 +303,8 @@ async function enter(m) {
   if (C.status === 'idle') return;
   C.status = 'entered'; S.npcGuest = !C.leader;
   mirrorReset(); W.listeners.push(onWorldChange);
-  S.onSay = text => send({ t: 'chat', text });
+  S.onSay = text => { if (pluginCommand(text)) return false; send({ t: 'chat', text }); };
+  startPlugins(httpBase(C.host), { player: S.player.name, world: (C.info && C.info.name) || '', role: C.role });
   S.onCloudTick = tickRemote;
   startLoops(); rememberHost(C.host);
   if (C.info && C.info.spawn) { const T = 48, sp = C.info.spawn, P = S.player; P.x = (sp.x + 0.5) * T; P.y = (sp.y + 0.5) * T; S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
