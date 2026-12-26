@@ -37,6 +37,8 @@ A `.zip` holding `plugin.json` and the files it lists (joined in that order):
 
 # World zips
 
-**Owner area > Export worlds** (server owner) saves one world or all of them: `world.json` (the build), `settings.json`, `members.json`, `bans.json`, `chat.json`, `log.json`, `activity.json`, `messages.json`, `textures/`, `music.mp3`, `favicon` and `screenshots/`. A zip holds personal information: keep it private.
+**Owner area > Export worlds** saves one world or all of them: `world.json` (the build), `settings.json`, `members.json`, `bans.json`, `chat.json`, `log.json`, `activity.json`, `messages.json`, `textures/`, `music.mp3`, `favicon` and `screenshots/`. A zip holds personal information: keep it private.
 
-**Importing** is done by the **world owner**, inside that world: open the world panel, **World > Import a world**, and choose a zip or a `.blockhaven.json` backup. It replaces the build of that one world only (furniture, walls, rooms, floors). Players, roles, bans and settings stay as they are. A zip with several worlds must include the world you are in. Pieces that are banned or unknown in this world are left out.
+**Importing** is done per world: open the world, then **Keys & danger > Import into this world** (server owner key needed). It replaces everything in that one world, including its World Owner. A zip with several worlds must include the one you opened. To bring back a deleted world, make a new one and import into it.
+
+Not included: server-wide settings, server reviews, plugins, secrets and unused recovery keys.

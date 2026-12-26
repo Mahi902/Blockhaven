@@ -440,7 +440,7 @@ function onReset(m) {
   applying = true; try { W.applySnapshot(m.world); } finally { applying = false; }
   W.clearHistory(); mirrorReset(); inflight = []; blocks = []; if (m.ids) addBlock(m.ids); S.selected = null;
   if (m.shift) { const T = 48, w = W.world, P = S.player; P.x = Math.min(w.w * T, Math.max(0, P.x + m.shift.dx * T)); P.y = Math.min(w.h * T, Math.max(0, P.y + m.shift.dy * T)); S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
-  toast((m.imported ? 'A world was imported' : 'The world was reset') + (m.by ? ' by ' + m.by : ''), 4000); refreshUi();
+  toast('The world was reset' + (m.by ? ' by ' + m.by : ''), 4000); refreshUi();
 }
 
 // ---- moderation calls (the server checks every one of them again) -----------------------------------------------------------------------

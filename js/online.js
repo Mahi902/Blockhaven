@@ -18,7 +18,6 @@ import { h, button, choice, openModal, closeModal, toast } from './ui.js';
 import { sound } from './audio.js';
 import * as C from './cloud.js';
 import * as Wm from './worlds.js';
-import { readWorldFile } from './worldfile.js';
 
 const RUN = 'cd server\nnpm install\nnpx wrangler deploy\nnpx wrangler secret put CREATE_KEY';
 const copy = (t, msg = 'Copied') => { try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) { /* ignore */ } ta.remove(); } toast(msg); };
@@ -231,18 +230,6 @@ export function openServerPanel() {
   const confirmBtn = (txt, kind, fn) => { let armed = false, t = 0; const b = button(txt, { kind, small: true, onClick: () => { if (!armed) { armed = true; b.querySelector('span').textContent = 'Sure?'; t = setTimeout(() => { armed = false; b.querySelector('span').textContent = txt; }, 3500); return; } clearTimeout(t); fn(); } }); return b; };
   const prow = (name, role, extra, ...btns) => h('div', { class: 'mp-row' }, h('b', {}, name + (role ? ' \u00b7 ' + (C.ROLE_NAMES[role] || role) : '') + (extra || '')), ...btns);
   const me = C.C.role, rank = C.myRank();
-  let imp = null, busy = false;   // the file picked for import, kept here because the panel redraws itself
-  const pickImport = () => {
-    const f = h('input', { type: 'file', accept: '.zip,.json,application/zip,application/json' });
-    f.addEventListener('change', async () => { if (!f.files[0]) return; try { imp = { name: f.files[0].name, ...await readWorldFile(f.files[0], C.C.room) }; } catch (e) { imp = null; toast(e.message, 4000); } draw(); });
-    f.click();
-  };
-  const runImport = async () => {
-    const data = imp.json, size = 200000, n = Math.ceil(data.length / size); busy = true; draw();
-    let r; for (let i = 0; i < n; i++) { r = await C.adm('importworld', { i, n, data: data.slice(i * size, (i + 1) * size), confirm: true }); if (!r.ok) break; }
-    busy = false; if (r.ok) imp = null;
-    toast(r.msg || 'Not allowed', 3500); draw();
-  };
   const draw = () => {
     staff = C.myRank() >= 2; tabs.replaceChildren(...tabList().map(([id, n]) => { const b = h('button', { class: 'bh-tab' + (tab === id ? ' on' : ''), type: 'button' }, n); b.addEventListener('click', () => { sound('click'); tab = id; if (id !== 'players' && id !== 'invite') C.adm('staff'); draw(); }); return b; }));
     body.replaceChildren(); const st = C.C.staff, info = C.C.info || {};
@@ -281,8 +268,6 @@ export function openServerPanel() {
       body.append(button('Save now', { kind: 'blue', small: true, onClick: () => act('save') }),
         button('Download a backup', { kind: 'dark', small: true, onClick: async () => { const r = await C.adm('export'); if (!r.ok) return toast(r.msg || 'Not allowed'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.world], { type: 'application/json' })); a.download = (r.name || 'world') + '.blockhaven.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }),
         h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Reset the world'), h('div', { class: 'bh-set-s' }, 'Empties it for everyone. Download a backup first.')), confirmBtn('Reset', 'red', () => act('reset', { confirm: true }))));
-      if (rank >= 4) body.append(h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Import a world'), h('div', { class: 'bh-set-s' }, imp ? `${imp.name}: ${imp.items} furniture piece${imp.items === 1 ? '' : 's'}${imp.from ? ', from "' + imp.from + '"' : ''}. This replaces the build in this world.` : 'Replace the build with a world zip or a backup file. Players, roles and settings stay.')),
-        busy ? h('b', {}, 'Importing...') : imp ? confirmBtn('Replace', 'red', runImport) : button('Choose file', { kind: 'dark', small: true, onClick: pickImport })));
       if (rank >= 4) body.append(h('div', { class: 'bh-setrow' }, h('div', {}, h('div', { class: 'bh-set-t' }, 'Delete the world'), h('div', { class: 'bh-set-s' }, 'Gone for good.')), confirmBtn('Delete', 'red', async () => { const r = await C.adm('delete', { confirm: true }); if (r.ok) { C.forgetServer(C.C.host, C.C.room); toast('World deleted', 3000); } })));
     }
   };
