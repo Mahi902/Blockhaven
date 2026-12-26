@@ -12,7 +12,8 @@
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // World API keys: each key belongs to ONE world and carries read and/or write rights per area. Docs: docs/API.md
-import { json, fail, cleanText, sha256hex, randomId, cors } from './util.js';
+import { json, fail, cleanText, sha256hex, randomId } from './util.js';
+import { exportFiles, replaceFiles } from './apifile.js';
 
 export const AREAS = {
   info: 'Name, description, size, player limit, spawn, welcome messages',
@@ -27,6 +28,7 @@ export const AREAS = {
   images: 'World icon and screenshots',
   plugins: 'Scripts and plugins',
   danger: 'Wipe, reset, import, resize, transfer ownership',
+  file: 'The full world file: download or replace everything, including player key hashes, contact messages and the owner',
 };
 const READ_ONLY = ['logs'], WRITE_ONLY = ['danger'];
 // action -> [area, parameters]
@@ -84,7 +86,7 @@ const answer = (o, status, extra) => json(o, status, extra);
 const can = (k, area, mode) => (k.perms[area] || '').includes(mode);
 function guide(host) {
   return { api: 'Blockhaven world API', version: 1, base: 'https://' + host + '/api/v1', auth: 'Header "Authorization: Bearer bhk_..." (or "X-API-Key"). A key works for one world only.',
-    endpoints: { 'GET /api/v1': 'this guide (no key needed)', 'GET /api/v1/me': 'what your key may do', 'GET /api/v1/world': 'every area your key may read', 'GET /api/v1/world/{area}': 'one area', 'POST /api/v1/world': 'change something: JSON {"action": "...", ...parameters}' },
+    endpoints: { 'GET /api/v1': 'this guide (no key needed)', 'GET /api/v1/me': 'what your key may do', 'GET /api/v1/world': 'every area your key may read', 'GET /api/v1/world/{area}': 'one area', 'POST /api/v1/world': 'change something: JSON {"action": "...", ...parameters}', 'GET /api/v1/world/file': 'the full world as files (needs file read)', 'POST /api/v1/world/file': 'replace files: {"confirm": true, "files": {name: content}} (needs file write)' },
     areas: AREAS, actions: Object.fromEntries(Object.entries(ACTIONS).map(([a, [area, params]]) => [a, { needs: area + ' write', params }])), docs: 'https://github.com/Mahi902/Blockhaven/blob/main/docs/API.md' };
 }
 
@@ -130,7 +132,7 @@ async function write(a, body, id, R, stub, by) {
 }
 
 /** /api/v1... */
-export async function publicApi(request, env, url, path, R, serverOn, note) {
+export async function publicApi(request, env, url, path, R, serverOn, note, zipStep) {
   if (path === '/api/v1' && request.method === 'GET') return answer(guide(url.host));
   const auth = request.headers.get('Authorization') || '', key = (/^Bearer\s+(\S+)$/i.exec(auth) || [])[1] || request.headers.get('X-API-Key') || '';
   const k = key.startsWith(KEY_PREFIX) && key.length < 100 ? await R.apiKeyUse(await sha256hex(key)) : null;
@@ -142,6 +144,19 @@ export async function publicApi(request, env, url, path, R, serverOn, note) {
   if (path === '/api/v1/me' && request.method === 'GET') return answer({ name: k.name, world: { id, name: world.name }, permissions: k.perms, expires: k.expires, requestsPerMinute: k.rpm });
   const m = /^\/api\/v1\/world(?:\/([a-z]+))?$/.exec(path);
   if (!m) return fail('gone', 'No such endpoint. GET /api/v1 lists them.', 404);
+  if (m[1] === 'file') {   // the whole world at once
+    const mode = request.method === 'GET' ? 'r' : request.method === 'POST' ? 'w' : '';
+    if (!mode) return fail('method', 'Use GET to download or POST to replace', 405);
+    if (!can(k, 'file', mode)) return fail('forbidden', 'This key cannot ' + (mode === 'r' ? 'read' : 'write') + ' file', 403);
+    const zip = b => zipStep(b);
+    let body; if (mode === 'w') { try { body = await request.json(); } catch (e) { return fail('bad', 'Send a JSON body'); } if (!body || body.confirm !== true || !body.files || typeof body.files !== 'object' || Array.isArray(body.files)) return fail('bad', 'Send {"confirm": true, "files": {...}}'); }
+    try {
+      if (mode === 'r') { const files = await exportFiles(zip, id); await note('key', 'API key ' + k.name + ' downloaded the full world file', id, world.name); return answer({ blockhaven: 'world-files', format: 1, world: id, files }); }
+      const res = await replaceFiles(zip, id, body.files);
+      if (res.ok) await note('danger', 'API key ' + k.name + ' replaced world files', id, world.name);
+      return answer(res, res.ok ? 200 : 400);
+    } catch (e) { return fail('file', String(e && e.message || 'That did not work').slice(0, 200)); }
+  }
   if (request.method === 'GET') {
     if (m[1]) {
       if (!Object.prototype.hasOwnProperty.call(AREAS, m[1]) || WRITE_ONLY.includes(m[1])) return fail('gone', 'No such area', 404);
@@ -149,7 +164,7 @@ export async function publicApi(request, env, url, path, R, serverOn, note) {
       return answer({ world: id, [m[1]]: await readArea(m[1], id, R, stub) });
     }
     const out = { world: id };
-    for (const area of Object.keys(AREAS)) if (can(k, area, 'r')) out[area] = await readArea(area, id, R, stub);
+    for (const area of Object.keys(AREAS)) if (area !== 'file' && can(k, area, 'r')) out[area] = await readArea(area, id, R, stub);
     return answer(out);
   }
   if (request.method !== 'POST' || m[1]) return fail('method', 'Use GET to read, or POST /api/v1/world to change', 405);

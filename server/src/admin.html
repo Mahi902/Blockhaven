@@ -1407,7 +1407,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<label class="mut">Expires <select class="inp" data-ak="exp">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (AK.exp === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       (AK.exp === 'date' ? '<label class="mut">Date and time <input class="inp" type="datetime-local" data-ak="date" value="' + esc(AK.date) + '"></label>' : '') +
       '<label class="mut">Requests per minute <input class="inp" type="number" min="1" max="600" data-ak="rpm" value="' + esc(AK.rpm) + '" style="width:90px"></label></div>' +
-      '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-ak="allr" type="button">Read everything</button><button class="btn sm" data-ak="all" type="button">Read and write everything</button><button class="btn sm" data-ak="none" type="button">Clear</button></div>' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-ak="allr" type="button">Read everything</button><button class="btn sm" data-ak="all" type="button">Read and write everything</button><button class="btn sm" data-ak="none" type="button">Clear</button><span class="mut">The two "everything" buttons leave <b>file</b> off. Tick it yourself only for an app you fully trust.</span></div>' +
       '<div class="scroll"><table><tr><th>Area</th><th>Read</th><th>Write</th></tr>' + Object.keys(AK.areas).map(function (a) { return '<tr><td><b>' + esc(a) + '</b><div class="mut">' + esc(AK.areas[a]) + '</div></td><td>' + box(a, 'r', AK.writeOnly.indexOf(a) >= 0) + '</td><td>' + box(a, 'w', AK.readOnly.indexOf(a) >= 0) + '</td></tr>'; }).join('') + '</table></div>' +
       '<div class="row" style="margin:10px 0"><button class="btn gold" data-ak="add" type="button">Create API key</button></div>';
     var rows = !AK.list.length ? '<div class="mut">This world has no API keys yet.</div>' : '<div class="scroll"><table><tr><th>Name</th><th>Rights</th><th>Expires</th><th>Last used</th><th></th></tr>' + AK.list.map(function (k) {
@@ -1430,7 +1430,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('main').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-ak]'); if (!b) return; var f = b.getAttribute('data-ak'), wid = AK.world;
     if (f === 'allr' || f === 'all' || f === 'none') {
-      AK.perms = {}; if (f !== 'none') Object.keys(AK.areas).forEach(function (a) { AK.perms[a] = (AK.writeOnly.indexOf(a) < 0 ? 'r' : '') + (f === 'all' && AK.readOnly.indexOf(a) < 0 ? 'w' : ''); });
+      AK.perms = {}; if (f !== 'none') Object.keys(AK.areas).forEach(function (a) { if (a === 'file') return; AK.perms[a] = (AK.writeOnly.indexOf(a) < 0 ? 'r' : '') + (f === 'all' && AK.readOnly.indexOf(a) < 0 ? 'w' : ''); });
       return drawKeys();
     }
     var body;

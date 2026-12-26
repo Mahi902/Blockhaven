@@ -72,6 +72,42 @@ Up to 1000 changes in one call. `GET /api/v1/world/build` gives what is there, t
 
 Pieces that do not fit, are banned or go over a limit are listed in `refused`; the others are still made. Players in the world see changes live.
 
+## Full world file
+
+For a key with the **file** right. It is off unless you tick it; the "everything" buttons skip it.
+
+| Request | Needs | What it does |
+| --- | --- | --- |
+| `GET /api/v1/world/file` | file read | The whole world: `{"files": {name: content}}` |
+| `POST /api/v1/world/file` | file write | Replaces files: `{"confirm": true, "files": {name: content}}` |
+
+The names are the same as inside the admin panel's world zip, sent as one JSON object instead of a zip.
+
+| File | Content |
+| --- | --- |
+| `world.json` | Object: `items`, `edges` (walls, doors, windows), `rooms`, `floors` |
+| `settings.json` | Object: the world's settings, size (`w`, `h`), owner and custom furniture |
+| `members.json`, `bans.json`, `messages.json`, `plugins.json` | Lists |
+| `chat.json`, `log.json`, `activity.json` | Lists |
+| `wind.json` | Wind state |
+| `textures/TYPE/COLOUR.svg` | SVG text |
+| `music.mp3` | Base64 |
+| `favicon.png` or `.webp`, `screenshots/01.png` ... | `data:image/...;base64,` URL |
+
+- Send only the files you want to change. The rest stay as they are. Each file you send replaces that whole file.
+- `null` deletes a texture, the music, the favicon or a screenshot.
+- The world size comes from `settings.json`, not from `world.json`.
+- Entries that fail the checks are left out; the reply counts them in `dropped`.
+- A replace can change the owner and every role. Download a copy first so you can put it back.
+- Very large worlds may be too big for one request. Use the admin panel's zip for those.
+
+```bash
+curl -H "Authorization: Bearer $KEY" https://YOUR-SERVER/api/v1/world/file > backup.json
+curl -H "Authorization: Bearer $KEY" -d '{"confirm":true,"files":{"chat.json":[]}}' https://YOUR-SERVER/api/v1/world/file
+```
+
+**This download is sensitive:** it holds player key hashes, the invite code and people's contact messages.
+
 ## Errors
 
 Errors look like `{"error": "code", "msg": "..."}`. A refused world action looks like `{"ok": false, "msg": "..."}`.
@@ -87,8 +123,8 @@ Errors look like `{"error": "code", "msg": "..."}`. A refused world action looks
 
 ## Not possible with a key
 
-Deleting the world, making recovery keys, making other API keys, contact messages and server-wide settings.
+Deleting the world, making recovery keys, making other API keys, replying to contact messages (the full world file can read and replace them) and server-wide settings.
 
 ## Keep it safe
 
-A key with `players` write can make someone World Admin, and `danger` write can erase the world or hand it to another player. `plugins` write adds code that runs (sandboxed) for every player. Give each app only what it needs, set an expiry, and revoke keys you no longer use.
+A key with `file` access can read private data or overwrite everything. A key with `players` write can make someone World Admin, and `danger` write can erase the world or hand it to another player. `plugins` write adds code that runs (sandboxed) for every player. Give each app only what it needs, set an expiry, and revoke keys you no longer use.

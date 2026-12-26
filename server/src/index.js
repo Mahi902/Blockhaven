@@ -277,7 +277,7 @@ export default {
         if (rg && (rg[1] || rg[2])) { const a = rg[1] ? +rg[1] : n - +rg[2], z = rg[1] && rg[2] ? Math.min(+rg[2], n - 1) : n - 1; if (a > z || a >= n || a < 0) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + n } }); return new Response(d.slice(a, z + 1), { status: 206, headers: { ...h, 'content-range': 'bytes ' + a + '-' + z + '/' + n, 'content-length': String(z - a + 1) } }); }
         return new Response(d, { headers: { ...h, 'content-length': String(n) } });
       }
-      if (path === '/api/v1' || path.startsWith('/api/v1/')) return await publicApi(request, env, url, path, reg(env), (await effCfg(env)).on, (kind, text, id, wname) => note(env, kind, 'API', text, id, wname));
+      if (path === '/api/v1' || path.startsWith('/api/v1/')) return await publicApi(request, env, url, path, reg(env), (await effCfg(env)).on, (kind, text, id, wname) => note(env, kind, 'API', text, id, wname), b => worldZip(env, b, reg(env), i => env.ROOM.get(env.ROOM.idFromName(i))));
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
