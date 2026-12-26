@@ -371,7 +371,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   var M = { data: null, live: [], zoom: 0, pick: null, t1: 0, t2: 0, tp: null };
   function stopMap() { M.tp = null; clearInterval(M.t1); clearInterval(M.t2); M.t1 = M.t2 = 0; }
   function skWorld() { return '<div class="whead"><h2><span class="sk" style="width:260px;height:22px;margin:3px 0"></span></h2></div><div class="row acts"><span class="sk" style="width:100%;height:36px;flex:1;min-width:180px"></span><span class="sk" style="width:64px;height:36px;"></span><span class="sk" style="width:120px;height:36px;"></span><span class="sk" style="width:150px;height:36px;"></span></div><div class="cards"><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div><div class="panel"><small><span class="sk" style="width:70px;height:12px;margin:2px 0"></span></small><b style="display:block"><span class="sk" style="width:46px;height:24px;margin:4px 0"></span></b></div></div><div class="panel"><span class="sk" style="width:140px;height:13px;margin:4px 0 12px"></span><span class="sk" style="width:100%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:92%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:96%;height:16px;margin:0 0 22px"></span><span class="sk" style="width:160px;height:13px;margin:0 0 12px"></span><span class="sk" style="width:100%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:88%;height:16px;margin:0 0 8px"></span><span class="sk" style="width:94%;height:16px;"></span></div>'; }
-  function select(id) { stopMap(); S.notes = false; S.mail = false; S.ned = false; S.creating = false; S.searching = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'overview'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = skWorld(); loadWorld(); }
+  function select(id) { stopMap(); AK.world = null; S.notes = false; S.mail = false; S.ned = false; S.creating = false; S.searching = false; S.gate = ''; S.pend = ''; S.sel = id; S.d = null; S.tab = 'overview'; M.data = null; M.pick = null; M.zoom = 0; drawList(); if (!id) return drawOverview(); $('main').innerHTML = skWorld(); loadWorld(); }
   function drawWorld() {
     var d = S.d, i = d.info; if (!d) return;
     var scr = $('tabbody'), keep = scr ? scr.scrollTop : 0, chat = document.querySelector('.chat'), stick = !chat || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
@@ -602,7 +602,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
       '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>' +
       '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
-      [['import', 'Import into this world'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['plugins', 'Scripts and plugins'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
+      [['import', 'Import into this world'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['plugins', 'Scripts and plugins'], ['apikeys', 'API keys'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
   var FLNAME = { none: 'No floor' };
   function floorList(d) { var l = (d && d.info && d.info.floors) || ['water'].concat(['white','light gray','gray','black','brown','red','orange','yellow','lime','green','cyan','light blue','blue','purple','magenta','pink']), o = ['none']; ['water'].concat(l.filter(function (x) { return x !== 'water'; }).sort()).forEach(function (x) { if (l.indexOf(x) >= 0) o.push(x); }); return o; }
@@ -755,6 +755,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<h3>Server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">Everything below needs this key on top of the admin key. It is only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
       '<h3>Recovery key <span class="badge warn">owner key</span></h3><div class="panel tintbox" data-item="recovery"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
       '<div id="wplug" data-item="plugins">' + tPlugins() + '</div>' +
+      '<div id="wkeys" data-item="apikeys">' + tKeys() + '</div>' +
       '<h3>Danger zone <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:12px">Deleting a world removes it and everything in it for good.</div>' +
       '<div data-item="size" style="margin-bottom:14px"><b>Change the world size</b><div class="mut" style="margin-bottom:6px">Now ' + i.w + ' x ' + i.h + '. Pick 10 to 4000 in each direction. It grows and shrinks around the centre, so going back to 40 x 30 gives the original plot. Making it smaller removes everything outside the new size.</div><div class="row"><label class="mut">Width <input class="inp" id="rw2" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh2" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label><button class="btn red" data-a="resize" type="button">Resize world</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
       '<div data-item="import" style="margin-bottom:14px"><b>Import into this world</b><div class="mut" style="margin-bottom:6px">Only <b>' + esc(i.name) + '</b> changes. A <b>.zip</b> world export replaces everything in it, including players, roles, bans, settings and the World Owner. A <b>.json</b> world file replaces the build only.</div><div class="row"><input type="file" id="impfile" accept=".zip,.json,.txt,application/zip,application/json" class="inp"><button class="btn red" data-a="import" type="button">Import into this world</button></div><div class="mut" id="zipmsg" style="margin-top:6px" aria-live="polite">' + esc(ZIP.id === S.sel ? ZIP.msg : '') + '</div></div>' +
@@ -952,7 +953,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     [['announce', 'announced', 'announcement', 'next announcement', 'last announced', 'listing', 'public', 'private', 'visible'], needW('Announcement', function (d, i) { return qCard('Announcement', (i.public ? 'Public world. ' : '') + annHtml(cur() || { public: i.public, created: i.created }), [['Open Overview', 'qtab', 'overview']]); })],
     [['locked', 'lock world', 'frozen', 'freeze', 'allow list', 'whitelist', 'closed'], needW('Access', function (d, i) { return qCard('Lock, freeze and allow list', 'World is <b class="qs">' + (i.locked ? 'locked' : 'open') + '</b>, building is <b class="qs">' + (i.frozen ? 'frozen' : 'free') + '</b>, allow list is <b class="qs">' + (i.wl ? 'on' : 'off') + '</b>.', [['Open Overview', 'qtab', 'overview']]); })],
     [['emote', 'emotes', 'words', 'banned words', 'filter', 'swear'], needW('Filters', function (d, i) { return qCard('Chat and emote filters', pl((i.words || []).length, 'banned word') + ', ' + pl((i.bemotes || []).length, 'banned emote') + ', ' + pl((i.banned || []).length, 'banned furniture type') + '.', [['Open Chat', 'qtab', 'chat']]); })],
-    [['recovery', 'key', 'keys', 'danger', 'delete', 'reset', 'wipe', 'transfer', 'resize', 'owner key', 'dangerous'], needW('Keys and danger', function () { return qCard('Keys and danger', 'Recovery keys, ownership transfer, resize, reset and delete live here, behind the owner key.', [['Open Keys & danger', 'qtab', 'settings', 'red']]); })],
+    [['recovery', 'key', 'keys', 'api', 'api key', 'danger', 'delete', 'reset', 'wipe', 'transfer', 'resize', 'owner key', 'dangerous'], needW('Keys and danger', function () { return qCard('Keys and danger', 'Recovery keys, ownership transfer, resize, reset and delete live here, behind the owner key.', [['Open Keys & danger', 'qtab', 'settings', 'red']]); })],
     [['worlds', 'server', 'total', 'all worlds', 'everything'], function () { return qCard('Server', secHtml(storyServer()), [['Server overview', 'qgo', 'home']]); }],
     [['create', 'new world', 'make', 'new'], function () { return qCard('Create a world', 'Needs the world creation key.', [['Create world', 'qgo', 'create', 'gold']]); }],
     [['lock panel', 'logout', 'log out', 'sign out', 'exit', 'leave'], function () { return qCard('Lock the panel', 'Slide the handle down to lock this panel.', [['Lock panel', 'qgo', 'lock', 'red']]); }],
@@ -1086,7 +1087,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'settings') return act({ a: 'settings', name: $('sname').value, desc: $('sdesc').value, max: parseInt($('smax').value, 10), public: $('spub').value === '1', defaultRole: $('sdef').value });
     if (a === 'envlock') return act({ a: 'envlock', on: b.getAttribute('data-on') === '1' });
     if (a === 'weather') return act({ a: 'weather', v: $('wthr').value });
-    if (a === 'relock') { S.gate = ''; drawTab(); return; }
+    if (a === 'relock') { S.gate = ''; AK.world = null; drawTab(); return; }
     if (a === 'tpmap') { M.tp = k; var cvv = $('mapcv'); if (cvv) cvv.style.cursor = 'crosshair'; if ($('mpick')) $('mpick').innerHTML = '<div class="panel" style="border-color:#fde047"><b style="color:#fde047">Teleport:</b> click an empty tile on the map to send them there. <button class="btn sm" data-a="tpcancel" type="button">Cancel</button></div>'; return; }
     if (a === 'tpcancel') { M.tp = null; var cv2 = $('mapcv'); if (cv2) cv2.style.cursor = ''; if ($('mpick')) $('mpick').innerHTML = ''; return; }
     if (a === 'tp') { var tv = window.prompt('Teleport to which tile? Type "across, down" (for example 12, 8) or "spawn"', ''); if (!tv) return; tv = tv.trim().toLowerCase(); if (tv === 'spawn') return act({ a: 'tp', k: k, to: 'spawn' }); var tm = /^(\d+)\s*[, ]\s*(\d+)$/.exec(tv); if (!tm) { toast('Type two numbers like 12, 8 or the word spawn', false); return; } return act({ a: 'tp', k: k, x: +tm[1], y: +tm[2] }); }
@@ -1392,6 +1393,56 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var wid = PL.room;   // an answer for a world that is no longer open is dropped
     api({ action: 'plist', room: wid }).then(function (j) { if (PL.room !== wid) return; PL.list = j.plugins; PL.max = j.max; drawPlugins(); }).catch(function (e) { toast(e.message, false); });
   }
+  // ---------- world API keys (server owner key). The form is kept in AK so a redraw does not wipe it. ----------
+  var AK = { world: null };
+  function akReset(wid) { AK = { world: wid, list: null, areas: null, name: '', exp: '30', date: '', rpm: 60, perms: {}, key: '' }; }
+  function tKeys() {
+    if (AK.world !== S.sel) { akReset(S.sel); loadKeys(); }
+    var head = '<h3>API keys <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">Lets a script, an AI or any app read or change <b>' + esc(S.d.info.name) + '</b> only, with the rights you tick. <a href="https://github.com/Mahi902/Blockhaven/blob/main/docs/API.md" target="_blank" rel="noopener">How to use the API</a>. Address: <code>https://' + esc(HOST) + '/api/v1</code></div>';
+    if (!AK.areas) return head + '<div class="mut">Loading...</div></div>';
+    var box = function (a, m, off) { return off ? '<span class="mut">-</span>' : '<input type="checkbox" data-ak="perm" data-area="' + a + '" data-m="' + m + '" aria-label="' + (m === 'r' ? 'Read ' : 'Write ') + a + '"' + ((AK.perms[a] || '').indexOf(m) >= 0 ? ' checked' : '') + '>'; };
+    var opts = [['1', '1 day'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['date', 'On a date I pick'], ['never', 'Never']];
+    var form = (AK.key ? '<div style="margin-bottom:12px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047"><div style="color:#fde047;font-size:13px">Copy it now. It is shown only once.</div><input class="inp" readonly value="' + esc(AK.key) + '" onclick="this.select()" style="width:100%;margin-top:6px;font-family:monospace"></div>' : '') +
+      '<div class="row" style="margin-bottom:8px"><label class="mut">Name <input class="inp" data-ak="name" maxlength="40" placeholder="For example: My AI builder" value="' + esc(AK.name) + '"></label>' +
+      '<label class="mut">Expires <select class="inp" data-ak="exp">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (AK.exp === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      (AK.exp === 'date' ? '<label class="mut">Date and time <input class="inp" type="datetime-local" data-ak="date" value="' + esc(AK.date) + '"></label>' : '') +
+      '<label class="mut">Requests per minute <input class="inp" type="number" min="1" max="600" data-ak="rpm" value="' + esc(AK.rpm) + '" style="width:90px"></label></div>' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-ak="allr" type="button">Read everything</button><button class="btn sm" data-ak="all" type="button">Read and write everything</button><button class="btn sm" data-ak="none" type="button">Clear</button></div>' +
+      '<div class="scroll"><table><tr><th>Area</th><th>Read</th><th>Write</th></tr>' + Object.keys(AK.areas).map(function (a) { return '<tr><td><b>' + esc(a) + '</b><div class="mut">' + esc(AK.areas[a]) + '</div></td><td>' + box(a, 'r', AK.writeOnly.indexOf(a) >= 0) + '</td><td>' + box(a, 'w', AK.readOnly.indexOf(a) >= 0) + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="row" style="margin:10px 0"><button class="btn gold" data-ak="add" type="button">Create API key</button></div>';
+    var rows = !AK.list.length ? '<div class="mut">This world has no API keys yet.</div>' : '<div class="scroll"><table><tr><th>Name</th><th>Rights</th><th>Expires</th><th>Last used</th><th></th></tr>' + AK.list.map(function (k) {
+      return '<tr><td><b>' + esc(k.name) + '</b><div class="mut">ends in ' + esc(k.hint) + '</div></td><td>' + Object.keys(k.perms).map(function (a) { return esc(a + ' (' + k.perms[a] + ')'); }).join(', ') + '</td><td>' + (k.expires === null ? 'Never' : (k.expires <= Date.now() ? '<b>Expired</b> ' : '') + esc(new Date(k.expires).toLocaleString())) + '</td><td>' + ago(k.used) + '</td><td><button class="btn sm red" data-ak="del" data-id="' + esc(k.kid) + '" type="button">Revoke</button></td></tr>'; }).join('') + '</table></div>';
+    return head + form + rows + '</div>';
+  }
+  function drawKeys() { var el = $('wkeys'); if (el) el.innerHTML = tKeys(); }
+  function akApply(j) { AK.list = j.keys; AK.areas = j.areas; AK.readOnly = j.readOnly; AK.writeOnly = j.writeOnly; }
+  function loadKeys() {
+    var wid = AK.world;
+    api({ action: 'akeys', id: wid }).then(function (j) { if (AK.world !== wid) return; akApply(j); drawKeys(); }).catch(function (e) { toast(e.message, false); });
+  }
+  function akInput(e) {
+    var t = e.target, f = t.getAttribute && t.getAttribute('data-ak'); if (!f) return;
+    if (f === 'name' || f === 'rpm' || f === 'date') AK[f] = t.value;
+    else if (f === 'exp' && e.type === 'change') { AK.exp = t.value; drawKeys(); }
+    else if (f === 'perm') { var a = t.getAttribute('data-area'), m = t.getAttribute('data-m'), v = (AK.perms[a] || '').replace(m, ''); v += t.checked ? m : ''; AK.perms[a] = (v.indexOf('r') >= 0 ? 'r' : '') + (v.indexOf('w') >= 0 ? 'w' : ''); }
+  }
+  $('main').addEventListener('input', akInput); $('main').addEventListener('change', akInput);
+  $('main').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[data-ak]'); if (!b) return; var f = b.getAttribute('data-ak'), wid = AK.world;
+    if (f === 'allr' || f === 'all' || f === 'none') {
+      AK.perms = {}; if (f !== 'none') Object.keys(AK.areas).forEach(function (a) { AK.perms[a] = (AK.writeOnly.indexOf(a) < 0 ? 'r' : '') + (f === 'all' && AK.readOnly.indexOf(a) < 0 ? 'w' : ''); });
+      return drawKeys();
+    }
+    var body;
+    if (f === 'del') { if (!sure(b, 'Really revoke?')) return; body = { action: 'akdel', id: wid, kid: b.getAttribute('data-id') }; }
+    else {
+      var exp = AK.exp === 'never' ? null : AK.exp === 'date' ? new Date(AK.date).getTime() : Date.now() + Number(AK.exp) * 86400000;
+      if (AK.exp === 'date' && !(exp > Date.now())) return toast('Pick a date and time in the future', false);
+      body = { action: 'akadd', id: wid, name: AK.name, perms: AK.perms, expires: exp, rpm: Number(AK.rpm) };
+    }
+    b.disabled = true;
+    api(body).then(function (j) { if (AK.world !== wid) return; akApply(j); if (j.key) { AK.key = j.key; AK.name = ''; } drawKeys(); toast(j.msg || 'API key created', true); }).catch(function (er) { b.disabled = false; toast(er.message, false); });
+  });
   function zipSay(t) { ZIP.msg = t; var el = $('zipmsg'); if (el) el.textContent = t; }
 
   // a small zip writer and reader, so nothing has to be downloaded from elsewhere
