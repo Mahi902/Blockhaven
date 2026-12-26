@@ -334,7 +334,7 @@ pre.bh-input{overflow:auto}
 
 /* home screen: landscape layout (logo and menu left, multiplayer top right, wardrobe bottom right, credits bottom left) */
 .set-btn{width:100%;box-sizing:border-box;justify-content:center;font-size:clamp(15px,2.6vh,20px);padding:8px}
-.ward-tag,.by-line{display:none}
+.ward-tag{display:none}
 @media (orientation:landscape){
   #intro{background:linear-gradient(#27295c 0%,#90608f 50%,#e8a184 74%,#4c3c68 100%)}
   #intro::after{content:"";position:absolute;right:24%;bottom:46%;width:13vh;height:13vh;border-radius:50%;background:#ffe6b0;box-shadow:0 0 8vh 3vh rgba(255,200,130,.45)}
@@ -346,8 +346,6 @@ pre.bh-input{overflow:auto}
   .mp-btn{position:absolute;top:calc(4vh + env(safe-area-inset-top,0px));right:calc(2vw + env(safe-area-inset-right,0px));width:auto;padding:8px 18px}
   .who-btn .preview{height:clamp(90px,40vh,320px)}
   .ward-tag{display:inline-flex;justify-content:center;min-width:clamp(150px,24vw,280px);box-sizing:border-box}
-  #introCorner{display:flex;flex-direction:column;align-items:flex-start;width:auto;opacity:1}
-  #introCorner .bh-btn:not(:first-of-type):not(.by-line){width:auto}
+  #introCorner{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;width:auto;opacity:1}
   #introCorner button[title]{display:none}
-  .by-line{display:block;font:700 clamp(12px,3vh,18px) Fredoka,sans-serif;color:#5eead4;text-shadow:0 2px 0 #020617}
 }
