@@ -1402,8 +1402,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (!AK.areas) return head + '<div class="mut">Loading...</div></div>';
     var box = function (a, m, off) { return off ? '<span class="mut">-</span>' : '<input type="checkbox" data-ak="perm" data-area="' + a + '" data-m="' + m + '" aria-label="' + (m === 'r' ? 'Read ' : 'Write ') + a + '"' + ((AK.perms[a] || '').indexOf(m) >= 0 ? ' checked' : '') + '>'; };
     var opts = [['1', '1 day'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['date', 'On a date I pick'], ['never', 'Never']];
-    var form = (AK.key ? '<div style="margin-bottom:12px;padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047"><div style="color:#fde047;font-size:13px">Copy it now. It is shown only once.</div><input class="inp" readonly value="' + esc(AK.key) + '" onclick="this.select()" style="width:100%;margin-top:6px;font-family:monospace"></div>' : '') +
-      '<div class="row" style="margin-bottom:8px"><label class="mut">Name <input class="inp" data-ak="name" maxlength="40" placeholder="For example: My AI builder" value="' + esc(AK.name) + '"></label>' +
+    var form = '<div class="row" style="margin-bottom:8px"><label class="mut">Name <input class="inp" data-ak="name" maxlength="40" placeholder="For example: My AI builder" value="' + esc(AK.name) + '"></label>' +
       '<label class="mut">Expires <select class="inp" data-ak="exp">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (AK.exp === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       (AK.exp === 'date' ? '<label class="mut">Date and time <input class="inp" type="datetime-local" data-ak="date" value="' + esc(AK.date) + '"></label>' : '') +
       '<label class="mut">Requests per minute <input class="inp" type="number" min="1" max="600" data-ak="rpm" value="' + esc(AK.rpm) + '" style="width:90px"></label></div>' +
@@ -1411,7 +1410,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<div class="scroll"><table><tr><th>Area</th><th>Read</th><th>Write</th></tr>' + Object.keys(AK.areas).map(function (a) { return '<tr><td><b>' + esc(a) + '</b><div class="mut">' + esc(AK.areas[a]) + '</div></td><td>' + box(a, 'r', AK.writeOnly.indexOf(a) >= 0) + '</td><td>' + box(a, 'w', AK.readOnly.indexOf(a) >= 0) + '</td></tr>'; }).join('') + '</table></div>' +
       '<div class="row" style="margin:10px 0"><button class="btn gold" data-ak="add" type="button">Create API key</button></div>';
     var rows = !AK.list.length ? '<div class="mut">This world has no API keys yet.</div>' : '<div class="scroll"><table><tr><th>Name</th><th>Rights</th><th>Expires</th><th>Last used</th><th></th></tr>' + AK.list.map(function (k) {
-      return '<tr><td><b>' + esc(k.name) + '</b><div class="mut">ends in ' + esc(k.hint) + '</div></td><td>' + Object.keys(k.perms).map(function (a) { return esc(a + ' (' + k.perms[a] + ')'); }).join(', ') + '</td><td>' + (k.expires === null ? 'Never' : (k.expires <= Date.now() ? '<b>Expired</b> ' : '') + esc(new Date(k.expires).toLocaleString())) + '</td><td>' + ago(k.used) + '</td><td><button class="btn sm red" data-ak="del" data-id="' + esc(k.kid) + '" type="button">Revoke</button></td></tr>'; }).join('') + '</table></div>';
+      var fresh = !!AK.key && k.hint === AK.key.slice(-4);   // the key just made shows right under its own row
+      var under = fresh ? '<tr id="aknew"><td colspan="5"><div style="padding:10px;border-radius:10px;background:#0f172a;border:2px solid #fde047"><div style="color:#fde047;font-size:13px">Your new API key. Copy it now, it is shown only once.</div><div class="row" style="margin-top:6px"><input class="inp" readonly value="' + esc(AK.key) + '" onclick="this.select()" style="flex:1;min-width:200px;font-family:monospace"><button class="btn gold" data-ak="copy" type="button">Copy</button></div></div></td></tr>' : '';
+      return '<tr><td><b>' + esc(k.name) + '</b><div class="mut">ends in ' + esc(k.hint) + '</div></td><td>' + Object.keys(k.perms).map(function (a) { return esc(a + ' (' + k.perms[a] + ')'); }).join(', ') + '</td><td>' + (k.expires === null ? 'Never' : (k.expires <= Date.now() ? '<b>Expired</b> ' : '') + esc(new Date(k.expires).toLocaleString())) + '</td><td>' + ago(k.used) + '</td><td><button class="btn sm red" data-ak="del" data-id="' + esc(k.kid) + '" type="button">Revoke</button></td></tr>' + under; }).join('') + '</table></div>';
     return head + form + rows + '</div>';
   }
   function drawKeys() { var el = $('wkeys'); if (el) el.innerHTML = tKeys(); }
@@ -1429,6 +1430,12 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   $('main').addEventListener('input', akInput); $('main').addEventListener('change', akInput);
   $('main').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-ak]'); if (!b) return; var f = b.getAttribute('data-ak'), wid = AK.world;
+    if (f === 'copy') {
+      var box = b.parentNode.querySelector('input'); box.select();
+      var done = function () { toast('API key copied', true); }, old = function () { if (document.execCommand('copy')) done(); else toast('Select the key and copy it', false); };
+      if (navigator.clipboard) navigator.clipboard.writeText(AK.key).then(done, old); else old();
+      return;
+    }
     if (f === 'allr' || f === 'all' || f === 'none') {
       AK.perms = {}; if (f !== 'none') Object.keys(AK.areas).forEach(function (a) { if (a === 'file') return; AK.perms[a] = (AK.writeOnly.indexOf(a) < 0 ? 'r' : '') + (f === 'all' && AK.readOnly.indexOf(a) < 0 ? 'w' : ''); });
       return drawKeys();
@@ -1441,7 +1448,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       body = { action: 'akadd', id: wid, name: AK.name, perms: AK.perms, expires: exp, rpm: Number(AK.rpm) };
     }
     b.disabled = true;
-    api(body).then(function (j) { if (AK.world !== wid) return; akApply(j); if (j.key) { AK.key = j.key; AK.name = ''; } drawKeys(); toast(j.msg || 'API key created', true); }).catch(function (er) { b.disabled = false; toast(er.message, false); });
+    api(body).then(function (j) { if (AK.world !== wid) return; akApply(j); if (j.key) { AK.key = j.key; AK.name = ''; } drawKeys(); var row = j.key && $('aknew'); if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast(j.msg || 'API key created', true); }).catch(function (er) { b.disabled = false; toast(er.message, false); });
   });
   function zipSay(t) { ZIP.msg = t; var el = $('zipmsg'); if (el) el.textContent = t; }
 
