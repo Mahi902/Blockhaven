@@ -9,6 +9,8 @@ Let a script, an AI assistant or any app read and change **one world** with an A
 3. Under **API keys**, give the key a name, choose when it expires (1 day to 1 year, a date you pick, or never), the requests per minute (1 to 600) and tick **Read** and/or **Write** for each area.
 4. Press **Create API key** and copy it. It is shown once; the server keeps only a hash of it.
 
+Every request made with a key is listed under **Logs → API logs** in the admin panel (the last 1000 are kept per world, 200 shown). Request bodies and keys are not stored.
+
 **Revoke** stops a key at once. A world can have 50 keys. Deleting the world deletes its keys. World zips never contain keys.
 
 ## Call it

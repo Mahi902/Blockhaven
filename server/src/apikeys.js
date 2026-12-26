@@ -131,12 +131,24 @@ async function write(a, body, id, R, stub, by) {
   return stub.adminAct(p);
 }
 
-/** /api/v1... */
+/** /api/v1... Every request made with a known key goes into that world's API log, refused and failed ones too. */
 export async function publicApi(request, env, url, path, R, serverOn, note, zipStep) {
+  const seen = {};
+  let status = 500;
+  try {
+    const res = await handle(request, env, url, path, R, serverOn, note, zipStep, seen);
+    status = res.status; return res;
+  } finally {
+    if (seen.room) try { await R.apiLogAdd({ room: seen.room, name: seen.name, method: request.method.slice(0, 8), path: path.slice(0, 60), action: seen.action || '', status }); } catch (e) { /* logging must never break a request */ }
+  }
+}
+
+async function handle(request, env, url, path, R, serverOn, note, zipStep, seen) {
   if (path === '/api/v1' && request.method === 'GET') return answer(guide(url.host));
   const auth = request.headers.get('Authorization') || '', key = (/^Bearer\s+(\S+)$/i.exec(auth) || [])[1] || request.headers.get('X-API-Key') || '';
   const k = key.startsWith(KEY_PREFIX) && key.length < 100 ? await R.apiKeyUse(await sha256hex(key)) : null;
   if (!k) return fail('unauthorized', 'Missing, wrong, revoked or expired API key', 401);
+  seen.room = k.room; seen.name = k.name;
   if (k.limited) return answer({ error: 'rate', msg: 'Too many requests for this key. Wait a minute.' }, 429, { 'retry-after': '60' });
   if (!serverOn) return fail('off', 'This server is switched off', 503);
   const id = k.room, world = await R.get(id); if (!world) return fail('gone', 'That world no longer exists', 404);
@@ -170,6 +182,7 @@ export async function publicApi(request, env, url, path, R, serverOn, note, zipS
   if (request.method !== 'POST' || m[1]) return fail('method', 'Use GET to read, or POST /api/v1/world to change', 405);
   let body; try { body = await request.json(); } catch (e) { return fail('bad', 'Send a JSON body'); }
   const a = body && typeof body.action === 'string' ? body.action : '';
+  seen.action = a.slice(0, 30);
   if (!Object.prototype.hasOwnProperty.call(ACTIONS, a)) return fail('action', 'Unknown action. GET /api/v1 lists them.');
   if (!can(k, ACTIONS[a][0], 'w')) return fail('forbidden', 'This key cannot write ' + ACTIONS[a][0], 403);
   const res = await write(a, body, id, R, stub, 'API: ' + k.name);

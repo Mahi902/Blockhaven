@@ -92,7 +92,16 @@ export class Registry extends DurableObject {
   }
   mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
   all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
-  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM wplugins WHERE room=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); this.sql.exec('DELETE FROM apikeys WHERE room=?', id); }
+  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM wplugins WHERE room=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); this.sql.exec('DELETE FROM apikeys WHERE room=?', id); this.apiLogList(id); this.sql.exec('DELETE FROM apilog WHERE room=?', id); }
+  apiLogAdd(l) {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS apilog (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, room TEXT, name TEXT, method TEXT, path TEXT, action TEXT, status INTEGER)');
+    this.sql.exec('INSERT INTO apilog (t, room, name, method, path, action, status) VALUES (?, ?, ?, ?, ?, ?, ?)', Date.now(), l.room, l.name, l.method, l.path, l.action, l.status);
+    this.sql.exec('DELETE FROM apilog WHERE room=? AND id <= (SELECT id FROM apilog WHERE room=? ORDER BY id DESC LIMIT 1 OFFSET 1000)', l.room, l.room);
+  }
+  apiLogList(room) {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS apilog (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, room TEXT, name TEXT, method TEXT, path TEXT, action TEXT, status INTEGER)');
+    return [...this.sql.exec('SELECT t, name, method, path, action, status FROM apilog WHERE room=? ORDER BY id DESC LIMIT 200', room)];
+  }
   apiKeyList(room) { return [...this.sql.exec('SELECT kid, name, perms, created, expires, used, rpm, hint FROM apikeys WHERE room=? ORDER BY created DESC', room)].map(r => ({ ...r, perms: JSON.parse(r.perms) })); }
   apiKeyAdd(k, max) {
     if (this.one('SELECT COUNT(*) AS n FROM apikeys WHERE room=?', k.room).n >= max) return false;
@@ -105,7 +114,7 @@ export class Registry extends DurableObject {
     const r = this.one('SELECT * FROM apikeys WHERE h=?', h), now = Date.now();
     if (!r || (r.expires !== null && r.expires <= now)) return null;
     const win = Math.floor(now / 60000), n = r.win === win ? r.n + 1 : 1;
-    if (n > r.rpm) return { limited: true };
+    if (n > r.rpm) return { limited: true, room: r.room, name: r.name };
     this.sql.exec('UPDATE apikeys SET used=?, win=?, n=? WHERE kid=?', now, win, n, r.kid);
     return { room: r.room, name: r.name, perms: JSON.parse(r.perms), expires: r.expires, rpm: r.rpm };
   }

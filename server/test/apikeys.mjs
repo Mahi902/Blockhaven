@@ -45,6 +45,8 @@ try {
   ok((await call('/api/v1/me', null, slow)).s === 200 && (await call('/api/v1/me', null, slow)).s === 429, 'requests per minute are limited');
   const short = { authorization: 'Bearer ' + await make({ info: 'r' }, { expires: Date.now() + 1500 }) };
   await sleep(1700); ok((await call('/api/v1/me', null, short)).s === 401, 'an expired key stops working');
+  const logs = (await admin({ action: 'apilog', id: w.id })).j.list;
+  ok(logs.some(l => l.status === 200) && logs.some(l => l.status === 429) && logs.some(l => l.action), 'API calls are logged, refused ones too');
   for (const k of (await admin({ action: 'akeys', id: w.id })).j.keys) await admin({ action: 'akdel', id: w.id, kid: k.kid });
   ok((await call('/api/v1/me', null, full)).s === 401, 'a revoked key stops working');
   console.log('\n' + n + ' checks passed');
