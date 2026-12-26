@@ -163,22 +163,13 @@ export class Registry extends DurableObject {
   }
   pluginOn(id, on) { this.sql.exec('UPDATE plugins SET on1=? WHERE id=?', on ? 1 : 0, id); }
   pluginDel(id) { this.sql.exec('DELETE FROM plugins WHERE id=?', id); }
-  // ---------- world export / import: what the registry knows about one world ----------
+  // ---------- world export: what the registry knows about one world ----------
   worldExtras(id) {
     const icon = this.getKv('icon:' + id) || '', shots = [];
     let uids = []; try { uids = JSON.parse(this.getKv('shots:' + id) || '[]'); } catch (e) { uids = []; }
     for (const u of uids) { const d = this.getKv('shot:' + id + ':' + u); if (d) shots.push(d); }
     return { icon, shots, contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
   }
-  setWorldExtras(id, x) {
-    this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id);
-    if (x.icon) { this.setKv('icon:' + id, x.icon); this.setKv('iconv:' + id, Date.now()); }
-    const uids = []; for (const d of x.shots) { const u = crypto.randomUUID().replace(/-/g, '').slice(0, 12); this.setKv('shot:' + id + ':' + u, d); uids.push(u); }
-    if (uids.length) this.setKv('shots:' + id, JSON.stringify(uids));
-    this.sql.exec('DELETE FROM contacts WHERE dest=?', id);
-    for (const c of x.contacts) this.sql.exec('INSERT INTO contacts (t, dest, name, email, phone, ver, msg, th, reply, rt, rby) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', c.t, id, c.name, c.email, c.phone, c.ver, c.msg, c.th, c.reply, c.rt, c.rby);
-  }
-  setCreated(id, t) { this.sql.exec('UPDATE rooms SET created=? WHERE id=?', t, id); }
   getKv(k) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; }
   setKv(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, String(v)); }
   histRows(t) { return [...this.sql.exec('SELECT t, peak, fin, ev FROM hist WHERE t >= ? ORDER BY t', t)]; }

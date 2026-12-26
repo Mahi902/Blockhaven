@@ -353,9 +353,9 @@ async function adminApi(request, env, host) {
   const R = reg(env), c = await effCfg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
   if (b.action === 'srvcfg' || b.action === 'srvset' || /^gh(cfg|save|pull|backup|off)$/.test(String(b.action))) return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
-  if (/^(plist|padd|pon|pdel|wzx|wzi)$/.test(String(b.action))) {   // scripts, plugins and whole-world zips: the server owner only
+  if (/^(plist|padd|pon|pdel|wzx)$/.test(String(b.action))) {   // scripts, plugins and world zip export: the server owner only
     const e = await ownerCheck(env, b); if (e) return e;
-    return b.action[0] === 'p' ? await pluginArea(env, b, R) : await worldZip(env, b, R, room, c);
+    return b.action[0] === 'p' ? await pluginArea(env, b, R) : await worldZip(env, b, R, room);
   }
   if (b.action === 'create') {
     if (!c.on) return fail('off', OFF_MSG, 503);   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
@@ -587,51 +587,14 @@ async function pluginArea(env, b, R) {
   await note(env, 'server', 'Server owner', 'Plugin ' + p.name + what); return done(p.name + what);
 }
 
-// Whole worlds as zip files. The browser builds and reads the zip; the server hands out and takes in pieces small enough for one request.
-async function worldZip(env, b, R, room, c) {
+// World zip export. The browser builds the zip; the server hands out pieces small enough for one request. (World owners import from inside the game.)
+async function worldZip(env, b, R, room) {
   const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id)) return fail('bad', 'That request was not understood');
-  const exists = !!(await R.get(id));
-  if (b.action === 'wzx') {
-    if (!exists) return fail('gone', 'That world does not exist', 404);
-    if (b.part === 'extras') return json(await R.worldExtras(id));
-    const d = await room(id).dump(String(b.part), b.after); if (!d) return fail('bad', 'That part of the world could not be read');
-    if (b.part === 'head') await note(env, 'server', 'Server owner', 'World exported to a zip', id);
-    return json(d);
-  }
-  // import
-  if (b.step === 'begin') {
-    if (exists && b.mode === 'skip') return json({ ok: true, skip: true });
-    let to = id;
-    if (exists && b.mode !== 'replace') { to = ''; for (let i = 0; i < 6 && !to; i++) { const x = randomId(); if (!(await R.get(x))) to = x; } if (!to) return fail('server', 'Could not pick a world id. Try again.', 500); }
-    const isNew = !(await R.get(to));
-    if (isNew && (await R.all()).length >= c.maxWorlds) return fail('full', 'This server already has the most worlds it allows (' + c.maxWorlds + '). Raise the limit in Server settings first.', 409);
-    await room(to).restoreBegin();
-    return json({ ok: true, id: to, replaced: !isNew, copy: to !== id });
-  }
-  if (b.step === 'part') { const r = await room(id).restorePart(String(b.part), b.rows); return r.ok ? json(r) : fail('bad', r.msg); }
-  if (b.step === 'commit') {
-    const res = await room(id).restoreCommit({ head: b.head, id, fresh: b.copy === true });
-    if (!res.ok) return fail('bad', res.msg);
-    if (!exists) {
-      const rs = await R.reserve({ id, name: res.row.name, desc: res.row.descr, pub: !!res.row.pub, max: res.row.max, owner: res.row.owner, okh: res.okh, defaultRole: res.row.defrole }, c.maxWorlds, 1e9);
-      if (!rs.ok) { await room(id).destroy(); return fail(rs.error, rs.msg, 409); }
-      await R.setCreated(id, res.created);
-    }
-    await R.setOwner(id, res.okh, res.row.owner); await R.touch(id, res.row);
-    await note(env, 'danger', 'Server owner', (exists ? 'World replaced from a zip: ' : 'World imported from a zip: ') + res.row.name, id, res.row.name);
-    return json({ ...res, row: undefined, okh: undefined, id, name: res.row.name });
-  }
-  if (b.step === 'extras') {
-    if (!exists) return fail('gone', 'That world does not exist', 404);
-    const x = b.extras && typeof b.extras === 'object' ? b.extras : {}, t = (v, n) => String(v == null ? '' : v).slice(0, n), num0 = v => (Number.isFinite(v) ? v : null);
-    await R.setWorldExtras(id, {
-      icon: typeof x.icon === 'string' && x.icon.length <= ICON_BYTES && ICON_RE.test(x.icon) ? x.icon : '',
-      shots: (Array.isArray(x.shots) ? x.shots : []).filter(s => typeof s === 'string' && s.length <= SHOT_BYTES && SHOT_RE.test(s)).slice(0, SHOT_MAX),
-      contacts: (Array.isArray(x.contacts) ? x.contacts : []).slice(0, 2000).filter(m => m && typeof m === 'object').map(m => ({ t: num0(m.t), name: t(m.name, 60), email: t(m.email, 120), phone: t(m.phone, 30), ver: t(m.ver, 40), msg: t(m.msg, 2000), th: t(m.th, 64), reply: m.reply == null ? null : t(m.reply, 1000), rt: num0(m.rt), rby: m.rby == null ? null : t(m.rby, 40) })),
-    });
-    return json({ ok: true });
-  }
-  return fail('bad', 'That request was not understood');
+  if (!(await R.get(id))) return fail('gone', 'That world does not exist', 404);
+  if (b.part === 'extras') return json(await R.worldExtras(id));
+  const d = await room(id).dump(String(b.part), b.after); if (!d) return fail('bad', 'That part of the world could not be read');
+  if (b.part === 'head') await note(env, 'server', 'Server owner', 'World exported to a zip', id);
+  return json(d);
 }
 
 async function ownerCheck(env, b) {

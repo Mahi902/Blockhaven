@@ -156,7 +156,7 @@ try {
   // ---- export, reset, persistence
   const ex = await owner.adm('export'); const snap = JSON.parse(ex.world); assert.ok(snap.items.length >= 40); assert.ok(snap.floors['3,3'] === 'brown'); ok('export');
   const rs = await owner.adm('reset', { confirm: true }); assert.equal(rs.ok, true, JSON.stringify(rs)); const rm = await bob.type('reset'); assert.equal(JSON.parse(rm.world).items.length, 0); assert.ok(rm.ids[1] > rm.ids[0]); ok('reset the world');
-  const rs2 = await owner.adm('reset', { confirm: true, world: ex.world }); assert.equal(rs2.ok, true); assert.ok(rs2.kept >= 40); await bob.type('reset'); ok('reset to an uploaded world');
+  const rs2 = await owner.adm('importworld', { i: 0, n: 1, data: ex.world, confirm: true }); assert.equal(rs2.ok, true); assert.ok(rs2.kept >= 40); await bob.type('reset'); ok('import a backup into the world');
   owner.close(); bob.close(); await sleep(1200);
   if (!process.env.SERVER_URL) { await stop(); await start(); }
   const again = await new Client('Owner', ownerKey).connect(ROOM); const wa = await again.type('welcome'); const sa = JSON.parse(wa.world);
@@ -199,7 +199,7 @@ try {
   // ---- plugins and world zips: server owner only
   {
     const A = (b, owner = true) => rawPost('/api/admin', { adminKey: 'test-admin-key', ...(owner ? { ownerKey: 'test-owner-key' } : {}), ...b });
-    for (const action of ['plist', 'padd', 'pon', 'pdel', 'wzx', 'wzi']) assert.equal((await A({ action, id: 'AAAAAAAA' }, false)).s, 403, action); ok('plugins and world zips need the owner key');
+    for (const action of ['plist', 'padd', 'pon', 'pdel', 'wzx']) assert.equal((await A({ action, id: 'AAAAAAAA' }, false)).s, 403, action); ok('plugins and world zips need the owner key');
     let x = await A({ action: 'padd', name: 'Hello', version: '1.0', code: "bh.on('join', () => bh.toast('hi'));" }); assert.equal(x.s, 200, JSON.stringify(x.j)); const pid = x.j.plugins[0].id;
     assert.equal((await get('/api/plugins')).j.plugins[0].name, 'Hello');
     x = await A({ action: 'padd', name: 'Hello', version: '1.1', code: '1;' }); assert.equal(x.j.plugins.length, 1); assert.equal(x.j.plugins[0].version, '1.1');
@@ -222,23 +222,22 @@ try {
     };
     const d = await dumpAll(id); assert.equal(d.ent.length, 2); assert.equal(d.flr.length, 1); assert.equal(d.tex.length, 1); assert.equal(d.members.length, 1);
     assert.ok(Buffer.concat(d.music.map(s => Buffer.from(s, 'base64'))).equals(mp3)); ok('export holds build, floors, players, textures and music');
-    const restore = async (from, mode, data = d) => {
-      const b = (await A({ action: 'wzi', step: 'begin', id: from, mode })).j; if (b.skip) return b;
-      assert.ok(b.id, JSON.stringify(b));
-      for (const part of ['ent', 'flr', 'members', 'bans', 'tex', 'music']) for (const row of data[part]) assert.equal((await A({ action: 'wzi', step: 'part', id: b.id, part, rows: [row] })).s, 200);
-      const c = await A({ action: 'wzi', step: 'commit', id: b.id, copy: b.copy, head: data.head }); return { ...b, s: c.s, res: c.j };
-    };
-    assert.equal((await restore(id, 'skip')).skip, true);
-    const copy = await restore(id, 'copy'); assert.equal(copy.s, 200, JSON.stringify(copy.res)); assert.notEqual(copy.id, id); assert.equal(copy.res.dropped, 0);
-    const d2 = await dumpAll(copy.id); assert.equal(d2.ent.length, 2); assert.equal(d2.tex.length, 1); assert.deepEqual(d2.head.meta.words, ['zork']); assert.notEqual(d2.head.meta.invite, d.head.meta.invite); assert.equal(d2.music.join(''), d.music.join(''));
-    assert.equal((await get('/api/room/' + copy.id)).j.name, 'Zip me'); ok('import as a copy restores everything under a new id');
-    await act({ a: 'wipe' }); await act({ a: 'settings', name: 'Changed' });
-    const rep = await restore(id, 'replace'); assert.equal(rep.s, 200); assert.equal(rep.id, id);
-    assert.equal((await dumpAll(id)).ent.length, 2); assert.equal((await get('/api/room/' + id)).j.name, 'Zip me'); ok('import can replace a world');
-    const bad = await restore(id, 'replace', { ...d, head: { meta: { ...d.head.meta, owner: 'x' } } }); assert.equal(bad.s, 400); assert.equal((await dumpAll(id)).ent.length, 2); ok('a bad zip leaves the world alone');
-    await A({ action: 'delete', id }); const back = await restore(id, 'copy'); assert.equal(back.id, id); assert.equal(back.s, 200, JSON.stringify(back.res)); assert.equal((await dumpAll(id)).ent.length, 2); ok('a deleted world comes back with its old id');
-    const c2 = new Client('Zed', k); await c2.connect(id, ''); const w = await c2.type('welcome'); assert.equal(w.role, 'owner'); c2.close(); ok('the owner is still the owner after import');
-    await A({ action: 'delete', id }); await A({ action: 'delete', id: copy.id });
+    assert.equal((await A({ action: 'wzi', step: 'begin', id, mode: 'replace' })).j.id, undefined); assert.equal((await dumpAll(id)).ent.length, 2); ok('the server owner import is gone');
+
+    // import: only the world owner, only into the world they are in
+    const boss = new Client('Zed', k); await boss.connect(id, ''); assert.equal((await boss.type('welcome')).role, 'owner');
+    const guest = new Client('Gus'); await guest.connect(id, ''); const gw = await guest.type('welcome');
+    const file = JSON.stringify({ items: [{ id: 7000, type: 'chair', x: 6, y: 6, rot: 0 }], edges: [], rooms: [], floors: { '3,3': 'red' }, owner: 'someone else' });
+    const part = (i, n, data) => ({ i, n, data, confirm: true });
+    assert.equal((await guest.adm('importworld', part(0, 1, file))).ok, false);
+    assert.equal((await boss.adm('role', { id: gw.id, role: 'admin' })).ok, true); await sleep(200);
+    assert.equal((await guest.adm('importworld', part(0, 1, file))).ok, false); assert.equal((await dumpAll(id)).ent.length, 2); ok('only the world owner can import');
+    assert.equal((await boss.adm('importworld', part(1, 2, 'x'))).ok, false);
+    assert.equal((await boss.adm('importworld', part(0, 1, 'not json'))).ok, false); assert.equal((await dumpAll(id)).ent.length, 2); ok('a bad file leaves the world alone');
+    assert.equal((await boss.adm('importworld', part(0, 2, file.slice(0, 40)))).ok, true);
+    assert.equal((await boss.adm('importworld', part(1, 2, file.slice(40)))).ok, true);
+    const after = await dumpAll(id); assert.equal(after.ent.length, 1); assert.equal(after.flr.length, 1); assert.equal(after.tex.length, 1); assert.equal(after.head.meta.name, 'Zip me'); assert.equal(after.head.meta.owner, d.head.meta.owner); ok('owner import in parts replaces the build and nothing else');
+    boss.close(); guest.close(); await A({ action: 'delete', id });
   }
   console.log(`\n${passed} checks passed`);
 } catch (e) { console.error('\nFAILED:', e && e.stack || e); process.exitCode = 1; }

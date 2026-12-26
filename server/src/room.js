@@ -31,26 +31,6 @@ const DIRS = ['up', 'down', 'left', 'right'];
 const clone = o => JSON.parse(JSON.stringify(o));
 const DUMP = { ent: 'ent', flr: 'flr', members: 'members', bans: 'bans', tex: 'tex' }, PAGE = 400000;   // export pages, in characters
 
-/** The world settings out of an imported zip: only known fields, each checked. fresh = a copy, so it gets its own invite code. */
-function cleanMeta(s, id, fresh) {
-  const int = (v, lo, hi, d) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d), names = (v, n, len) => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string').slice(0, n).map(x => x.slice(0, len)), obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
-  const m = {
-    id, name: cleanText(s.name, 40, 'World'), desc: cleanText(s.desc, 140), public: !!s.public, max: int(s.max, 2, MAX_CAP, 10), defaultRole: s.defaultRole === 'visitor' ? 'visitor' : 'builder',
-    locked: !!s.locked, frozen: !!s.frozen, wl: !!s.wl, owner: s.owner, ownerName: cleanText(s.ownerName, 16, 'Owner'),
-    invite: !fresh && /^[A-Za-z0-9]{10}$/.test(s.invite || '') ? s.invite : randomInvite(), created: int(s.created, 0, Number.MAX_SAFE_INTEGER, Date.now()), nextId: 1000,
-    night: !!s.night, weather: WEATHER.includes(s.weather) ? s.weather : 'sunny', w: int(s.w, SIZE_MIN, SIZE_MAX, BASE_W), h: int(s.h, SIZE_MIN, SIZE_MAX, BASE_H),
-    nwelcome: cleanText(s.nwelcome, 200), welcome: cleanText(s.welcome, 200), bnames: names(s.bnames, 300, 16), words: names(s.words, MAX_WORDS, 60), banned: names(s.banned, 2000, 40), bemotes: names(s.bemotes, 500, 40), bfloors: names(s.bfloors, 500, 40),
-    musicVol: typeof s.musicVol === 'number' ? Math.min(0.4, Math.max(0.1, s.musicVol)) : 0.25,
-  };
-  if (obj(s.limits)) m.limits = { items: int(s.limits.items, 1, CAP.items, LIMITS.items), edges: int(s.limits.edges, 1, CAP.edges, LIMITS.edges), rooms: int(s.limits.rooms, 1, CAP.rooms, LIMITS.rooms) };
-  if (obj(s.spawn) && Number.isInteger(s.spawn.x) && Number.isInteger(s.spawn.y)) m.spawn = { x: s.spawn.x, y: s.spawn.y };
-  if (obj(s.fsnd)) m.fsnd = Object.fromEntries(Object.entries(s.fsnd).filter(([k, v]) => typeof v === 'string' && v.length < 20 && k.length < 40).slice(0, 500));
-  if (obj(s.envLock) && WEATHER.includes(s.envLock.weather)) m.envLock = { night: !!s.envLock.night, weather: s.envLock.weather };
-  if (obj(s.restr)) m.restr = Object.fromEntries(Object.entries(s.restr).filter(([k, v]) => KEY_RE.test(k) && obj(v)).slice(0, 1000));
-  return m;
-}
-
-
 // Custom furniture textures: one SVG per colour. Sanitised hard, because every player's browser loads them.
 function cleanSvg(s, d) {
   if (typeof s !== 'string') return { err: 'That file is not text' };
@@ -103,7 +83,6 @@ export class Room extends DurableObject {
     q('CREATE TABLE IF NOT EXISTS music (n INTEGER PRIMARY KEY, b BLOB NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS tex (t TEXT NOT NULL, c TEXT NOT NULL, s TEXT NOT NULL, PRIMARY KEY (t, c))');
     q('CREATE TABLE IF NOT EXISTS bans (kh TEXT PRIMARY KEY, name TEXT, why TEXT, at INTEGER, by TEXT)');
-    q('CREATE TABLE IF NOT EXISTS stage (n INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, v TEXT NOT NULL)');   // an import waits here until it is complete
   }
   open() {
     this.tables();
@@ -548,7 +527,7 @@ export class Room extends DurableObject {
     await this.ctx.storage.deleteAll();
   }
 
-  // ---- whole-world export and import (server owner only; index.js checks the key) ---------------------------------------------
+  // ---- whole-world export (server owner only; index.js checks the key). Import is the world owner's 'importworld' below. ----------
   /** One page of everything stored for this world. after = 0 to start; next = null when that kind is finished. */
   async dump(kind, after) {
     if (!this.meta) return null;
@@ -569,69 +548,6 @@ export class Room extends DurableObject {
     }
     return { rows, next: more || rows.length === 4000 ? last : null };
   }
-  async restoreBegin() { this.tables(); this.sql.exec('DELETE FROM stage'); return { ok: true }; }
-  async restorePart(kind, rows) {
-    if (!(kind in DUMP) && kind !== 'music') return { ok: false, msg: 'Unknown part' };
-    this.tables();
-    this.ctx.storage.transactionSync(() => { for (const r of Array.isArray(rows) ? rows : []) this.sql.exec('INSERT INTO stage (k, v) VALUES (?, ?)', kind, JSON.stringify(r)); });
-    return { ok: true };
-  }
-  /** Checks everything staged, then swaps it in for whatever this world held, in one transaction. */
-  async restoreCommit({ head, id, fresh }) {
-    await ensureFloors().catch(() => {});
-    const src = head && head.meta; if (!src || typeof src !== 'object') return { ok: false, msg: 'This zip has no world settings' };
-    if (!KEY_RE.test(String(src.owner || ''))) return { ok: false, msg: 'This zip has no valid world owner' };
-    this.tables();
-    const meta = cleanMeta(src, id, fresh), custom = cleanCustom(src && src.custom), cat = { ...catalog, ...custom }, world = new World(cat, meta.w, meta.h); meta.custom = custom; world.limits = { items: CAP.items, edges: CAP.edges, rooms: CAP.rooms };
-    let dropped = 0;
-    const staged = function* (sql, k) { for (const r of sql.exec('SELECT v FROM stage WHERE k=? ORDER BY n', k)) yield JSON.parse(r.v); };
-    for (const r of staged(this.sql, 'ent')) {
-      let o = null; try { o = JSON.parse(r.v); } catch (e) { /* bad row */ }
-      const n = o && o.id, c = Number.isSafeInteger(n) && n > 0 && n < 2147483647 && ['i', 'e', 'r'].includes(r.k) ? world.cleanEntity(r.k, n, o, null) : null;
-      if (!c) { dropped++; continue; }
-      if (r.k === 'i') world.putItem(c); else if (r.k === 'e') world.putEdge(c); else world.rooms.set(n, c);
-    }
-    for (const r of staged(this.sql, 'flr')) { const m = /^(\d+),(\d+)$/.exec(String(r.c)); if (m && world.inBounds(+m[1], +m[2]) && FLOORS.includes(r.v)) world.floors.set(r.c, r.v); else dropped++; }
-    const textures = [];
-    for (const r of staged(this.sql, 'tex')) {
-      const isF = r.t === '~floor', known = isF || Object.prototype.hasOwnProperty.call(cat, r.t), colors = isF ? FLOORS.concat('none') : COLORS;
-      const v = known && colors.includes(String(r.c).replace(/~1$/, '')) ? cleanSvg(r.s, isF ? null : cat[r.t]) : { err: 'unknown' };
-      if (v.err) dropped++; else textures.push([r.t, r.c, v.svg]);
-    }
-    // the texture list is rebuilt from the files that passed; which pieces had custom art switched on comes from the zip
-    const tex = {}, was = src.tex && typeof src.tex === 'object' ? src.tex : {};
-    for (const [t, c] of textures) { tex[t] = tex[t] || { on: !!(was[t] && was[t].on), c: {} }; meta.texv = (meta.texv || 0) + 1; tex[t].c[c] = meta.texv; }
-    meta.tex = tex;
-    const parts = []; let musicLen = 0;
-    for (const b64 of staged(this.sql, 'music')) { let bin; try { bin = atob(String(b64)); } catch (e) { return { ok: false, msg: 'The music file is damaged' }; } musicLen += bin.length; if (musicLen > MUSIC_MAX) return { ok: false, msg: 'The music file is over 8 MB' }; const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); parts.push(u); }
-    if (musicLen) meta.music = { v: Date.now(), name: cleanText(src.music && src.music.name, 60, 'music.mp3'), size: musicLen };
-    if (meta.spawn && !world.free(meta.spawn.x, meta.spawn.y)) meta.spawn = null;
-    meta.nextId = Math.max(1000, num(src.nextId, 0, 2147000000, 0), world.maxId() + 1);
-    const role = r => (Object.prototype.hasOwnProperty.call(RANKS, r) ? r : 'visitor'), int = v => (Number.isFinite(v) ? v : 0);
-    const list = v => (Array.isArray(v) ? v : []);
-    this.ctx.storage.transactionSync(() => {
-      for (const t of ['kv', 'ent', 'flr', 'members', 'bans', 'tex', 'music']) this.sql.exec('DELETE FROM ' + t);
-      for (const k of ['i', 'e', 'r']) for (const [n, o] of world.maps(k)) this.sql.exec('INSERT INTO ent (k, id, v) VALUES (?, ?, ?)', k, n, JSON.stringify(o));
-      for (const [c, v] of world.floors) this.sql.exec('INSERT INTO flr (c, v) VALUES (?, ?)', c, v);
-      for (const r of staged(this.sql, 'members')) if (KEY_RE.test(String(r.kh))) this.sql.exec('INSERT OR REPLACE INTO members (kh, name, role, seen, first, muted, wl, pend) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.kh, cleanText(r.name, 16, 'Guest'), role(r.role), int(r.seen), int(r.first), r.muted ? 1 : 0, r.wl ? 1 : 0, r.pend ? 1 : 0);
-      this.sql.exec('INSERT OR IGNORE INTO members (kh, name, role, seen, first) VALUES (?, ?, ?, ?, ?)', meta.owner, meta.ownerName, 'owner', Date.now(), Date.now());
-      for (const r of staged(this.sql, 'bans')) if (KEY_RE.test(String(r.kh))) this.sql.exec('INSERT OR REPLACE INTO bans (kh, name, why, at, by) VALUES (?, ?, ?, ?, ?)', r.kh, cleanText(r.name, 16, 'Guest'), cleanText(r.why, 80), int(r.at), cleanText(r.by, 40));
-      for (const [t, c, s] of textures) this.sql.exec('INSERT OR REPLACE INTO tex (t, c, s) VALUES (?, ?, ?)', t, c, s);
-      parts.forEach((u, n) => this.sql.exec('INSERT INTO music (n, b) VALUES (?, ?)', n, u.buffer));
-      const put = (k, v) => this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?)', k, JSON.stringify(v));
-      put('meta', meta); put('log', list(head.log).slice(-40)); put('chat', list(head.chat).slice(-150)); put('act', list(head.act).slice(-100));
-      if (head.wind && typeof head.wind === 'object') put('wind', head.wind);
-      this.sql.exec('DELETE FROM stage');
-    });
-    // everyone inside is looking at the old world: send them out, then load what was just stored
-    for (const [ws] of this.sess) { this.send(ws, { t: 'closed', why: 'The server owner restored this world. Join again.' }); try { ws.close(4010, 'restored'); } catch (e) { /* gone */ } }
-    this.sess.clear(); clearInterval(this.iv); this.iv = 0; this.posDirty.clear(); for (const s of Object.values(this.dirty)) s.clear();
-    this.metaDirty = this.logDirty = this.chatDirty = this.actDirty = false; this.wind = null; this.npc = null; this.emo = [];
-    this.open();
-    return { ok: true, items: world.items.size, edges: world.edges.size, rooms: world.rooms.size, floors: world.floors.size, textures: textures.length, dropped,
-      row: { name: meta.name, descr: meta.desc, pub: meta.public ? 1 : 0, max: meta.max, players: 0, owner: meta.ownerName, locked: meta.locked ? 1 : 0, wl: meta.wl ? 1 : 0, defrole: meta.defaultRole }, okh: meta.owner, created: meta.created };
-  }
-
   // ---- connections ---------------------------------------------------------------------------------------------------------
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
@@ -1022,12 +938,32 @@ export class Room extends DurableObject {
       case 'reset': {
         if (rank < 3) return reply(false, 'Only world admins can reset the world');
         if (m.confirm !== true) return reply(false, 'Not confirmed');
-        const w = this.mk(meta.w, meta.h); let st = { kept: 0, dropped: 0 };
-        if (typeof m.world === 'string' && m.world) { if (m.world.length > 3000000) return reply(false, 'That world is too big'); st = w.load(m.world); }
+        const w = this.mk(meta.w, meta.h);
         this.world = w; meta.nextId = Math.max(meta.nextId, w.maxId() + 1); this.writeAll();
         const snap = this.world.snapshot(meta.nextId);
         for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: s.name, ids: this.grant() });
-        this.addLog(s.name, 'reset'); return reply(true, 'The world was reset', st);
+        this.addLog(s.name, 'reset'); return reply(true, 'The world was reset');
+      }
+      case 'importworld': {   // the world owner replaces the build of this world; arrives in parts because one message is limited in size
+        if (rank < 4) return reply(false, 'Only the world owner can import a world');
+        const rs = meta.restr && meta.restr[s.kh]; if (rs && (rs.fz || rs.bd)) return reply(false, 'A server admin has restricted you, so you cannot import');
+        const i = m.i, n = m.n;
+        if (m.confirm !== true) return reply(false, 'Not confirmed');
+        if (!Number.isInteger(n) || n < 1 || n > 20 || !Number.isInteger(i) || i < 0 || i >= n || typeof m.data !== 'string' || m.data.length > 200000) return reply(false, 'That request was not understood');
+        if (i === 0) s.imp = { n, parts: [] };
+        if (!s.imp || s.imp.n !== n || s.imp.parts.length !== i) { s.imp = null; return reply(false, 'The upload was interrupted. Try again.'); }
+        s.imp.parts.push(m.data);
+        if (i < n - 1) return reply(true);
+        const text = s.imp.parts.join(''); s.imp = null;
+        if (text.length > 3000000) return reply(false, 'That world is too big');
+        const w = this.mk(meta.w, meta.h), st = w.load(text);
+        for (const [id, it] of [...w.items]) if (this.isBanned(it.type)) { w.dropItem(id); st.dropped++; st.kept--; }
+        for (const [id, e] of [...w.edges]) if (this.isBanned(e.type)) { w.dropEdge(id); st.dropped++; st.kept--; }
+        if (!w.items.size && !w.edges.size && !w.rooms.size && !w.floors.size) return reply(false, 'Nothing in that file can be placed here, so the world was left as it is');
+        this.world = w; meta.nextId = Math.max(meta.nextId, w.maxId() + 1); this.writeAll();
+        const snap = this.world.snapshot(meta.nextId);
+        for (const o of this.online()) this.send(o.ws, { t: 'reset', world: snap, by: s.name, imported: true, ids: this.grant() });
+        this.addLog(s.name, 'import'); return reply(true, 'World imported' + (st.dropped ? ', ' + st.dropped + ' pieces left out' : ''), st);
       }
       case 'delete': {
         if (rank < 4) return reply(false, 'Only the world owner can delete the world');
