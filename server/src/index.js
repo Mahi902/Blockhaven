@@ -16,6 +16,7 @@
 //   GET  /api/status     the numbers behind that page
 //   GET  /api/ping       a tiny reply, so the page can time the connection
 //   GET  /api/info       what this server is
+//        /api/v1...       the world API, used with a world API key (apikeys.js, docs/API.md)
 //   GET  /api/plugins?room=ID   the scripts and plugins switched on in that world (the game runs them sandboxed)
 //   GET  /api/widget     a flat summary for home-screen widgets (the same public numbers as /api/status)
 //   GET  /api/widget/join   sends a tap to the game, to the busiest open public world
@@ -31,6 +32,7 @@ import { FAVICON_SVG, LOGO_SVG, APPLE_PNG_B64, OG_PNG_B64 } from './icons.js';
 import ADMIN_HTML from './admin.html';
 import { reviewIsClean } from './reviewfilter.js';
 import { emoteCatalog } from './emotecat.js';
+import { publicApi, keyAdmin } from './apikeys.js';
 import { GhError, REPO_RE, BRANCH_RE, PATH_RE, SETTINGS_PATH, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, cleanNames, DEFAULTS, MAX_ADMINS, newRecoveryKey, normRecovery } from './util.js';
 
@@ -275,6 +277,7 @@ export default {
         if (rg && (rg[1] || rg[2])) { const a = rg[1] ? +rg[1] : n - +rg[2], z = rg[1] && rg[2] ? Math.min(+rg[2], n - 1) : n - 1; if (a > z || a >= n || a < 0) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + n } }); return new Response(d.slice(a, z + 1), { status: 206, headers: { ...h, 'content-range': 'bytes ' + a + '-' + z + '/' + n, 'content-length': String(z - a + 1) } }); }
         return new Response(d, { headers: { ...h, 'content-length': String(n) } });
       }
+      if (path === '/api/v1' || path.startsWith('/api/v1/')) return await publicApi(request, env, url, path, reg(env), (await effCfg(env)).on, (kind, text, id, wname) => note(env, kind, 'API', text, id, wname));
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
@@ -356,6 +359,9 @@ async function adminApi(request, env, host) {
   if (/^(plist|padd|pon|pdel|wzx|wzi)$/.test(String(b.action))) {   // scripts, plugins and whole-world zips: the server owner only
     const e = await ownerCheck(env, b); if (e) return e;
     return b.action[0] === 'p' ? await pluginArea(env, b, R) : await worldZip(env, b, R, room);
+  }
+  if (/^(akeys|akadd|akdel)$/.test(String(b.action))) {   // a world's API keys: the server owner only
+    return (await ownerCheck(env, b)) || await keyAdmin(b, R, (kind, text, id, wname) => note(env, kind, 'Server owner', text, id, wname));
   }
   if (b.action === 'create') {
     if (!c.on) return fail('off', OFF_MSG, 503);   // make a world from the admin panel: needs the world creation key too. The world has no owner device yet: claim it with a recovery key.
@@ -463,7 +469,7 @@ async function adminApi(request, env, host) {
     if (b.action === 'world') { const d = await room(id).adminDetail(); if (d) d.emoteCatalog = await emoteCatalog(env); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     if (b.action === 'map' || b.action === 'live') { const d = b.action === 'map' ? await room(id).adminMap() : await room(id).adminLive(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     const p = b.p && typeof b.p === 'object' ? b.p : {};
-    delete p.ownerOk; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink
+    delete p.ownerOk; delete p._by; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink
     if (OWNER_ACTS.includes(String(p.a))) { const e = await ownerCheck(env, b); if (e) return e; }
     return json(await room(id).adminAct(p));
   }

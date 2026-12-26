@@ -23,6 +23,8 @@ export class Registry extends DurableObject {
     // one-time recovery keys: only the hash is kept. A key is deleted when used or after it expires.
     this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (h TEXT PRIMARY KEY, room TEXT, role TEXT, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+    // world API keys: only the hash of each key is kept
+    this.sql.exec('CREATE TABLE IF NOT EXISTS apikeys (kid TEXT PRIMARY KEY, h TEXT UNIQUE, room TEXT, name TEXT, perms TEXT, created INTEGER, expires INTEGER, used INTEGER, rpm INTEGER, hint TEXT, win INTEGER, n INTEGER)');
     // contact messages from the landing page (to the server or to one world). Only a hash of the sender's private token is kept, never the token itself.
     this.sql.exec('CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, dest TEXT, name TEXT, email TEXT, phone TEXT, ver TEXT, msg TEXT, th TEXT, reply TEXT, rt INTEGER, rby TEXT)');
     // server reviews: one per sender (a hash of the IP is kept, never the IP), plus a one-hour wait after a sender deletes theirs
@@ -90,7 +92,23 @@ export class Registry extends DurableObject {
   }
   mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
   all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
-  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM wplugins WHERE room=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
+  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM wplugins WHERE room=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); this.sql.exec('DELETE FROM apikeys WHERE room=?', id); }
+  apiKeyList(room) { return [...this.sql.exec('SELECT kid, name, perms, created, expires, used, rpm, hint FROM apikeys WHERE room=? ORDER BY created DESC', room)].map(r => ({ ...r, perms: JSON.parse(r.perms) })); }
+  apiKeyAdd(k, max) {
+    if (this.one('SELECT COUNT(*) AS n FROM apikeys WHERE room=?', k.room).n >= max) return false;
+    this.sql.exec('INSERT INTO apikeys (kid, h, room, name, perms, created, expires, used, rpm, hint, win, n) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, 0)', k.kid, k.h, k.room, k.name, JSON.stringify(k.perms), Date.now(), k.expires, k.rpm, k.hint);
+    return true;
+  }
+  apiKeyDel(room, kid) { const r = this.one('SELECT name FROM apikeys WHERE room=? AND kid=?', room, kid); if (r) this.sql.exec('DELETE FROM apikeys WHERE kid=?', kid); return r; }
+  /** Looks a key up by its hash and counts the request against its per-minute limit. Null when unknown or expired. */
+  apiKeyUse(h) {
+    const r = this.one('SELECT * FROM apikeys WHERE h=?', h), now = Date.now();
+    if (!r || (r.expires !== null && r.expires <= now)) return null;
+    const win = Math.floor(now / 60000), n = r.win === win ? r.n + 1 : 1;
+    if (n > r.rpm) return { limited: true };
+    this.sql.exec('UPDATE apikeys SET used=?, win=?, n=? WHERE kid=?', now, win, n, r.kid);
+    return { room: r.room, name: r.name, perms: JSON.parse(r.perms), expires: r.expires, rpm: r.rpm };
+  }
   addRecovery(h, room, role, expires) { this.sql.exec('DELETE FROM recovery WHERE expires<?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO recovery (h, room, role, expires) VALUES (?, ?, ?, ?)', h, room, role, expires); }
   /** Uses up a recovery key: returns its world, role and expiry once, then it is gone. Expired or unknown keys give null. */
   useRecovery(h) {

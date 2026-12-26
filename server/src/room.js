@@ -247,10 +247,58 @@ export class Room extends DurableObject {
     return hits;
   }
   /** One action from the server admin: say, lock, freeze, kick, ban, unban, mute, role. */
+  /** What an API key with read rights on `area` sees. */
+  async apiRead(area) {
+    const d = await this.adminDetail(); if (!d) return null;
+    const i = d.info, pick = (...ks) => Object.fromEntries(ks.map(k => [k, i[k]]));
+    switch (area) {
+      case 'info': return pick('id', 'name', 'desc', 'public', 'max', 'defaultRole', 'owner', 'created', 'players', 'w', 'h', 'spawn', 'welcome', 'nwelcome');
+      case 'access': return pick('invite', 'locked', 'wl', 'bnames');
+      case 'players': return { members: d.members, bans: d.bans };
+      case 'chat': return { messages: d.chat, emotes: d.emotes, words: i.words, bannedEmotes: i.bemotes };
+      case 'logs': return { moderation: d.log, activity: d.activity };
+      case 'build': return { ...JSON.parse(this.world.snapshot(this.meta.nextId)), frozen: i.frozen, limits: this.limits(), bannedTypes: i.banned, bannedFloors: i.bfloors, catalog: d.build.catalog, floorNames: FLOORS };
+      case 'environment': return pick('night', 'weather', 'envLock', 'fsnd');
+      case 'customize': return { custom: i.custom, textures: i.texAll };
+      case 'music': return { music: i.music, volume: i.mvol };
+    }
+    return null;
+  }
+  /** Adds, changes and removes furniture, walls, rooms and floors, with the same rules as building in the game. */
+  async apiBuild(m, by) {
+    if (!this.meta) return { ok: false, msg: 'That world does not exist' };
+    const W = this.world, acc = { i: {}, e: {}, r: {}, f: {} }, ids = [], refused = [];
+    const lists = [['e', m.walls], ['r', m.rooms], ['i', m.items]];
+    const floors = m.floors && typeof m.floors === 'object' && !Array.isArray(m.floors) ? Object.entries(m.floors) : [];
+    const total = floors.length + lists.reduce((n, [, l]) => n + (Array.isArray(l) ? l.length : 0), 0);
+    if (!total || total > 1000) return { ok: false, msg: 'Send from 1 to 1000 changes in items, walls, rooms and floors' };
+    for (const [key, v] of floors) {
+      const p = /^(\d+),(\d+)$/.exec(key);
+      if (!p || !W.inBounds(+p[1], +p[2]) || (v !== null && (!FLOORS.includes(v) || this.floorBanned(v))) || (v === 'water' && W.waterBlocked([[+p[1], +p[2]]]))) { refused.push('floor ' + key); continue; }
+      if (v === null) W.floors.delete(key); else W.floors.set(key, v);
+      this.dirty.f.add(key); acc.f[key] = v;
+    }
+    for (const [k, list] of lists) {
+      for (const [n, v] of (Array.isArray(list) ? list : []).entries()) {
+        const label = (k === 'i' ? 'item ' : k === 'e' ? 'wall ' : 'room ') + n;
+        if (!v || typeof v !== 'object') { refused.push(label); continue; }
+        const cur = v.id === undefined ? null : W.get(k, v.id);
+        if (v.id !== undefined && !cur) { refused.push(label + ' (no such id)'); continue; }
+        if (v.remove === true) { if (!cur) { refused.push(label); continue; } this.removeEntity(k, cur.id); acc[k][cur.id] = null; continue; }
+        const id = cur ? cur.id : this.meta.nextId, c = W.cleanEntity(k, id, v, cur);
+        if (!c || !this.allowed(k, c, cur, { e: {} }, acc)) { refused.push(label); continue; }
+        if (!cur) this.meta.nextId++;
+        this.putEntity(k, c); acc[k][id] = c; ids.push(id);
+      }
+    }
+    const done = total - refused.length;
+    if (done) { this.saveMeta(); this.bcast({ t: 'ops', d: this.trim(acc) }); this.persistLater(); this.addLog(by, 'build', done + ' changes'); }
+    return { ok: done > 0, msg: done + ' of ' + total + ' changes made', ids, refused };
+  }
   async adminAct(m) {
     const r = (ok, msg) => ({ ok, msg });
     if (!this.meta) return r(false, 'That world does not exist');
-    const a = String((m && m.a) || ''), meta = this.meta, by = 'Server admin', why = cleanText(m.why, 80);
+    const a = String((m && m.a) || ''), meta = this.meta, by = typeof m._by === 'string' ? m._by : 'Server admin', why = cleanText(m.why, 80);
     if (a === 'say') {
       const text = cleanText(m.text, 200); if (!text) return r(false, 'Write a message first');
       this.addChat('server', 'Server', 'owner', text); this.addLog(by, 'message', '', text); this.schedule();

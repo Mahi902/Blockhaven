@@ -21,7 +21,7 @@ export const ROOM_RE = /^[A-HJ-NP-Z2-9]{8}$/;
 export const WEATHER = ['sunny', 'rain', 'autumn', 'lateautumn', 'spring', 'winter'];
 
 export const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(), ...extra } });
-export const cors = () => ({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type' });
+export const cors = () => ({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type, authorization, x-api-key' });
 export const fail = (code, msg, status = 400) => json({ error: code, msg }, status);
 
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
