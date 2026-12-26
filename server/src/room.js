@@ -67,12 +67,23 @@ function cleanSvg(s, d) {
   return { svg: s };
 }
 
+// Custom furniture made in the admin panel, per world. Its art lives in the tex table like any custom texture.
+function cleanCustom(src) {
+  const out = {};
+  for (const [id, d] of Object.entries(src && typeof src === 'object' ? src : {}).slice(0, 40)) {
+    if (!/^c_[a-z0-9]{1,20}$/.test(id) || !d || typeof d !== 'object') continue;
+    const size = v => ([1, 2, 3].includes(Number(v)) ? Number(v) : 1), name = cleanText(d.name, 24); if (!name) continue;
+    out[id] = { name, desc: cleanText(d.desc, 80), tip: cleanText(d.tip, 24) || 'Use', w: size(d.w), h: size(d.h), active: !!d.active, edge: false, script: typeof d.script === 'string' ? d.script.slice(0, 4000) : '' };
+  }
+  return out;
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql; ctx.blockConcurrencyWhile(() => ensureFloors().catch(() => {}));
     this.sess = new Map();                // WebSocket -> session
-    this.world = new World(catalog); 
+    this.cat = { ...catalog }; this.world = new World(this.cat); 
     this.meta = null; this.log = []; this.chat = []; this.chatDirty = false; this.act = []; this.emo = [];
     this.dirty = { i: new Set(), e: new Set(), r: new Set(), f: new Set() }; this.metaDirty = false; this.logDirty = false;
     this.posDirty = new Set(); this.seq = 1; this.leaderId = null; this.wind = null; this.npc = null;
@@ -98,6 +109,7 @@ export class Room extends DurableObject {
     this.tables();
     const kv = k => { const r = [...this.sql.exec('SELECT v FROM kv WHERE k=?', k)][0]; return r ? JSON.parse(r.v) : null; };
     this.meta = kv('meta'); this.log = kv('log') || []; this.chat = kv('chat') || []; this.act = kv('act') || [];
+    this.loadCat();
     if (!this.meta) return;
     this.world = this.mk(this.meta.w || 40, this.meta.h || 30);
     for (const r of this.sql.exec('SELECT k, id, v FROM ent')) { const o = JSON.parse(r.v); if (r.k === 'i') this.world.putItem(o); else if (r.k === 'e') this.world.putEdge(o); else this.world.rooms.set(r.id, o); }
@@ -130,7 +142,11 @@ export class Room extends DurableObject {
     });
   }
   limits() { const l = this.meta && this.meta.limits || {}, o = {}; for (const k of ['items', 'edges', 'rooms']) o[k] = Number.isInteger(l[k]) ? l[k] : LIMITS[k]; return o; }
-  mk(w, h) { const x = new World(catalog, w, h); x.limits = this.limits(); return x; }
+  loadCat() {   // the built-in pieces plus this world's own; the object is shared with World, so change it in place
+    for (const k of Object.keys(this.cat)) if (!Object.prototype.hasOwnProperty.call(catalog, k)) delete this.cat[k];
+    Object.assign(this.cat, (this.meta && this.meta.custom) || {});
+  }
+  mk(w, h) { const x = new World(this.cat, w, h); x.limits = this.limits(); return x; }
   /** The default spawn tile, or null when none is set or it is no longer free (furniture was built on it, the world shrank...). */
   spawnOf() { const sp = this.meta && this.meta.spawn; return sp && this.world.free(sp.x, sp.y) ? { x: sp.x, y: sp.y } : null; }
   member(kh) { return [...this.sql.exec('SELECT * FROM members WHERE kh=?', kh)][0] || null; }
@@ -140,7 +156,7 @@ export class Room extends DurableObject {
   async create(o) {
     if (this.meta) return { ok: false, error: 'exists' };
     this.meta = { id: o.id, name: o.name, desc: o.desc, public: !!o.public, max: o.max, defaultRole: o.defaultRole, locked: false, frozen: false, wl: false, owner: o.ownerKh, ownerName: o.ownerName, invite: randomInvite(), created: Date.now(), nextId: 1000, night: false, weather: 'sunny', w: 40, h: 30 };
-    this.world = this.mk(40, 30);
+    this.loadCat(); this.world = this.mk(40, 30);
     let stats = { kept: 0, dropped: 0 };
     if (o.world) stats = this.world.load(o.world);
     this.meta.nextId = Math.max(1000, this.world.maxId() + 1);
@@ -187,7 +203,7 @@ export class Room extends DurableObject {
     return {
       info: { ...this.infoOf(true), musicSize: m.music ? m.music.size : 0, frozen: !!m.frozen, wl: !!m.wl, night: !!m.night, weather: m.weather, w: W.w, h: W.h, banned: Array.isArray(m.banned) ? m.banned.slice() : [], words: Array.isArray(m.words) ? m.words.slice() : [], defaultRole: m.defaultRole },
       perf: this.perfReport(), members, bans, log: this.log.slice().reverse(), chat: this.chat.slice(-150), activity: this.act.slice(-100).reverse(), emotes: this.emo.slice().reverse(),
-      build: { catalog: Object.entries(catalog).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: this.limits(), types, edgeTypes,
+      build: { catalog: Object.entries(this.cat).map(([type, d]) => ({ type, w: d.w, h: d.h, edge: !!d.edge })), items: W.items.size, edges: W.edges.size, rooms: W.rooms.size, floors: W.floors.size, limits: this.limits(), types, edgeTypes,
         roomList: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor, wall: r.wall })),
         itemList: [...W.items.values()].slice(0, 3000).map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, rot: i.rot, color: i.color })) },
     };
@@ -286,8 +302,34 @@ export class Room extends DurableObject {
     }
     if (a === 'spawnauto') { const p = this.world.nearestFree(this.world.w >> 1, this.world.h >> 1); if (!p) return r(false, 'No free tile found'); meta.spawn = p; this.saveMeta(); this.addLog(by, 'spawn ' + p.x + ',' + p.y); this.pushSettings(); return r(true, 'Default spawn set to ' + p.x + ', ' + p.y + ' (nearest free tile to the centre)'); }
     if (a === 'spawnclear') { meta.spawn = null; this.saveMeta(); this.addLog(by, 'clear spawn'); this.pushSettings(); return r(true, 'Spawn cleared. Players start where the game puts them.'); }
+    if ((a === 'texmode' || a === 'texdel' || a === 'texclear') && String(m.type || '').startsWith('c_')) return r(false, 'This is custom furniture: replace its art, or delete it under Custom furniture');
+    if (a === 'cfsave') {
+      const have = meta.custom || {}, id = have[m.type] ? m.type : 'c_' + Date.now().toString(36), old = have[id];
+      if (!old && Object.keys(have).length >= 40) return r(false, 'This world already has 40 custom pieces');
+      const d = cleanCustom({ [id]: m.def })[id]; if (!d) return r(false, 'Give it a name');
+      const items = Array.isArray(m.items) ? m.items.slice(0, 16) : [], active = Array.isArray(m.active) ? m.active.slice(0, 16) : [], files = [];
+      if ((!old || old.w !== d.w || old.h !== d.h) && items.length !== 16) return r(false, 'New art is needed for all 16 colours');
+      for (const [list, suffix] of [[items, ''], [active, '~1']]) for (const it of list) {
+        if (!it || !COLORS.includes(it.color)) return r(false, 'Unknown colour');
+        const v = cleanSvg(it.svg, d); if (v.err) return r(false, it.color + ': ' + v.err);
+        files.push([it.color + suffix, v.svg]);
+      }
+      const resized = old && (old.w !== d.w || old.h !== d.h), n = resized ? this.dropType(id) : 0;
+      d.active = active.length ? true : !!(old && old.active && !resized && !m.noActive);
+      meta.tex = meta.tex || {}; const cur = meta.tex[id] || { on: true, c: {} };
+      if (resized || (old && old.active && !d.active)) for (const k of Object.keys(cur.c)) if (resized || k.endsWith('~1')) { this.sql.exec('DELETE FROM tex WHERE t=? AND c=?', id, k); delete cur.c[k]; }
+      for (const [c, svg] of files) { this.sql.exec('INSERT OR REPLACE INTO tex (t, c, s) VALUES (?, ?, ?)', id, c, svg); meta.texv = (meta.texv || 0) + 1; cur.c[c] = meta.texv; }
+      meta.tex[id] = cur; meta.custom = { ...have, [id]: d }; this.loadCat(); this.saveMeta(); this.addLog(by, 'custom furniture', d.name); this.pushSettings();
+      return r(true, d.name + ' saved' + (n ? ', ' + n + ' placed copies removed (size changed)' : ''));
+    }
+    if (a === 'cfdel') {
+      const id = String(m.type || ''), d = meta.custom && meta.custom[id]; if (!d) return r(false, 'That is already gone');
+      const n = this.dropType(id); this.sql.exec('DELETE FROM tex WHERE t=?', id); delete meta.custom[id]; if (meta.tex) delete meta.tex[id];
+      meta.banned = (meta.banned || []).filter(x => x !== id); this.loadCat(); this.saveMeta(); this.addLog(by, 'delete custom furniture', d.name); this.pushSettings();
+      return r(true, d.name + ' deleted, ' + n + ' placed copies removed');
+    }
     if (a === 'texmode' || a === 'texset' || a === 'texdel' || a === 'texclear') {   // per-server custom furniture art
-      const ty = String(m.type || ''), isF = ty === '~floor', d = isF ? null : catalog[ty]; if (!isF && !d) return r(false, 'Unknown furniture type');
+      const ty = String(m.type || ''), isF = ty === '~floor', d = isF ? null : this.cat[ty]; if (!isF && !d) return r(false, 'Unknown furniture type');
       meta.tex = meta.tex || {}; const cur = meta.tex[ty] || { on: false, c: {} };
       let msg;
       if (a === 'texmode') { cur.on = !!m.on; msg = ty + (cur.on ? ' uses your custom textures' : ' uses the default textures'); }
@@ -376,13 +418,13 @@ export class Room extends DurableObject {
       this.saveMeta(); this.addLog(by, 'ban floor', f); this.pushSettings(); return r(true, f + ' floor is banned' + (m.remove ? ', ' + n + ' tiles removed (reload the world to see it)' : ''));
     }
     if (a === 'bantype' || a === 'unbantype') {
-      const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(catalog, type)) return r(false, 'Unknown furniture');
+      const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(this.cat, type)) return r(false, 'Unknown furniture');
       const list = Array.isArray(meta.banned) ? meta.banned.filter(x => x !== type) : [];
       if (a === 'unbantype') { meta.banned = list; this.saveMeta(); this.addLog(by, 'allow furniture', type); return r(true, type + ' can be built again'); }
       list.push(type); meta.banned = list; this.saveMeta(); this.addLog(by, 'ban furniture', type);
       const n = m.remove ? this.dropType(type) : 0; return r(true, type + ' is banned' + (m.remove ? ', ' + n + ' removed' : ''));
     }
-    if (a === 'deltype') { const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(catalog, type)) return r(false, 'Unknown furniture'); const n = this.dropType(type); this.addLog(by, 'remove all', type); return r(true, n + ' removed'); }
+    if (a === 'deltype') { const type = String(m.type || ''); if (!Object.prototype.hasOwnProperty.call(this.cat, type)) return r(false, 'Unknown furniture'); const n = this.dropType(type); this.addLog(by, 'remove all', type); return r(true, n + ' removed'); }
     if (a === 'delitem') {
       const id = Number(m.id), k = m.kind === 'e' ? 'e' : 'i'; if (!Number.isSafeInteger(id) || !this.world.get(k, id)) return r(false, 'That is already gone');
       const t = this.world.get(k, id).type; this.removeEntity(k, id); this.bcast({ t: 'ops', d: { [k]: { [id]: null } } }); this.persistLater(); this.addLog(by, 'remove', t); return r(true, t + ' removed');
@@ -487,7 +529,7 @@ export class Room extends DurableObject {
   }
   async adminMap() {
     if (!this.meta) return null;
-    const W = this.world, cat = {}; for (const [k, d] of Object.entries(catalog)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
+    const W = this.world, cat = {}; for (const [k, d] of Object.entries(this.cat)) cat[k] = [d.w, d.h, d.edge ? 1 : 0];
     const floors = {}; for (const [k, v] of W.floors) floors[k] = v;
     return { w: W.w, h: W.h, cat, floors, rooms: [...W.rooms.values()].map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, floor: r.floor })),
       items: [...W.items.values()].slice(0, 60000).map(i => [i.id, i.type, i.x, i.y, i.rot, i.color]), edges: [...W.edges.values()].slice(0, 120000).map(e => [e.id, e.type, e.o, e.x, e.y, e.color]), cut: W.items.size > 60000 || W.edges.size > 120000, night: !!this.meta.night, weather: this.meta.weather, spawn: this.spawnOf(), dspawn: this.spawnOf() ? null : W.nearestFree(W.w >> 1, W.h >> 1) };
@@ -540,7 +582,7 @@ export class Room extends DurableObject {
     const src = head && head.meta; if (!src || typeof src !== 'object') return { ok: false, msg: 'This zip has no world settings' };
     if (!KEY_RE.test(String(src.owner || ''))) return { ok: false, msg: 'This zip has no valid world owner' };
     this.tables();
-    const meta = cleanMeta(src, id, fresh), world = new World(catalog, meta.w, meta.h); world.limits = { items: CAP.items, edges: CAP.edges, rooms: CAP.rooms };
+    const meta = cleanMeta(src, id, fresh), custom = cleanCustom(src && src.custom), cat = { ...catalog, ...custom }, world = new World(cat, meta.w, meta.h); meta.custom = custom; world.limits = { items: CAP.items, edges: CAP.edges, rooms: CAP.rooms };
     let dropped = 0;
     const staged = function* (sql, k) { for (const r of sql.exec('SELECT v FROM stage WHERE k=? ORDER BY n', k)) yield JSON.parse(r.v); };
     for (const r of staged(this.sql, 'ent')) {
@@ -552,8 +594,8 @@ export class Room extends DurableObject {
     for (const r of staged(this.sql, 'flr')) { const m = /^(\d+),(\d+)$/.exec(String(r.c)); if (m && world.inBounds(+m[1], +m[2]) && FLOORS.includes(r.v)) world.floors.set(r.c, r.v); else dropped++; }
     const textures = [];
     for (const r of staged(this.sql, 'tex')) {
-      const isF = r.t === '~floor', known = isF || Object.prototype.hasOwnProperty.call(catalog, r.t), colors = isF ? FLOORS.concat('none') : COLORS;
-      const v = known && colors.includes(r.c) ? cleanSvg(r.s, isF ? null : catalog[r.t]) : { err: 'unknown' };
+      const isF = r.t === '~floor', known = isF || Object.prototype.hasOwnProperty.call(cat, r.t), colors = isF ? FLOORS.concat('none') : COLORS;
+      const v = known && colors.includes(String(r.c).replace(/~1$/, '')) ? cleanSvg(r.s, isF ? null : cat[r.t]) : { err: 'unknown' };
       if (v.err) dropped++; else textures.push([r.t, r.c, v.svg]);
     }
     // the texture list is rebuilt from the files that passed; which pieces had custom art switched on comes from the zip
@@ -621,6 +663,7 @@ export class Room extends DurableObject {
     const m = this.meta, o = { id: m.id, name: m.name, desc: m.desc, public: m.public, max: m.max, defaultRole: m.defaultRole, locked: !!m.locked, frozen: !!m.frozen, wl: !!m.wl, owner: m.ownerName, created: m.created, cv: CV, players: this.online().length };
     o.envLock = m.envLock ? { night: !!m.envLock.night, weather: m.envLock.weather } : null; o.fsnd = m.fsnd && typeof m.fsnd === 'object' ? { ...m.fsnd } : {}; o.bemotes = Array.isArray(m.bemotes) ? m.bemotes.slice() : []; o.bfloors = Array.isArray(m.bfloors) ? m.bfloors.slice() : [];
     o.spawn = this.spawnOf(); o.music = m.music ? { v: m.music.v, name: m.music.name } : null; o.mvol = typeof m.musicVol === 'number' ? m.musicVol : 0.25;
+    o.custom = m.custom || {};
     o.tex = {}; for (const [t, x] of Object.entries(m.tex || {})) if (x && x.on && x.c && Object.keys(x.c).length) o.tex[t] = x.c;
     if (admin) { o.invite = m.invite; o.nwelcome = m.nwelcome || ''; o.welcome = m.welcome || ''; o.bnames = Array.isArray(m.bnames) ? m.bnames.slice() : []; o.texAll = m.tex || {}; o.floors = FLOORS.slice(); }
     return o;

@@ -15,6 +15,7 @@
 // Folder listing comes from furniture/index.json (rebuilt by tools/build_index.py / the GitHub Action),
 // with the GitHub contents API as a fallback so a newly pushed folder is still found.
 import { TILE, REPO, COLOR_NAMES, VERSION } from './config.js';
+import { runScript } from './customfn.js';
 const Q = `?v=${VERSION}`;   // every asset URL carries the game version, so an update never serves stale textures
 
 export const catalog = new Map();
@@ -77,9 +78,24 @@ export async function loadCatalog() {
   return catalog;
 }
 
+// Furniture made in an online world's admin panel: present only while you are in that world
+let customSig = '{}';
+export function setCustom(map) {
+  const sig = JSON.stringify(map || {}); if (sig === customSig) return; customSig = sig;
+  for (const [id, d] of [...catalog]) if (d.custom) { catalog.delete(id); order.furniture.splice(order.furniture.indexOf(id), 1); }
+  for (const [id, c] of Object.entries(map || {})) {
+    if (!/^c_[a-z0-9]{1,20}$/.test(id)) continue;
+    catalog.set(id, { id, name: String(c.name), description: String(c.desc || ''), block: c.w * c.h, tip: String(c.tip || 'Use'), custom: true, script: String(c.script || ''), stages: c.active ? 1 : 0, edge: false, npc: false, kind: '', live: false, colors: COLOR_NAMES, spriteW: c.w * TILE, spriteH: c.h * TILE, w: c.w, h: c.h, hasFunction: !!c.script });
+    order.furniture.push(id);
+  }
+  fnCache.forEach((v, k) => { if (k.startsWith('c_')) fnCache.delete(k); });
+  texRev++;
+}
+
 const colorOf = (d, c) => (d.colors.includes(c) ? c : d.colors[0]);
 export const previewUrl = (d, color, stage = 0) => {
   const col = colorOf(d, color), o = ovr.get(d.id);
+  if (d.custom) { const k = stage > 0 && o && o.c[col + '~1'] ? col + '~1' : col; return o && o.c[k] ? `${o.base}${encodeURIComponent(k)}.svg?v=${o.c[k]}` : ''; }
   if (stage > 0 && d.stages >= stage) return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col + '~' + stage)}.svg${Q}`;
   if (o && o.c[col]) return `${o.base}${encodeURIComponent(col)}.svg?v=${o.c[col]}`;
   return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col)}.svg${Q}`;
@@ -105,6 +121,7 @@ export function getImage(d, color, stage = 0) {
 }
 
 export function getFunction(def) {
+  if (def.custom) return Promise.resolve({ default: api => runScript(api, def) });
   if (!fnCache.has(def.id)) fnCache.set(def.id, import(`${BASE}${encodeURIComponent(def.id)}/function.js${Q}`).catch(e => { console.error('[function.js]', def.id, e); return null; }));
   return fnCache.get(def.id);
 }

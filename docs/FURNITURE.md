@@ -17,4 +17,6 @@ export default api => { api.sit(); };            // or api.lie(), api.modal({...
 ```
 `api.ui` gives `h, button, choice, swatches, toast` built on the game's own CSS, so function.js never needs CSS of its own.
 
+Online worlds can also have their own pieces: admin panel, pick a world, Furniture, then Custom furniture. Art and script are stored in that world only.
+
 The game finds folders through `furniture/index.json` (rebuilt by the GitHub Action, or `python3 tools/build_index.py`), falling back to the GitHub API.

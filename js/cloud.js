@@ -21,7 +21,7 @@ import * as W from './world.js';
 import * as Weather from './weather.js';
 import { VERSION } from './config.js';
 import { startPlugins, stopPlugins, emitPlugin, pluginCommand } from './plugins.js';
-import { setOverrides } from './catalog.js';
+import { setOverrides, setCustom } from './catalog.js';
 import { toast, h } from './ui.js';
 import { sound } from './audio.js';
 import { npcSnapshot, npcApply } from './npc.js';
@@ -195,7 +195,7 @@ export function leave(silent) {
   if (was && H && !silent) H.exitToMenu();
 }
 function cleanup() {
-  setOverrides('', '', {});   // back to the default furniture art outside this server
+  setCustom({}); setOverrides('', '', {});   // back to the default furniture art outside this server
   stopBgm();
   stopPlugins();
   clearInterval(hbT); clearInterval(posT); clearTimeout(rcT); clearTimeout(connT); clearTimeout(flushT);
@@ -274,7 +274,7 @@ function syncMusic() {
     bgm.play().catch(() => { const go = () => { document.removeEventListener('pointerdown', go); if (bgm) bgm.play().catch(() => {}); }; document.addEventListener('pointerdown', go); });
   } catch (e) { bgm = null; }
 }
-const applyTex = () => { setStepMap(C.info && C.info.fsnd); S.bfloors = new Set((C.info && C.info.bfloors) || []); setOverrides(httpBase(C.host), C.room, C.info && C.info.tex); };   // this server's custom furniture art
+const applyTex = () => { setStepMap(C.info && C.info.fsnd); S.bfloors = new Set((C.info && C.info.bfloors) || []); setOverrides(httpBase(C.host), C.room, C.info && C.info.tex); setCustom(C.info && C.info.custom); };   // this server's custom furniture art
 function onWelcome(m) {
   clearTimeout(connT); tries = 0;
   C.id = m.id; C.role = m.role; C.info = m.room; applyTex(); blockEmotes(); C.leaderId = m.leader; C.leader = m.leader === m.id; S.myId = m.id; syncMusic();
