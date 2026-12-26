@@ -46,6 +46,10 @@ A cozy, blocky multiplayer world that runs right in your browser. No install, no
   <sub>Pick your look: male and female characters, any colors</sub>
 </div>
 
+## ⚿ World API
+
+World owners can create API keys so scripts, AI assistants or apps can read and change one world. See [docs/API.md](docs/API.md).
+
 ## ▶ Controls
 
 <div align="center">
