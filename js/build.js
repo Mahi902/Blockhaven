@@ -15,8 +15,6 @@
 import { TILE, COLOR_NAMES, FLOOR_NAMES } from './config.js';
 import { S } from './state.js';
 import { catalog, order, previewUrl } from './catalog.js';
-import { openMaker } from './custom.js';
-import * as MPm from './multiplayer.js';
 import * as W from './world.js';
 import { sound } from './audio.js';
 import { h, icon, button, swatches, toast } from './ui.js';
@@ -285,19 +283,12 @@ function renderStrip0(el) {
   if (S.tool === 'place') {
     el.classList.remove('hidden');
     const tabs = h('div', { class: 'bh-tabs' });
-    for (const [id, label] of [['furniture', 'Furniture'], ['structure', 'Walls & doors'], ['npc', 'NPC'], ...(MPm.active() ? [] : [['custom', 'Custom']])]) {
+    for (const [id, label] of [['furniture', 'Furniture'], ['structure', 'Walls & doors'], ['npc', 'NPC']]) {
       const b = h('button', { class: `bh-tab${tab === id ? ' on' : ''}`, type: 'button' }, label);
       b.addEventListener('click', () => { sound('click'); tab = id; if (!(S.place.type && order[tab].includes(S.place.type))) pickType(order[tab][0] || null); else renderStrip(); });
       tabs.appendChild(b);
     }
     const cards = h('div', { class: 'bh-cards' });
-    if (tab === 'custom' && MPm.active()) tab = 'furniture';
-    const made = id => { if (id) { tab = 'custom'; pickType(id); } else { S.place.type = null; select(null); pickType(order.furniture[0]); } refreshPanels(); };
-    if (tab === 'custom') {
-      const add = (label, sym, fn) => { const c = h('button', { class: 'bh-card', type: 'button' }, h('div', { class: 'bh-card-img', style: { fontSize: '30px' } }, sym), h('div', { class: 'bh-card-name' }, label)); c.addEventListener('click', () => { sound('click'); fn(); }); cards.appendChild(c); };
-      add('New', '+', () => openMaker(null, made));
-      if (order.custom.includes(S.place.type)) add('Edit', '\u270e', () => openMaker(S.place.type, made));
-    }
     for (const id of order[tab]) {
       const d = catalog.get(id);
       const card = h('button', { class: `bh-card${S.place.type === id ? ' on' : ''}`, type: 'button', title: d.description },

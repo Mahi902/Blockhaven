@@ -18,7 +18,7 @@ import { TILE, REPO, COLOR_NAMES, VERSION } from './config.js';
 const Q = `?v=${VERSION}`;   // every asset URL carries the game version, so an update never serves stale textures
 
 export const catalog = new Map();
-export const order = { furniture: [], structure: [], npc: [], custom: [] };
+export const order = { furniture: [], structure: [], npc: [] };
 const BASE = new URL('../furniture/', import.meta.url).href;
 const images = new Map(), fnCache = new Map();
 // Per-server custom textures: type -> { base, c: { colour: version } }. Anything not listed keeps the default art.
@@ -80,7 +80,6 @@ export async function loadCatalog() {
 const colorOf = (d, c) => (d.colors.includes(c) ? c : d.colors[0]);
 export const previewUrl = (d, color, stage = 0) => {
   const col = colorOf(d, color), o = ovr.get(d.id);
-  if (d.custom) return d.url(col, stage > 0 && d.stages >= stage ? 1 : 0);
   if (stage > 0 && d.stages >= stage) return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col + '~' + stage)}.svg${Q}`;
   if (o && o.c[col]) return `${o.base}${encodeURIComponent(col)}.svg?v=${o.c[col]}`;
   return `${BASE}${encodeURIComponent(d.id)}/${encodeURIComponent(col)}.svg${Q}`;
@@ -105,10 +104,7 @@ export function getImage(d, color, stage = 0) {
   return rec.ok ? rec.img : null;
 }
 
-export const bumpTextures = () => { texRev++; };
-
 export function getFunction(def) {
-  if (def.custom) return Promise.resolve({ default: def.fn });
   if (!fnCache.has(def.id)) fnCache.set(def.id, import(`${BASE}${encodeURIComponent(def.id)}/function.js${Q}`).catch(e => { console.error('[function.js]', def.id, e); return null; }));
   return fnCache.get(def.id);
 }

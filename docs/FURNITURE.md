@@ -17,6 +17,4 @@ export default api => { api.sit(); };            // or api.lie(), api.modal({...
 ```
 `api.ui` gives `h, button, choice, swatches, toast` built on the game's own CSS, so function.js never needs CSS of its own.
 
-Players can also make their own pieces in game: Build mode, then the Custom tab (saved on that device, single player only; see `js/custom.js`).
-
 The game finds folders through `furniture/index.json` (rebuilt by the GitHub Action, or `python3 tools/build_index.py`), falling back to the GitHub API.

@@ -18,7 +18,6 @@ import { TILE, PLAYER_KEY, SETTINGS_KEY, SKIN_TONES, HAIR_COLORS, SHIRT_COLORS, 
 import * as Wm from './worlds.js';
 import { S } from './state.js';
 import * as W from './world.js';
-import { loadCustom } from './custom.js';
 import { loadCatalog, catalog, getImage, getFunction, previewUrl } from './catalog.js';
 import { stopMusic } from './music.js';
 import { loadEmotes, mountTray } from './emotes.js';
@@ -279,7 +278,6 @@ async function boot() {
   if (Math.min(window.innerWidth, window.innerHeight) < 600) S.camera.zoom = 0.6;
   await loadFloors();
   await loadCatalog();
-  loadCustom();
   await loadPlayerTemplates();
   loadCustomCharacters();                    // custom character Easter eggs; resolves in the background
   loadEmotes().then(() => mountTray($('emoteTray'))).catch(e => console.warn('[emotes]', e));
@@ -290,7 +288,7 @@ async function boot() {
   initInput(canvas, { toggleBuild });
   $('chatInput').addEventListener('keydown', e => { if (e.key === 'Escape') closeChat(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && skyOpen) closeSky(); });
-  const noSelect = e => { if (!e.target.closest('input,textarea')) e.preventDefault(); };
+  const noSelect = e => { if (!e.target.closest('input')) e.preventDefault(); };
   document.addEventListener('contextmenu', noSelect);
   document.addEventListener('selectstart', noSelect);
   document.addEventListener('dragstart', noSelect);
