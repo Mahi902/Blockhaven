@@ -228,6 +228,8 @@ try {
     assert.equal((await A({ action: 'wzi', step: 'extras', id: two, extras })).s, 200);
     assert.equal((await A({ action: 'plist', room: two })).j.plugins[0].on, false); ok('export and import carry the scripts of that world');
     assert.equal((await A({ action: 'pdel', room: id, id: pid })).j.plugins.length, 0); assert.equal((await A({ action: 'plist', room: two })).j.plugins.length, 1); ok('plugin add, update, switch off, delete');
+    for (let i = 0; i < 100; i++) { const r = await A({ action: 'act', id: two, p: { a: 'cfsave', def: { name: 'P' + i, w: 1, h: 1, script: '' }, items: 'white,light gray,gray,black,brown,red,orange,yellow,lime,green,cyan,light blue,blue,purple,magenta,pink'.split(',').map(color => ({ color, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48"/></svg>' })), active: [] } }); assert.equal(r.j.ok, true, i + ' ' + JSON.stringify(r.j)); await sleep(2); }
+    const full = await A({ action: 'act', id: two, p: { a: 'cfsave', def: { name: 'Extra', w: 1, h: 1 }, items: [{ color: 'red', svg: '<svg viewBox="0 0 48 48"/>' }] } }); assert.equal(full.j.ok, false); assert.match(full.j.msg, /100 custom/); ok('a world holds 100 custom pieces, not 101');
     await A({ action: 'delete', id: two });
     const restore = async (to, data = d, fresh = false) => {
       const b = (await A({ action: 'wzi', step: 'begin', id: to })).j; assert.equal(b.id, to, JSON.stringify(b));

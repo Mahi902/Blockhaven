@@ -1,6 +1,6 @@
 {
   "name": "blockhaven-server",
-  "version": "6.32.0",
+  "version": "6.33.0",
   "private": true,
   "description": "Blockhaven cloud multiplayer server (Cloudflare Workers + Durable Objects)",
   "main": "src/index.js",

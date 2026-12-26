@@ -68,9 +68,10 @@ function cleanSvg(s, d) {
 }
 
 // Custom furniture made in the admin panel, per world. Its art lives in the tex table like any custom texture.
+const CUSTOM_MAX = 100;
 function cleanCustom(src) {
   const out = {};
-  for (const [id, d] of Object.entries(src && typeof src === 'object' ? src : {}).slice(0, 40)) {
+  for (const [id, d] of Object.entries(src && typeof src === 'object' ? src : {}).slice(0, CUSTOM_MAX)) {
     if (!/^c_[a-z0-9]{1,20}$/.test(id) || !d || typeof d !== 'object') continue;
     const size = v => ([1, 2, 3].includes(Number(v)) ? Number(v) : 1), name = cleanText(d.name, 24); if (!name) continue;
     out[id] = { name, desc: cleanText(d.desc, 80), tip: cleanText(d.tip, 24) || 'Use', w: size(d.w), h: size(d.h), active: !!d.active, edge: false, script: typeof d.script === 'string' ? d.script.slice(0, 4000) : '' };
@@ -305,7 +306,7 @@ export class Room extends DurableObject {
     if ((a === 'texmode' || a === 'texdel' || a === 'texclear') && String(m.type || '').startsWith('c_')) return r(false, 'This is custom furniture: replace its art, or delete it under Custom furniture');
     if (a === 'cfsave') {
       const have = meta.custom || {}, id = have[m.type] ? m.type : 'c_' + Date.now().toString(36), old = have[id];
-      if (!old && Object.keys(have).length >= 40) return r(false, 'This world already has 40 custom pieces');
+      if (!old && Object.keys(have).length >= CUSTOM_MAX) return r(false, 'This world already has ' + CUSTOM_MAX + ' custom pieces');
       const d = cleanCustom({ [id]: m.def })[id]; if (!d) return r(false, 'Give it a name');
       const items = Array.isArray(m.items) ? m.items.slice(0, 16) : [], active = Array.isArray(m.active) ? m.active.slice(0, 16) : [], files = [];
       if ((!old || old.w !== d.w || old.h !== d.h) && items.length !== 16) return r(false, 'New art is needed for all 16 colours');
