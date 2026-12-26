@@ -35,6 +35,10 @@ export class Registry extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, kind TEXT, room TEXT, wname TEXT, who TEXT, text TEXT, data TEXT)');
     // scripts and plugins the server owner uploaded (players' browsers run them in a sandbox)
     this.sql.exec('CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, name TEXT, ver TEXT, descr TEXT, kind TEXT, on1 INTEGER, t INTEGER, code TEXT)');
+    // each world now has its own list. Server-wide ones from before are copied into every world that exists, once.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS wplugins (room TEXT, id TEXT, name TEXT, ver TEXT, descr TEXT, kind TEXT, on1 INTEGER, t INTEGER, code TEXT, PRIMARY KEY (room, id))');
+    this.sql.exec('INSERT OR IGNORE INTO wplugins SELECT r.id, p.id, p.name, p.ver, p.descr, p.kind, p.on1, p.t, p.code FROM rooms r, plugins p');
+    this.sql.exec('DELETE FROM plugins');
     this.sql.exec('INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)', 'since', String(Date.now()));
   }
   one(q, ...a) { return [...this.sql.exec(q, ...a)][0] || null; }
@@ -86,7 +90,7 @@ export class Registry extends DurableObject {
   }
   mine(okh) { return [...this.sql.exec('SELECT * FROM rooms WHERE okh=? ORDER BY created ASC', okh)].map(r => this.shape(r)); }
   all() { return [...this.sql.exec('SELECT * FROM rooms ORDER BY created ASC')].map(r => this.shape(r)); }
-  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
+  remove(id) { this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id); this.sql.exec('DELETE FROM contacts WHERE dest=?', id); this.sql.exec('DELETE FROM wplugins WHERE room=?', id); this.sql.exec('DELETE FROM rooms WHERE id=?', id); this.sql.exec('DELETE FROM recovery WHERE room=?', id); }
   addRecovery(h, room, role, expires) { this.sql.exec('DELETE FROM recovery WHERE expires<?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO recovery (h, room, role, expires) VALUES (?, ?, ?, ?)', h, room, role, expires); }
   /** Uses up a recovery key: returns its world, role and expiry once, then it is gone. Expired or unknown keys give null. */
   useRecovery(h) {
@@ -151,26 +155,27 @@ export class Registry extends DurableObject {
     const r = this.one('SELECT n FROM climit WHERE iph=? AND day=?', iph, day); if (r && r.n >= max) return false;
     this.sql.exec('INSERT INTO climit (iph, day, n) VALUES (?, ?, 1) ON CONFLICT (iph, day) DO UPDATE SET n = n + 1', iph, day); return true;
   }
-  // ---------- scripts and plugins ----------
-  pluginList() { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, length(code) AS size FROM plugins ORDER BY t, id')].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size })); }
-  pluginActive() { return [...this.sql.exec('SELECT id, name, ver, code FROM plugins WHERE on1=1 ORDER BY t, id')].map(r => ({ id: r.id, name: r.name, version: r.ver, code: r.code })); }
-  /** Adds a plugin, or replaces the one with the same name (an update keeps its on/off state). */
-  pluginPut(p, max) {
-    const old = this.one('SELECT id, on1, t FROM plugins WHERE name=?', p.name);
-    if (!old && this.one('SELECT COUNT(*) AS n FROM plugins').n >= max) return { ok: false };
-    this.sql.exec('INSERT OR REPLACE INTO plugins (id, name, ver, descr, kind, on1, t, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : 1, old ? old.t : Date.now(), p.code);
+  // ---------- scripts and plugins, per world ----------
+  pluginList(room) { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, length(code) AS size FROM wplugins WHERE room=? ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size })); }
+  pluginActive(room) { return [...this.sql.exec('SELECT id, name, ver, code FROM wplugins WHERE room=? AND on1=1 ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, code: r.code })); }
+  /** Adds a plugin to a world, or replaces the one there with the same name (an update keeps its on/off state). */
+  pluginPut(room, p, max) {
+    const old = this.one('SELECT id, on1, t FROM wplugins WHERE room=? AND name=?', room, p.name);
+    if (!old && this.one('SELECT COUNT(*) AS n FROM wplugins WHERE room=?', room).n >= max) return { ok: false };
+    this.sql.exec('INSERT OR REPLACE INTO wplugins (room, id, name, ver, descr, kind, on1, t, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', room, old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : p.on === false ? 0 : 1, old ? old.t : Date.now(), p.code);
     return { ok: true, updated: !!old };
   }
-  pluginOn(id, on) { this.sql.exec('UPDATE plugins SET on1=? WHERE id=?', on ? 1 : 0, id); }
-  pluginDel(id) { this.sql.exec('DELETE FROM plugins WHERE id=?', id); }
+  pluginOn(room, id, on) { this.sql.exec('UPDATE wplugins SET on1=? WHERE room=? AND id=?', on ? 1 : 0, room, id); }
+  pluginDel(room, id) { this.sql.exec('DELETE FROM wplugins WHERE room=? AND id=?', room, id); }
   // ---------- world export / import: what the registry knows about one world ----------
   worldExtras(id) {
     const icon = this.getKv('icon:' + id) || '', shots = [];
     let uids = []; try { uids = JSON.parse(this.getKv('shots:' + id) || '[]'); } catch (e) { uids = []; }
     for (const u of uids) { const d = this.getKv('shot:' + id + ':' + u); if (d) shots.push(d); }
-    return { icon, shots, contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
+    return { icon, shots, plugins: [...this.sql.exec('SELECT name, ver AS version, descr AS desc, kind, on1 AS "on", code FROM wplugins WHERE room=? ORDER BY t, id', id)].map(p => ({ ...p, on: !!p.on })), contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
   }
   setWorldExtras(id, x) {
+    if (x.plugins) { this.sql.exec('DELETE FROM wplugins WHERE room=?', id); for (const p of x.plugins) this.pluginPut(id, p, x.plugins.length); }   // a zip from before worlds had their own scripts leaves them alone
     this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id);
     if (x.icon) { this.setKv('icon:' + id, x.icon); this.setKv('iconv:' + id, Date.now()); }
     const uids = []; for (const d of x.shots) { const u = crypto.randomUUID().replace(/-/g, '').slice(0, 12); this.setKv('shot:' + id + ':' + u, d); uids.push(u); }

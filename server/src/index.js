@@ -16,7 +16,7 @@
 //   GET  /api/status     the numbers behind that page
 //   GET  /api/ping       a tiny reply, so the page can time the connection
 //   GET  /api/info       what this server is
-//   GET  /api/plugins    the scripts and plugins that are switched on (the game runs them sandboxed)
+//   GET  /api/plugins?room=ID   the scripts and plugins switched on in that world (the game runs them sandboxed)
 //   GET  /api/widget     a flat summary for home-screen widgets (the same public numbers as /api/status)
 //   GET  /api/widget/join   sends a tap to the game, to the busiest open public world
 //   GET  /api/rooms      the public worlds
@@ -278,7 +278,7 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
-      if (path === '/api/plugins' && request.method === 'GET') return json({ plugins: (await effCfg(env)).on ? await reg(env).pluginActive() : [] });   // what the game runs, sandboxed, while a player is on this server
+      if (path === '/api/plugins' && request.method === 'GET') return json({ plugins: (await effCfg(env)).on ? await reg(env).pluginActive(String(url.searchParams.get('room') || '').toUpperCase()) : [] });   // what the game runs, sandboxed, while a player is on this server
       if (path === '/api/contact' && request.method === 'POST') return await contactSubmit(request, env);
       if (path === '/api/reviews' && request.method === 'GET') return await reviewsGet(request, env, url);
       if (path === '/api/reviews' && request.method === 'POST') return await reviewsPost(request, env);
@@ -569,22 +569,24 @@ async function ghArea(env, b, R, room, c, cnt) {
 
 const PLUGIN_MAX = 20, PLUGIN_BYTES = 200000;
 async function pluginArea(env, b, R) {
-  const done = async (msg) => json({ ok: true, msg, plugins: await R.pluginList(), max: PLUGIN_MAX });
+  const room = String(b.room || '').toUpperCase(), world = ROOM_RE.test(room) && await R.get(room);
+  if (!world) return fail('gone', 'That world does not exist', 404);
+  const done = async (msg) => json({ ok: true, msg, plugins: await R.pluginList(room), max: PLUGIN_MAX });
   if (b.action === 'plist') return done('');
   if (b.action === 'padd') {
     const name = cleanText(b.name, 40), code = typeof b.code === 'string' ? b.code : '';
     if (name.length < 2) return fail('name', 'The plugin needs a name (at least 2 letters)');
     if (!code.trim()) return fail('empty', 'That file has no code in it');
     if (new TextEncoder().encode(code).length > PLUGIN_BYTES) return fail('big', 'A script or plugin can be 200 KB at most');
-    const r = await R.pluginPut({ id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: b.kind === 'plugin' ? 'plugin' : 'script' }, PLUGIN_MAX);
-    if (!r.ok) return fail('full', 'This server already has ' + PLUGIN_MAX + ' scripts and plugins. Delete one first.');
-    await note(env, 'server', 'Server owner', (r.updated ? 'Plugin updated: ' : 'Plugin added: ') + name);
+    const r = await R.pluginPut(room, { id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: b.kind === 'plugin' ? 'plugin' : 'script' }, PLUGIN_MAX);
+    if (!r.ok) return fail('full', 'This world already has ' + PLUGIN_MAX + ' scripts and plugins. Delete one first.');
+    await note(env, 'server', 'Server owner', (r.updated ? 'Plugin updated: ' : 'Plugin added: ') + name, room, world.name);
     return done(name + (r.updated ? ' was updated' : ' was added') + '. Players get it the next time they join.');
   }
-  const p = (await R.pluginList()).find(x => x.id === b.id); if (!p) return fail('gone', 'That plugin is already gone', 404);
-  if (b.action === 'pon') await R.pluginOn(p.id, b.on === true); else await R.pluginDel(p.id);
+  const p = (await R.pluginList(room)).find(x => x.id === b.id); if (!p) return fail('gone', 'That plugin is already gone', 404);
+  if (b.action === 'pon') await R.pluginOn(room, p.id, b.on === true); else await R.pluginDel(room, p.id);
   const what = b.action === 'pdel' ? ' was deleted' : b.on === true ? ' is on' : ' is off';
-  await note(env, 'server', 'Server owner', 'Plugin ' + p.name + what); return done(p.name + what);
+  await note(env, 'server', 'Server owner', 'Plugin ' + p.name + what, room, world.name); return done(p.name + what);
 }
 
 // Whole worlds as zip files. The browser builds and reads the zip; the server hands out and takes in pieces small enough for one request.
@@ -611,6 +613,7 @@ async function worldZip(env, b, R, room) {
   if (b.step === 'extras') {
     const x = b.extras && typeof b.extras === 'object' ? b.extras : {}, t = (v, n) => String(v == null ? '' : v).slice(0, n), num0 = v => (Number.isFinite(v) ? v : null);
     await R.setWorldExtras(id, {
+      plugins: Array.isArray(x.plugins) ? x.plugins.slice(0, PLUGIN_MAX).filter(p => p && typeof p.code === 'string' && p.code.trim() && new TextEncoder().encode(p.code).length <= PLUGIN_BYTES && cleanText(p.name, 40).length >= 2).map(p => ({ id: randomId(), name: cleanText(p.name, 40), version: cleanText(p.version, 20, '1.0'), desc: cleanText(p.desc, 140), kind: p.kind === 'plugin' ? 'plugin' : 'script', on: p.on !== false, code: p.code })) : null,
       icon: typeof x.icon === 'string' && x.icon.length <= ICON_BYTES && ICON_RE.test(x.icon) ? x.icon : '',
       shots: (Array.isArray(x.shots) ? x.shots : []).filter(s => typeof s === 'string' && s.length <= SHOT_BYTES && SHOT_RE.test(s)).slice(0, SHOT_MAX),
       contacts: (Array.isArray(x.contacts) ? x.contacts : []).slice(0, 2000).filter(m => m && typeof m === 'object').map(m => ({ t: num0(m.t), name: t(m.name, 60), email: t(m.email, 120), phone: t(m.phone, 30), ver: t(m.ver, 40), msg: t(m.msg, 2000), th: t(m.th, 64), reply: m.reply == null ? null : t(m.reply, 1000), rt: num0(m.rt), rby: m.rby == null ? null : t(m.rby, 40) })),

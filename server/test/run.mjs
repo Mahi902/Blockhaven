@@ -200,13 +200,6 @@ try {
   {
     const A = (b, owner = true) => rawPost('/api/admin', { adminKey: 'test-admin-key', ...(owner ? { ownerKey: 'test-owner-key' } : {}), ...b });
     for (const action of ['plist', 'padd', 'pon', 'pdel', 'wzx', 'wzi']) assert.equal((await A({ action, id: 'AAAAAAAA' }, false)).s, 403, action); ok('plugins and world zips need the owner key');
-    let x = await A({ action: 'padd', name: 'Hello', version: '1.0', code: "bh.on('join', () => bh.toast('hi'));" }); assert.equal(x.s, 200, JSON.stringify(x.j)); const pid = x.j.plugins[0].id;
-    assert.equal((await get('/api/plugins')).j.plugins[0].name, 'Hello');
-    x = await A({ action: 'padd', name: 'Hello', version: '1.1', code: '1;' }); assert.equal(x.j.plugins.length, 1); assert.equal(x.j.plugins[0].version, '1.1');
-    await A({ action: 'pon', id: pid, on: false }); assert.equal((await get('/api/plugins')).j.plugins.length, 0);
-    assert.equal((await A({ action: 'padd', name: 'Big', code: 'x'.repeat(200001) })).s, 400);
-    assert.equal((await A({ action: 'pdel', id: pid })).j.plugins.length, 0); ok('plugin add, update, switch off, delete');
-
     const k = keyFor(master(), HOST); const made = (await post('/api/rooms', { key: k, name: 'Zip me', desc: 'd', public: true, ownerName: 'Zed' })).j, id = made.id; assert.ok(id, JSON.stringify(made));
     const act = p => A({ action: 'act', id, p });
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48"/></svg>';
@@ -222,6 +215,20 @@ try {
     };
     const d = await dumpAll(id); assert.equal(d.ent.length, 2); assert.equal(d.flr.length, 1); assert.equal(d.tex.length, 1); assert.equal(d.members.length, 1);
     assert.ok(Buffer.concat(d.music.map(s => Buffer.from(s, 'base64'))).equals(mp3)); ok('export holds build, floors, players, textures and music');
+    const two = (await post('/api/rooms', { key: keyFor(master(), HOST), name: 'Second', ownerName: 'Sue' })).j.id;
+    const active = async w => (await get('/api/plugins?room=' + w)).j.plugins;
+    let x = await A({ action: 'padd', room: id, name: 'Hello', version: '1.0', code: "bh.on('join', () => bh.toast('hi'));" }); assert.equal(x.s, 200, JSON.stringify(x.j)); const pid = x.j.plugins[0].id;
+    assert.equal((await active(id))[0].name, 'Hello'); assert.equal((await active(two)).length, 0); assert.equal((await get('/api/plugins')).j.plugins.length, 0);
+    assert.equal((await A({ action: 'padd', name: 'Nowhere', code: '1;' })).s, 404); ok('a plugin belongs to one world only');
+    x = await A({ action: 'padd', room: id, name: 'Hello', version: '1.1', code: '1;' }); assert.equal(x.j.plugins.length, 1); assert.equal(x.j.plugins[0].version, '1.1');
+    assert.equal((await A({ action: 'pdel', room: two, id: pid })).s, 404);
+    await A({ action: 'pon', room: id, id: pid, on: false }); assert.equal((await active(id)).length, 0);
+    assert.equal((await A({ action: 'padd', room: id, name: 'Big', code: 'x'.repeat(200001) })).s, 400);
+    const extras = (await A({ action: 'wzx', id, part: 'extras' })).j; assert.equal(extras.plugins.length, 1); assert.equal(extras.plugins[0].on, false);
+    assert.equal((await A({ action: 'wzi', step: 'extras', id: two, extras })).s, 200);
+    assert.equal((await A({ action: 'plist', room: two })).j.plugins[0].on, false); ok('export and import carry the scripts of that world');
+    assert.equal((await A({ action: 'pdel', room: id, id: pid })).j.plugins.length, 0); assert.equal((await A({ action: 'plist', room: two })).j.plugins.length, 1); ok('plugin add, update, switch off, delete');
+    await A({ action: 'delete', id: two });
     const restore = async (to, data = d, fresh = false) => {
       const b = (await A({ action: 'wzi', step: 'begin', id: to })).j; assert.equal(b.id, to, JSON.stringify(b));
       for (const part of ['ent', 'flr', 'members', 'bans', 'tex', 'music']) for (const row of data[part]) assert.equal((await A({ action: 'wzi', step: 'part', id: to, part, rows: [row] })).s, 200);

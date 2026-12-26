@@ -11,7 +11,7 @@
 // BE REMOVED, HIDDEN OR ALTERED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
 // WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, AND THE OWNER IS NOT LIABLE FOR
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
-// Server scripts and plugins. The server owner uploads them in the admin panel; they run here, on each player's device.
+// World scripts and plugins. The server owner uploads them to a world in the admin panel; they run here, on each player's device.
 // They are someone else's code, so they never run in the game's own page: each one is a background worker inside a hidden
 // sandboxed frame with no origin and no network. It cannot read this device's storage (where the player keys live), touch the
 // page or call out. All it can do is send the few small messages handled in onMessage below.
@@ -69,16 +69,16 @@ function onMessage(e) {
   if (m.op === 'toast') toast('[' + name + '] ' + clip(m.text, 200), 3500);   // always labelled, so it cannot pose as the game or a player
   if (m.op === 'panel') {
     closePanel();
-    panel = h('div', { class: 'plug-panel', role: 'dialog' }, h('b', {}, clip(m.title, 60)), h('small', {}, 'From the server plugin ' + name), h('p', {}, clip(m.text, 1500)),
+    panel = h('div', { class: 'plug-panel', role: 'dialog' }, h('b', {}, clip(m.title, 60)), h('small', {}, 'From the world plugin ' + name), h('p', {}, clip(m.text, 1500)),
       h('button', { class: 'bh-btn bh-small', type: 'button', onClick: closePanel }, h('span', {}, 'Close')));
     document.body.appendChild(panel);
   }
 }
 
-/** Fetches this server's plugins and starts them. info = { player, world, role }. */
-export async function startPlugins(base, info) {
+/** Fetches this world's plugins and starts them. info = { player, world, role }. */
+export async function startPlugins(base, room, info) {
   stopPlugins(); const mine = gen;
-  let list; try { list = (await (await fetch(base + '/api/plugins', { cache: 'no-store' })).json()).plugins; } catch (e) { return; }   // older servers have none
+  let list; try { list = (await (await fetch(base + '/api/plugins?room=' + encodeURIComponent(room), { cache: 'no-store' })).json()).plugins; } catch (e) { return; }   // older servers have none
   if (mine !== gen || !Array.isArray(list) || !list.length) return;
   for (const p of list) names.set(p.id, clip(p.name, 40));
   addEventListener('message', onMessage);
@@ -89,7 +89,7 @@ export async function startPlugins(base, info) {
   document.body.appendChild(frame);
   post({ op: 'load', plugins: list.map(p => ({ id: p.id, source: PRELUDE + '\n' + p.code })) });
   emitPlugin('join', info);
-  toast('Server plugins on: ' + [...names.values()].join(', '), 4000);
+  toast('World plugins on: ' + [...names.values()].join(', '), 4000);
 }
 export function stopPlugins() {
   gen++; removeEventListener('message', onMessage); closePanel();

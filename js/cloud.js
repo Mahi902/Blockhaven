@@ -304,7 +304,7 @@ async function enter(m) {
   C.status = 'entered'; S.npcGuest = !C.leader;
   mirrorReset(); W.listeners.push(onWorldChange);
   S.onSay = text => { if (pluginCommand(text)) return false; send({ t: 'chat', text }); };
-  startPlugins(httpBase(C.host), { player: S.player.name, world: (C.info && C.info.name) || '', role: C.role });
+  startPlugins(httpBase(C.host), C.room, { player: S.player.name, world: (C.info && C.info.name) || '', role: C.role });
   S.onCloudTick = tickRemote;
   startLoops(); rememberHost(C.host);
   if (C.info && C.info.spawn) { const T = 48, sp = C.info.spawn, P = S.player; P.x = (sp.x + 0.5) * T; P.y = (sp.y + 0.5) * T; S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }

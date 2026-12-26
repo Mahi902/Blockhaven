@@ -602,7 +602,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<div class="row" style="margin-bottom:10px"><input type="file" id="mp3file" accept=".mp3,audio/mpeg" class="inp"><button class="btn" data-a="music" type="button">Upload music</button>' + (i.music ? '<button class="btn red" data-a="musicdel" type="button">Remove music</button>' : '') + '</div>' +
       '<div class="row"><label class="mut">Default volume <b id="mvlab">' + Math.round((i.mvol || 0.25) * 100) + '%</b> <input type="range" id="mvol" min="10" max="40" step="1" value="' + Math.round((i.mvol || 0.25) * 100) + '"></label><button class="btn blue" data-a="musicvol" type="button">Save volume</button></div></div>' +
       '<h3>Needs the server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">These live in Keys &amp; danger. Click one to jump to it.</div><div class="row">' +
-      [['import', 'Import into this world'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
+      [['import', 'Import into this world'], ['wipe', 'Remove all furniture'], ['reset', 'Reset to an empty world'], ['transfer', 'Hand over ownership'], ['size', 'Change world size'], ['recovery', 'Recovery key'], ['plugins', 'Scripts and plugins'], ['delete', 'Delete this world']].map(function (x) { return '<button class="btn tint" data-go="' + x[0] + '" type="button">' + x[1] + '</button>'; }).join('') + '</div></div>';
   }
   var FLNAME = { none: 'No floor' };
   function floorList(d) { var l = (d && d.info && d.info.floors) || ['water'].concat(['white','light gray','gray','black','brown','red','orange','yellow','lime','green','cyan','light blue','blue','purple','magenta','pink']), o = ['none']; ['water'].concat(l.filter(function (x) { return x !== 'water'; }).sort()).forEach(function (x) { if (l.indexOf(x) >= 0) o.push(x); }); return o; }
@@ -754,6 +754,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return '<div class="row" style="margin-bottom:10px"><span class="mut">Unlocked.</span><button class="btn sm red" data-a="relock" type="button">Lock this area again</button></div><div class="panel"><h3 style="margin-top:0">Invite code</h3><div>' + (i.invite ? '<code>' + esc(i.id + '@' + HOST + '?' + i.invite) + '</code>' : '<span class="mut">Not available.</span>') + '</div></div>' +
       '<h3>Server owner key</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:8px">Everything below needs this key on top of the admin key. It is only kept in this page while it is open.</div><div class="row">' + okBox() + '</div></div>' +
       '<h3>Recovery key <span class="badge warn">owner key</span></h3><div class="panel tintbox" data-item="recovery"><div class="mut" style="margin-bottom:8px">Makes a one-time key (valid 24 hours) that gives a player a role in this world only.</div><div class="row"><select class="inp" id="rrole"><option value="admin">World Admin</option><option value="owner">World Owner (the current owner becomes World Admin)</option></select><button class="btn" data-a="recovery" type="button">Create recovery key</button></div><div id="rres"></div></div>' +
+      '<div id="wplug" data-item="plugins">' + tPlugins() + '</div>' +
       '<h3>Danger zone <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:12px">Deleting a world removes it and everything in it for good.</div>' +
       '<div data-item="size" style="margin-bottom:14px"><b>Change the world size</b><div class="mut" style="margin-bottom:6px">Now ' + i.w + ' x ' + i.h + '. Pick 10 to 4000 in each direction. It grows and shrinks around the centre, so going back to 40 x 30 gives the original plot. Making it smaller removes everything outside the new size.</div><div class="row"><label class="mut">Width <input class="inp" id="rw2" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh2" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label><button class="btn red" data-a="resize" type="button">Resize world</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
       '<div data-item="import" style="margin-bottom:14px"><b>Import into this world</b><div class="mut" style="margin-bottom:6px">Only <b>' + esc(i.name) + '</b> changes. A <b>.zip</b> world export replaces everything in it, including players, roles, bans, settings and the World Owner. A <b>.json</b> world file replaces the build only.</div><div class="row"><input type="file" id="impfile" accept=".zip,.json,.txt,application/zip,application/json" class="inp"><button class="btn red" data-a="import" type="button">Import into this world</button></div><div class="mut" id="zipmsg" style="margin-top:6px" aria-live="polite">' + esc(ZIP.id === S.sel ? ZIP.msg : '') + '</div></div>' +
@@ -1296,9 +1297,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   // ---------- the server Owner Area (server overview): same gate as the owner area inside a world ----------
   function drawOA() {
     var el = $('oa'); if (!el) return;
-    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'The mega switch, GitHub sync, plugins, world zips and resetting the settings live here.'); return; }
+    if (!S.sgate) { el.innerHTML = tGate().replace('Recovery keys, world size and other destructive actions live here.', 'The mega switch, GitHub sync, world zips and resetting the settings live here.'); return; }
     if (!S.cfg || !S.cfg.owner) { el.innerHTML = '<div class="panel"><div class="mut">Loading...</div></div>'; loadCfg(); return; }
-    el.innerHTML = tOwnerArea(S.cfg) + '<div id="xtra"></div>'; drawExtras(); if (!PL.list) loadPlugins();
+    el.innerHTML = tOwnerArea(S.cfg) + '<div id="xtra"></div>'; drawExtras();
   }
   function loadCfg() { if (S.cfgBusy) return; S.cfgBusy = true; api({ action: 'srvcfg' }).then(function (j) { S.cfgBusy = false; S.cfg = j; S.gh = j.gh || null; drawSS(); drawOA(); }).catch(function (e) { S.cfgBusy = false; toast(e.message, false); if (S.sgate) { S.sgate = false; S.ok = ''; } drawOA(); }); }
   function drawSS() {
@@ -1369,22 +1370,27 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   });
   ['scroll', 'wheel', 'touchstart', 'touchmove', 'keydown', 'input', 'pointerdown'].forEach(function (ev) { $('main').addEventListener(ev, function () { S.busy = Date.now() + 5000; }, { capture: true, passive: true }); });
   // ---------- scripts & plugins, and world zips (server owner only; drawn inside the unlocked Owner area) ----------
-  var PL = { list: null, max: 20, busy: false }, ZIP = { busy: false, msg: '', id: '' };
+  var PL = { list: null, max: 20, room: '' }, ZIP = { busy: false, msg: '', id: '' };
   function tExtras() {
-    var rows = !PL.list ? '<div class="mut">Loading...</div>' : !PL.list.length ? '<div class="mut">Nothing uploaded yet. Choose a .js script or a .zip plugin above.</div>' :
-      '<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Type</th><th>Size</th><th></th></tr>' + PL.list.map(function (p) {
-        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.desc ? '<div class="mut">' + esc(p.desc) + '</div>' : '') + '</td><td>' + esc(p.version) + '</td><td>' + esc(p.kind) + '</td><td>' + Math.ceil(p.size / 1024) + ' KB</td><td><button class="btn sm ' + (p.on ? 'blue' : '') + '" data-x="pon" data-id="' + esc(p.id) + '" data-on="' + (p.on ? 0 : 1) + '" type="button">' + (p.on ? 'Turn off' : 'Turn on') + '</button> <button class="btn sm red" data-x="pdel" data-id="' + esc(p.id) + '" type="button">Delete</button></td></tr>';
-      }).join('') + '</table></div>';
-    return '<h3>Scripts and plugins</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">JavaScript that runs for every player on this server, in a sandbox on their own device: it can show messages and add chat commands, but cannot read their keys, change the page or reach the internet. Upload a <b>.js</b> file, or a <b>.zip</b> with a plugin.json inside. Uploading the same name again updates it. Guide: <a href="https://github.com/Mahi902/Blockhaven/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener">how to write one</a>.</div>' +
-      '<div class="row" style="margin-bottom:10px"><input type="file" id="plfile" accept=".js,.zip"><button class="btn gold" data-x="padd" type="button">Upload</button></div>' + rows + '</div>' +
-      '<h3>Export worlds</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">A zip holds everything in a world: the build, settings, players and roles, bans, chat, logs, custom textures, music, favicon, screenshots and contact messages. It contains personal information, so keep it private. Stay on this page until it finishes. To import a zip, open the world, then Keys &amp; danger.</div>' +
+    return '<h3>Export worlds</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">A zip holds everything in a world: the build, settings, players and roles, bans, chat, logs, custom textures, music, favicon, screenshots and contact messages. It contains personal information, so keep it private. Stay on this page until it finishes. To import a zip, open the world, then Keys &amp; danger.</div>' +
       '<div class="row"><select class="inp" id="zipw"><option value="*">Every world (' + S.worlds.length + ')</option>' + S.worlds.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + ' (' + esc(r.id) + ')</option>'; }).join('') + '</select><button class="btn blue" data-x="zexport" type="button">Export to zip</button></div>' +
       '<div class="mut" id="zipmsg" style="margin-top:8px" aria-live="polite">' + esc(ZIP.msg) + '</div></div>';
   }
   function drawExtras() { var el = $('xtra'); if (el) el.innerHTML = tExtras(); }
+  // scripts and plugins belong to one world (drawn inside that world's unlocked Owner area)
+  function tPlugins() {
+    if (PL.room !== S.sel) { PL.room = S.sel; PL.list = null; loadPlugins(); }
+    var rows = !PL.list ? '<div class="mut">Loading...</div>' : !PL.list.length ? '<div class="mut">Nothing uploaded yet. Choose a .js script or a .zip plugin above.</div>' :
+      '<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Type</th><th>Size</th><th></th></tr>' + PL.list.map(function (p) {
+        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.desc ? '<div class="mut">' + esc(p.desc) + '</div>' : '') + '</td><td>' + esc(p.version) + '</td><td>' + esc(p.kind) + '</td><td>' + Math.ceil(p.size / 1024) + ' KB</td><td><button class="btn sm ' + (p.on ? 'blue' : '') + '" data-x="pon" data-id="' + esc(p.id) + '" data-on="' + (p.on ? 0 : 1) + '" type="button">' + (p.on ? 'Turn off' : 'Turn on') + '</button> <button class="btn sm red" data-x="pdel" data-id="' + esc(p.id) + '" type="button">Delete</button></td></tr>';
+      }).join('') + '</table></div>';
+    return '<h3>Scripts and plugins</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">JavaScript that runs for every player in <b>' + esc(S.d.info.name) + '</b> only, in a sandbox on their own device: it can show messages and add chat commands, but cannot read their keys, change the page or reach the internet. Upload a <b>.js</b> file, or a <b>.zip</b> with a plugin.json inside. Uploading the same name again updates it. Guide: <a href="https://github.com/Mahi902/Blockhaven/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener">how to write one</a>.</div>' +
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="plfile" accept=".js,.zip"><button class="btn gold" data-x="padd" type="button">Upload</button></div>' + rows + '</div>';
+  }
+  function drawPlugins() { var el = $('wplug'); if (el) el.innerHTML = tPlugins(); }
   function loadPlugins() {
-    if (PL.busy) return; PL.busy = true;
-    api({ action: 'plist' }).then(function (j) { PL.busy = false; PL.list = j.plugins; PL.max = j.max; drawExtras(); }).catch(function (e) { PL.busy = false; toast(e.message, false); });
+    var wid = PL.room;   // an answer for a world that is no longer open is dropped
+    api({ action: 'plist', room: wid }).then(function (j) { if (PL.room !== wid) return; PL.list = j.plugins; PL.max = j.max; drawPlugins(); }).catch(function (e) { toast(e.message, false); });
   }
   function zipSay(t) { ZIP.msg = t; var el = $('zipmsg'); if (el) el.textContent = t; }
 
@@ -1444,7 +1450,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     zipSay(label + ': textures and music');
     (await all('tex')).forEach(function (r) { files.push({ name: dir + 'textures/' + r.t + '/' + r.c + '.svg', data: utf8(r.s) }); });
     var mus = await all('music'); if (mus.length) { var chunks = mus.map(b64bytes), total = chunks.reduce(function (a, c) { return a + c.length; }, 0), u = new Uint8Array(total), o = 0; chunks.forEach(function (c) { u.set(c, o); o += c.length; }); files.push({ name: dir + 'music.mp3', data: u }); }
-    zipSay(label + ': pictures and messages'); var x = await call('extras'); pic('favicon', x.icon); x.shots.forEach(function (s, i) { pic('screenshots/' + two(i + 1), s); }); json('messages.json', x.contacts);
+    zipSay(label + ': pictures and messages'); var x = await call('extras'); pic('favicon', x.icon); x.shots.forEach(function (s, i) { pic('screenshots/' + two(i + 1), s); }); json('messages.json', x.contacts); json('plugins.json', x.plugins);
   }
   async function doExport(which) {
     var list = S.worlds.filter(function (r) { return which === '*' || r.id === which; }); if (!list.length) throw new Error('There is no world to export');
@@ -1475,7 +1481,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var url = async function (n) { var m = /\.(png|jpg|webp)$/.exec(n); return 'data:image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]) + ';base64,' + bytes64(await z[n]()); };
     var icon = ['png', 'webp'].map(function (e) { return dir + 'favicon.' + e; }).filter(function (n) { return z[n]; })[0], shots = [], sn = Object.keys(z).filter(function (n) { return n.indexOf(dir + 'screenshots/') === 0 && /\.(png|jpg|webp)$/.test(n); }).sort().slice(0, 10);
     for (i = 0; i < sn.length; i++) shots.push(await url(sn[i]));
-    await api({ action: 'wzi', step: 'extras', id: b.id, extras: { icon: icon ? await url(icon) : '', shots: shots, contacts: await read('messages.json', []) } });
+    await api({ action: 'wzi', step: 'extras', id: b.id, extras: { icon: icon ? await url(icon) : '', shots: shots, contacts: await read('messages.json', []), plugins: await read('plugins.json', null) } });
     return done;
   }
   async function doImport(file, id) {
@@ -1489,7 +1495,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     var r = await importWorld(z, root + 'worlds/' + w.id + '/', id, w.id !== id, 'Importing');
     zipSay('World imported' + (r.dropped ? '. ' + r.dropped + ' pieces this server does not know were left out' : '') + '.');
   }
-  async function doUpload(file) {
+  async function doUpload(file, wid) {
     if (file.size > 1000000) throw new Error('That file is too big (200 KB of code at most)');
     var meta = { name: file.name.replace(/\.(js|zip)$/i, ''), version: '1.0', desc: '', kind: 'script' }, code;
     if (/\.zip$/i.test(file.name)) {
@@ -1501,14 +1507,14 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     } else if (/\.js$/i.test(file.name)) code = await file.text();
     else throw new Error('Choose a .js or .zip file');
     try { new Function(code); } catch (e) { if (e instanceof SyntaxError) throw new Error('That code has a mistake: ' + e.message); }   // only checks that it parses; nothing runs here
-    var r = await api({ action: 'padd', name: meta.name, version: meta.version, desc: meta.desc, kind: meta.kind, code: code });
-    PL.list = r.plugins; drawExtras(); toast(r.msg, true);
+    var r = await api({ action: 'padd', room: wid, name: meta.name, version: meta.version, desc: meta.desc, kind: meta.kind, code: code });
+    if (PL.room === wid) { PL.list = r.plugins; drawPlugins(); } toast(r.msg, true);
   }
   $('main').addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#xtra [data-x]'); if (!b) return; var a = b.getAttribute('data-x');
+    var b = e.target.closest && e.target.closest('#xtra [data-x], #wplug [data-x]'); if (!b) return; var a = b.getAttribute('data-x');
     var fail = function (err) { toast(err.message, false); };
-    if (a === 'padd') { var f = $('plfile').files[0]; if (!f) return toast('Choose a .js or .zip file first', false); doUpload(f).catch(fail); return; }
-    if (a === 'pon' || a === 'pdel') { if (a === 'pdel' && !sure(b, 'Really delete?')) return; api({ action: a, id: b.getAttribute('data-id'), on: b.getAttribute('data-on') === '1' }).then(function (j) { PL.list = j.plugins; drawExtras(); toast(j.msg, true); }).catch(fail); return; }
+    if (a === 'padd') { var f = $('plfile').files[0]; if (!f) return toast('Choose a .js or .zip file first', false); doUpload(f, PL.room).catch(fail); return; }
+    if (a === 'pon' || a === 'pdel') { if (a === 'pdel' && !sure(b, 'Really delete?')) return; var wid = PL.room; api({ action: a, room: wid, id: b.getAttribute('data-id'), on: b.getAttribute('data-on') === '1' }).then(function (j) { if (PL.room === wid) { PL.list = j.plugins; drawPlugins(); } toast(j.msg, true); }).catch(fail); return; }
     if (ZIP.busy) return toast('Still working on the last one', false);
     if (a !== 'zexport') return;
     ZIP.busy = true; ZIP.id = '';
