@@ -65,3 +65,7 @@ Pick the type when uploading. Both are plain JavaScript in their own frame with 
 **Who calls it:** set this per script in the admin panel. Players can call it (button, and `/name` for On call), and/or the game calls it on join, when someone joins, on chat or every N seconds, with an optional cooldown (never more than once a second). **Call history** there lists the last 300 calls, starts, stops and errors, as reported by players' devices.
 
 They cannot read the game's page or storage, so player keys stay safe.
+
+## Moving scripts with a world
+
+Zip exports, the full world file (`plugins.json`) and `.json` world files keep every script type (Game, On call, Active, plugin), its on/off state and its call options. A `.json` download includes scripts only when the server owner key is entered. Importing a `.json` file that has a `scripts` list replaces the world's scripts; a file without one leaves them alone. In-game backups hold the build only.

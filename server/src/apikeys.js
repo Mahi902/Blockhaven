@@ -14,6 +14,7 @@
 // World API keys: each key belongs to ONE world and carries read and/or write rights per area. Docs: docs/API.md
 import { json, fail, cleanText, sha256hex, randomId } from './util.js';
 import { exportFiles, replaceFiles } from './apifile.js';
+import { PLUGIN_MAX, PLUGIN_BYTES, cleanKind, importWorld } from './scripts.js';
 
 export const AREAS = {
   info: 'Name, description, size, player limit, spawn, welcome messages',
@@ -46,7 +47,7 @@ export const ACTIONS = {
   wipe: ['danger', ''], reset: ['danger', 'confirm: true'], import: ['danger', 'world, confirm: true'], resize: ['danger', 'w, h'], transfer: ['danger', 'k'],
 };
 export const MAX_KEYS = 50, KEY_PREFIX = 'bhk_';
-const PLUGIN_MAX = 20, PLUGIN_BYTES = 200000, SHOT_MAX = 10, SHOT_BYTES = 450000, ICON_BYTES = 90000;
+const SHOT_MAX = 10, SHOT_BYTES = 450000, ICON_BYTES = 90000;
 const ICON_RE = /^data:image\/(webp|png);base64,[A-Za-z0-9+\/=]+$/, SHOT_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
 
 /** Only known areas and sensible modes survive: { area: 'r' | 'w' | 'rw' }. */
@@ -100,7 +101,7 @@ async function readArea(area, id, R, stub) {
   return stub.apiRead(area);
 }
 
-async function write(a, body, id, R, stub, by) {
+async function write(a, body, id, R, stub, by, scriptsOk) {
   const ok = msg => ({ ok: true, msg }), no = msg => ({ ok: false, msg });
   if (a === 'icon_set') { const img = String(body.img || ''); if (!ICON_RE.test(img) || img.length > ICON_BYTES) return no('Send a webp or png data: URL under 90 KB'); await R.setKv('icon:' + id, img); await R.setKv('iconv:' + id, Date.now()); return ok('World icon set'); }
   if (a === 'icon_delete') { await R.setKv('icon:' + id, ''); await R.setKv('iconv:' + id, ''); return ok('World icon removed'); }
@@ -117,7 +118,7 @@ async function write(a, body, id, R, stub, by) {
   if (a === 'plugin_add') {
     const name = cleanText(body.name, 40), code = typeof body.code === 'string' ? body.code : '';
     if (name.length < 2 || !code.trim() || new TextEncoder().encode(code).length > PLUGIN_BYTES) return no('A plugin needs a name and code (200 KB at most)');
-    const r = await R.pluginPut(id, { id: randomId(), name, code, version: cleanText(body.version, 20, '1.0'), desc: cleanText(body.desc, 140), kind: ['plugin', 'call', 'active'].includes(body.kind) ? body.kind : 'script' }, PLUGIN_MAX);
+    const r = await R.pluginPut(id, { id: randomId(), name, code, version: cleanText(body.version, 20, '1.0'), desc: cleanText(body.desc, 140), kind: cleanKind(body.kind) }, PLUGIN_MAX);
     if (r.ok) await stub.scriptsChanged();
     return r.ok ? ok(name + ' saved') : no('This world already has ' + PLUGIN_MAX + ' plugins');
   }
@@ -130,6 +131,7 @@ async function write(a, body, id, R, stub, by) {
   if (a === 'build') return stub.apiBuild(body, by);
   const p = { ...body, a, _by: by }; delete p.action; delete p.ownerOk;
   if (ACTIONS[a][0] === 'danger') p.ownerOk = true;   // the owner granted this key the danger area
+  if (a === 'import' && typeof p.world === 'string') return importWorld(p, id, R, stub, scriptsOk);
   return stub.adminAct(p);
 }
 
@@ -187,7 +189,7 @@ async function handle(request, env, url, path, R, serverOn, note, zipStep, seen)
   seen.action = a.slice(0, 30);
   if (!Object.prototype.hasOwnProperty.call(ACTIONS, a)) return fail('action', 'Unknown action. GET /api/v1 lists them.');
   if (!can(k, ACTIONS[a][0], 'w')) return fail('forbidden', 'This key cannot write ' + ACTIONS[a][0], 403);
-  const res = await write(a, body, id, R, stub, 'API: ' + k.name);
+  const res = await write(a, body, id, R, stub, 'API: ' + k.name, can(k, 'plugins', 'w'));
   if (res.ok) await note('key', 'API key ' + k.name + ' did: ' + a, id, world.name);
   return answer(res, res.ok ? 200 : 400);
 }

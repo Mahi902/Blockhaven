@@ -35,6 +35,7 @@ import { emoteCatalog } from './emotecat.js';
 import { publicApi, keyAdmin } from './apikeys.js';
 import { GhError, REPO_RE, BRANCH_RE, PATH_RE, SETTINGS_PATH, pushSettings, pullSettings, backupWorlds, getFile } from './sync.js';
 import { PROTO, ROOM_RE, KEY_RE, json, fail, cors, randomId, sha256hex, cleanText, cleanNames, DEFAULTS, MAX_ADMINS, newRecoveryKey, normRecovery } from './util.js';
+import { PLUGIN_MAX, PLUGIN_BYTES, cleanScripts, cleanKind, importWorld, splitScripts } from './scripts.js';
 
 export { Room, Registry };
 const TOPIC = 'https://ntfy.sh/blockhaven-servers-v1';
@@ -372,6 +373,9 @@ async function adminApi(request, env, host) {
     if (typeof b.createKey !== 'string' || (await sha256hex(b.createKey)) !== (await sha256hex(String(env.CREATE_KEY)))) return fail('needkey', 'Wrong world creation key', 403);
     const name = cleanText(b.name, 40), desc = cleanText(b.desc, 140); if (name.length < 2) return fail('name', 'Give the world a name (at least 2 letters)');
     const max = Math.min(50, Math.max(2, Number.isInteger(b.max) ? b.max : 10)), defaultRole = b.defaultRole === 'visitor' ? 'visitor' : 'builder', ownerName = cleanText(b.ownerName, 16, 'Server');
+    const { world: build, scripts } = splitScripts(b.world);   // scripts in the file need the server owner key, like every other script change
+    if (scripts && scripts.length && b.ownerKey) { const e = await ownerCheck(env, b); if (e) return e; }
+    b.world = build;
     if (typeof b.world === 'string' && b.world.length > 3000000) return fail('big', 'That world is too big to upload');
     let id = ''; for (let i = 0; i < 6; i++) { id = randomId(); if (!(await R.get(id))) break; id = ''; }
     if (!id) return fail('server', 'Could not pick a world id. Try again.', 500);
@@ -380,6 +384,7 @@ async function adminApi(request, env, host) {
     if (!rs.ok) return fail(rs.error, rs.msg, 409);
     let res; try { res = await room(id).create({ id, name, desc, public: !!b.public, max, defaultRole, ownerKh: okh, ownerName, world: typeof b.world === 'string' ? b.world : null }); } catch (e) { await R.remove(id); throw e; }
     if (!res.ok) { await R.remove(id); return fail('server', 'Could not make the world', 500); }
+    if (scripts && b.ownerKey) await R.scriptsReplace(id, cleanScripts(scripts));
     await note(env, 'world', 'Server admin', 'World created: ' + name + (b.public ? ' (public)' : ' (private)'), id, name);
     return json({ ok: true, id, name, invite: res.invite, kept: res.kept, dropped: res.dropped });
   }
@@ -475,7 +480,10 @@ async function adminApi(request, env, host) {
     const p = b.p && typeof b.p === 'object' ? b.p : {};
     delete p.ownerOk; delete p._by; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink
     if (OWNER_ACTS.includes(String(p.a))) { const e = await ownerCheck(env, b); if (e) return e; }
-    return json(await room(id).adminAct(p));
+    if (p.a === 'import' && typeof p.world === 'string') return json(await importWorld(p, id, R, room(id), true));   // the owner key was checked above
+    const res = await room(id).adminAct(p);
+    if (p.a === 'export' && res.ok && p.ownerOk) res.world = JSON.stringify({ ...JSON.parse(res.world), scripts: await R.scriptsExport(id) });   // scripts go with the server owner key only
+    return json(res);
   }
   if (b.action === 'say') {   // a message to one world, or to every world with id "*"
     const text = cleanText(b.text, 200); if (!text) return fail('text', 'Write a message first');
@@ -577,7 +585,6 @@ async function ghArea(env, b, R, room, c, cnt) {
   } catch (e) { g.last = { t: Date.now(), ok: false, msg: ghMsg(e) }; await ghSave(R, g); return fail('github', ghMsg(e), 400); }
 }
 
-const PLUGIN_MAX = 20, PLUGIN_BYTES = 200000;
 const room_ = (env, id) => env.ROOM.get(env.ROOM.idFromName(id));
 async function pluginArea(env, b, R) {
   const room = String(b.room || '').toUpperCase(), world = ROOM_RE.test(room) && await R.get(room);
@@ -591,7 +598,7 @@ async function pluginArea(env, b, R) {
     if (name.length < 2) return fail('name', 'The plugin needs a name (at least 2 letters)');
     if (!code.trim()) return fail('empty', 'That file has no code in it');
     if (new TextEncoder().encode(code).length > PLUGIN_BYTES) return fail('big', 'A script or plugin can be 200 KB at most');
-    const r = await R.pluginPut(room, { id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: ['plugin', 'call', 'active'].includes(b.kind) ? b.kind : 'script' }, PLUGIN_MAX);
+    const r = await R.pluginPut(room, { id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: cleanKind(b.kind) }, PLUGIN_MAX);
     if (!r.ok) return fail('full', 'This world already has ' + PLUGIN_MAX + ' scripts and plugins. Delete one first.');
     await note(env, 'server', 'Server owner', (r.updated ? 'Plugin updated: ' : 'Plugin added: ') + name, room, world.name);
     await room_(env, room).scriptsChanged();
@@ -629,7 +636,7 @@ async function worldZip(env, b, R, room) {
   if (b.step === 'extras') {
     const x = b.extras && typeof b.extras === 'object' ? b.extras : {}, t = (v, n) => String(v == null ? '' : v).slice(0, n), num0 = v => (Number.isFinite(v) ? v : null);
     await R.setWorldExtras(id, {
-      plugins: Array.isArray(x.plugins) ? x.plugins.slice(0, PLUGIN_MAX).filter(p => p && typeof p.code === 'string' && p.code.trim() && new TextEncoder().encode(p.code).length <= PLUGIN_BYTES && cleanText(p.name, 40).length >= 2).map(p => ({ id: randomId(), name: cleanText(p.name, 40), version: cleanText(p.version, 20, '1.0'), desc: cleanText(p.desc, 140), kind: p.kind === 'plugin' ? 'plugin' : 'script', on: p.on !== false, code: p.code })) : null,
+      plugins: Array.isArray(x.plugins) ? cleanScripts(x.plugins) : null,
       icon: typeof x.icon === 'string' && x.icon.length <= ICON_BYTES && ICON_RE.test(x.icon) ? x.icon : '',
       shots: (Array.isArray(x.shots) ? x.shots : []).filter(s => typeof s === 'string' && s.length <= SHOT_BYTES && SHOT_RE.test(s)).slice(0, SHOT_MAX),
       contacts: (Array.isArray(x.contacts) ? x.contacts : []).slice(0, 2000).filter(m => m && typeof m === 'object').map(m => ({ t: num0(m.t), name: t(m.name, 60), email: t(m.email, 120), phone: t(m.phone, 30), ver: t(m.ver, 40), msg: t(m.msg, 2000), th: t(m.th, 64), reply: m.reply == null ? null : t(m.reply, 1000), rt: num0(m.rt), rby: m.rby == null ? null : t(m.rby, 40) })),

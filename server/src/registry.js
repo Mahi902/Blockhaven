@@ -199,14 +199,16 @@ export class Registry extends DurableObject {
   pluginOpts(room, id, o) { const r = this.one('SELECT kind FROM wplugins WHERE room=? AND id=?', room, id); if (r) this.sql.exec('UPDATE wplugins SET opts=? WHERE room=? AND id=?', JSON.stringify(cleanOpts(o, r.kind)), room, id); }
   pluginDel(room, id) { this.sql.exec('DELETE FROM wplugins WHERE room=? AND id=?', room, id); }
   // ---------- world export / import: what the registry knows about one world ----------
+  scriptsExport(room) { return [...this.sql.exec('SELECT name, ver AS version, descr AS desc, kind, on1 AS "on", opts, code FROM wplugins WHERE room=? ORDER BY t, id', room)].map(p => ({ ...p, on: !!p.on, opts: cleanOpts(p.opts, p.kind) })); }
+  scriptsReplace(room, list) { this.sql.exec('DELETE FROM wplugins WHERE room=?', room); for (const p of list) this.pluginPut(room, p, list.length); }
   worldExtras(id) {
     const icon = this.getKv('icon:' + id) || '', shots = [];
     let uids = []; try { uids = JSON.parse(this.getKv('shots:' + id) || '[]'); } catch (e) { uids = []; }
     for (const u of uids) { const d = this.getKv('shot:' + id + ':' + u); if (d) shots.push(d); }
-    return { icon, shots, plugins: [...this.sql.exec('SELECT name, ver AS version, descr AS desc, kind, on1 AS "on", opts, code FROM wplugins WHERE room=? ORDER BY t, id', id)].map(p => ({ ...p, on: !!p.on })), contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
+    return { icon, shots, plugins: this.scriptsExport(id), contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
   }
   setWorldExtras(id, x) {
-    if (x.plugins) { this.sql.exec('DELETE FROM wplugins WHERE room=?', id); for (const p of x.plugins) this.pluginPut(id, p, x.plugins.length); }   // a zip from before worlds had their own scripts leaves them alone
+    if (x.plugins) this.scriptsReplace(id, x.plugins);   // a zip from before worlds had their own scripts leaves them alone
     this.sql.exec('DELETE FROM kv WHERE k=? OR k LIKE ?', 'shots:' + id, 'shot:' + id + ':%'); this.sql.exec('DELETE FROM kv WHERE k=? OR k=?', 'icon:' + id, 'iconv:' + id);
     if (x.icon) { this.setKv('icon:' + id, x.icon); this.setKv('iconv:' + id, Date.now()); }
     const uids = []; for (const d of x.shots) { const u = crypto.randomUUID().replace(/-/g, '').slice(0, 12); this.setKv('shot:' + id + ':' + u, d); uids.push(u); }

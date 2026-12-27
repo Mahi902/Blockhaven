@@ -356,7 +356,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   }
   function makeWorld() {
     var name = $('cname').value.trim(), key = $('ckey').value; if (name.length < 2) { toast('Give the world a name (at least 2 letters)', false); return; } if (!key) { toast('Type the world creation key', false); return; }
-    var fl = $('cfile').files[0]; if (fl && fl.size > 3000000) { toast('That file is too big (3 MB at most)', false); return; }
+    var fl = $('cfile').files[0]; if (fl && fl.size > 8000000) { toast('That file is too big (8 MB at most)', false); return; }
     var btn = $('cmake'); btn.disabled = true;
     function go(world) {
       api({ action: 'create', name: name, desc: $('cdesc').value, max: parseInt($('cmax').value, 10), public: $('cpub').value === '1', defaultRole: $('cdef').value, ownerName: $('cown').value, createKey: key, world: world || undefined }).then(function (j) {
@@ -778,7 +778,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
       '<div id="wkeys" data-item="apikeys">' + tKeys() + '</div>' +
       '<h3>Danger zone <span class="badge warn">owner key</span></h3><div class="panel tintbox"><div class="mut" style="margin-bottom:12px">Deleting a world removes it and everything in it for good.</div>' +
       '<div data-item="size" style="margin-bottom:14px"><b>Change the world size</b><div class="mut" style="margin-bottom:6px">Now ' + i.w + ' x ' + i.h + '. Pick 10 to 4000 in each direction. It grows and shrinks around the centre, so going back to 40 x 30 gives the original plot. Making it smaller removes everything outside the new size.</div><div class="row"><label class="mut">Width <input class="inp" id="rw2" type="number" min="10" max="4000" value="' + i.w + '" style="width:110px"></label><label class="mut">Height <input class="inp" id="rh2" type="number" min="10" max="4000" value="' + i.h + '" style="width:110px"></label><button class="btn red" data-a="resize" type="button">Resize world</button><button class="btn sm" data-a="origsize" type="button">Original size</button></div></div>' +
-      '<div data-item="import" style="margin-bottom:14px"><b>Import into this world</b><div class="mut" style="margin-bottom:6px">Only <b>' + esc(i.name) + '</b> changes. A <b>.zip</b> world export replaces everything in it, including players, roles, bans, settings and the World Owner. A <b>.json</b> world file replaces the build only.</div><div class="row"><input type="file" id="impfile" accept=".zip,.json,.txt,application/zip,application/json" class="inp"><button class="btn red" data-a="import" type="button">Import into this world</button></div><div class="mut" id="zipmsg" style="margin-top:6px" aria-live="polite">' + esc(ZIP.id === S.sel ? ZIP.msg : '') + '</div></div>' +
+      '<div data-item="import" style="margin-bottom:14px"><b>Import into this world</b><div class="mut" style="margin-bottom:6px">Only <b>' + esc(i.name) + '</b> changes. A <b>.zip</b> world export replaces everything in it, including players, roles, bans, settings and the World Owner. A <b>.json</b> world file replaces the build, and also the scripts if the file contains them.</div><div class="row"><input type="file" id="impfile" accept=".zip,.json,.txt,application/zip,application/json" class="inp"><button class="btn red" data-a="import" type="button">Import into this world</button></div><div class="mut" id="zipmsg" style="margin-top:6px" aria-live="polite">' + esc(ZIP.id === S.sel ? ZIP.msg : '') + '</div></div>' +
       '<div data-item="wipe" style="margin-bottom:14px"><b>Remove all furniture</b><div class="row" style="margin-top:6px"><button class="btn red" data-a="wipe" type="button">Remove all furniture</button></div></div>' +
       '<div data-item="reset" style="margin-bottom:14px"><b>Reset to an empty world</b><div class="row" style="margin-top:6px"><button class="btn red" data-a="reset" type="button">Reset to an empty world</button></div></div>' +
       '<div data-item="transfer" style="margin-bottom:14px"><b>Hand over ownership</b><div class="row" style="margin-top:6px"><select class="inp" id="xfer">' + cands.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.name) + ' (' + esc(x.role) + ')</option>'; }).join('') + '</select><button class="btn red" data-a="transfer" type="button">Make them World Owner</button></div></div>' +
@@ -1134,7 +1134,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'unbantype') return act({ a: 'unbantype', type: ty });
     if (a === 'deltype') { if (!sure(b, 'Really remove?')) return; return act({ a: 'deltype', type: ty }); }
     if (a === 'delitem') return act({ a: 'delitem', id: +b.getAttribute('data-id') });
-    if (a === 'export') { api({ action: 'act', id: S.sel, p: { a: 'export' } }).then(function (j) { var f = document.createElement('a'); f.href = URL.createObjectURL(new Blob([j.world], { type: 'application/json' })); f.download = (j.name || 'world').replace(/[^\w.-]+/g, '_') + '.json'; document.body.appendChild(f); f.click(); setTimeout(function () { URL.revokeObjectURL(f.href); f.remove(); }, 500); toast('World file downloaded', true); }).catch(function (er) { toast(er.message, false); }); return; }
+    if (a === 'export') { api({ action: 'act', id: S.sel, p: { a: 'export' } }).then(function (j) { var f = document.createElement('a'); f.href = URL.createObjectURL(new Blob([j.world], { type: 'application/json' })); f.download = (j.name || 'world').replace(/[^\w.-]+/g, '_') + '.json'; document.body.appendChild(f); f.click(); setTimeout(function () { URL.revokeObjectURL(f.href); f.remove(); }, 500); toast(S.ok ? 'World file downloaded, with its scripts' : 'World file downloaded without scripts (enter the server owner key to include them)', true); }).catch(function (er) { toast(er.message, false); }); return; }
     if (a === 'reset') { if (!sure(b, 'Really reset?')) return; return act({ a: 'reset', confirm: true }); }
     if (a === 'wipe') { if (!sure(b, 'Really remove all?')) return; return act({ a: 'wipe' }); }
     if (a === 'transfer') { var x = $('xfer'); if (!x || !x.value) { toast('Choose a player first', false); return; } if (!sure(b, 'Really hand over?')) return; return act({ a: 'transfer', k: x.value }); }
@@ -1148,7 +1148,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
         doImport(fl, wid).then(function () { toast(ZIP.msg, true); $('impfile').value = ''; return loadWorld().then(loadList); }).catch(function (err) { zipSay('Stopped: ' + err.message); toast(err.message, false); }).then(function () { ZIP.busy = false; b.disabled = false; });
         return;
       }
-      if (fl.size > 3000000) { toast('That file is too big (3 MB at most)', false); return; }
+      if (fl.size > 8000000) { toast('That file is too big (8 MB at most)', false); return; }
       if (!sure(b, 'Really replace?')) return; var rd = new FileReader(); rd.onload = function () { act({ a: 'import', world: String(rd.result), confirm: true }); }; rd.readAsText(fl); return;
     }
     if (a === 'recovery') {
