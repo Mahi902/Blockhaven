@@ -556,21 +556,27 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     return tFilters(d) + '<div class="row" style="margin:10px 0 8px"><span class="mut">Right now: ' + (now.length ? now.map(function (x) { return '<b>' + esc(x.name) + '</b> ' + esc(x.emote) + (x.emoteWith ? ' with ' + esc(x.emoteWith) : ''); }).join(', ') : 'nobody is doing an emote') + '</span><button class="btn sm red" data-a="clearchat" type="button" style="margin-left:auto">Clear chat history</button></div>' +
       '<div class="chat">' + (rows.length ? rows.map(function (r) { return r.h; }).join('') : '<div class="mut">No chat yet. The last 150 messages and 100 emotes are kept.</div>') + '</div>';
   }
+  // all four logs share one look: the same heading, note, empty text, time format and table
+  function logHead(title, last) { return '<h3>' + title + ' <span class="mut" style="font-weight:400;font-size:13px">newest first, last ' + last + '</span></h3>'; }
+  function logTime(t) { return '<td class="mut">' + esc(new Date(t).toLocaleString()) + '</td>'; }
+  function logTable(cols, list, row) {
+    if (!list.length) return '<div class="mut">Nothing yet.</div>';
+    return '<table><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + list.map(function (l) { return '<tr>' + logTime(l.t) + row(l) + '</tr>'; }).join('') + '</table>';
+  }
   function tLogs(d) {
-    return '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:280px"><h3 style="margin-top:0">Moderation log</h3><div class="panel scroll">' + (d.log.length ? d.log.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.by) + '</b> ' + esc(l.a) + (l.to ? ' <b>' + esc(l.to) + '</b>' : '') + (l.why ? ' <span class="mut">(' + esc(l.why) + ')</span>' : '') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div>' +
-      '<div style="flex:1;min-width:280px"><h3 style="margin-top:0">Joins and leaves <span class="mut" style="font-weight:400;font-size:13px">last 100</span></h3><div class="panel scroll">' + (d.activity.length ? d.activity.map(function (l) { return '<div><time class="mut">' + clock(l.t) + '</time> <b>' + esc(l.name) + '</b> ' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</div>'; }).join('') : '<div class="mut">Nothing yet.</div>') + '</div></div></div>' +
-      '<h3>API logs <span class="mut" style="font-weight:400;font-size:13px">newest first, last 200</span></h3><div class="panel scroll" id="apilogs">' + tApiLogs() + '</div>' +
-      '<h3>Script logs <span class="mut" style="font-weight:400;font-size:13px">newest first, last 300</span></h3><div class="panel scroll" id="scriptlogs">' + tScriptLogs() + '</div>';
+    var mod = logTable(['Time', 'By', 'Action', 'Details'], d.log, function (l) { return '<td><b>' + esc(l.by) + '</b></td><td>' + esc(l.a) + (l.to ? ' <b>' + esc(l.to) + '</b>' : '') + '</td><td>' + esc(l.why) + '</td>'; });
+    var act = logTable(['Time', 'Player', 'Event'], d.activity, function (l) { return '<td><b>' + esc(l.name) + '</b></td><td>' + (l.e === 'join' ? '<span style="color:#4ade80">joined</span>' : '<span class="mut">left</span>') + '</td>'; });
+    return '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:280px">' + logHead('Moderation log', 40) + '<div class="panel scroll">' + mod + '</div></div>' +
+      '<div style="flex:1;min-width:280px">' + logHead('Joins and leaves', 100) + '<div class="panel scroll">' + act + '</div></div></div>' +
+      logHead('API logs', 200) + '<div class="panel scroll" id="apilogs">' + tApiLogs() + '</div>' +
+      logHead('Script logs', 300) + '<div class="panel scroll" id="scriptlogs">' + tScriptLogs() + '</div>';
   }
   var SL = { world: null, list: null, busy: false };
   function tScriptLogs() {
     if (SL.world !== S.sel) SL = { world: S.sel, list: null, busy: false };
     if (!SL.busy) loadScriptLogs();
     if (!SL.list) return '<div class="mut">Loading...</div>';
-    if (!SL.list.length) return '<div class="mut">No script calls yet.</div>';
-    return '<table><tr><th>Time</th><th>Script</th><th>Player</th><th>How</th><th>Details</th></tr>' + SL.list.map(function (l) {
-      return '<tr><td class="mut">' + esc(new Date(l.t).toLocaleString()) + '</td><td><b>' + esc(l.script) + '</b></td><td>' + esc(l.who) + '</td><td>' + esc(l.how) + '</td><td>' + esc(l.note) + '</td></tr>';
-    }).join('') + '</table>';
+    return logTable(['Time', 'Script', 'Player', 'How', 'Details'], SL.list, function (l) { return '<td><b>' + esc(l.script) + '</b></td><td>' + esc(l.who) + '</td><td>' + esc(l.how) + '</td><td>' + esc(l.note) + '</td>'; });
   }
   function loadScriptLogs() {
     var st = SL; st.busy = true;
@@ -586,10 +592,7 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (AL.world !== S.sel) AL = { world: S.sel, list: null, busy: false };
     if (!AL.busy) loadApiLogs();
     if (!AL.list) return '<div class="mut">Loading...</div>';
-    if (!AL.list.length) return '<div class="mut">No API calls yet.</div>';
-    return '<table><tr><th>Time</th><th>Key</th><th>Request</th><th>Result</th></tr>' + AL.list.map(function (l) {
-      return '<tr><td class="mut">' + esc(new Date(l.t).toLocaleString()) + '</td><td><b>' + esc(l.name) + '</b></td><td><code>' + esc(l.method + ' ' + l.path) + '</code>' + (l.action ? ' ' + esc(l.action) : '') + '</td><td>' + (l.status < 400 ? '<span style="color:#4ade80">' : '<span style="color:#f87171">') + esc(l.status) + '</span></td></tr>';
-    }).join('') + '</table>';
+    return logTable(['Time', 'Key', 'Request', 'Result'], AL.list, function (l) { return '<td><b>' + esc(l.name) + '</b></td><td><code>' + esc(l.method + ' ' + l.path) + '</code>' + (l.action ? ' ' + esc(l.action) : '') + '</td><td>' + (l.status < 400 ? '<span style="color:#4ade80">' : '<span style="color:#f87171">') + esc(l.status) + '</span></td>'; });
   }
   function loadApiLogs() {
     var st = AL; st.busy = true;
