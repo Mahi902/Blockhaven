@@ -14,7 +14,7 @@
 // World API keys: each key belongs to ONE world and carries read and/or write rights per area. Docs: docs/API.md
 import { json, fail, cleanText, sha256hex, randomId } from './util.js';
 import { exportFiles, replaceFiles } from './apifile.js';
-import { PLUGIN_MAX, PLUGIN_BYTES, cleanKind, importWorld } from './scripts.js';
+import { PLUGIN_MAX, PLUGIN_BYTES, cleanKind, importWorld, SCRIPT_KINDS } from './scripts.js';
 
 export const AREAS = {
   info: 'Name, description, size, player limit, spawn, welcome messages',
@@ -28,6 +28,7 @@ export const AREAS = {
   music: 'Background music',
   images: 'World icon and screenshots',
   plugins: 'Scripts and plugins',
+  scriptlog: 'Script call history',
   danger: 'Wipe, reset, import, resize, transfer ownership',
   file: 'The full world file: download or replace everything, including player key hashes, contact messages and the owner',
 };
@@ -43,7 +44,7 @@ export const ACTIONS = {
   cfsave: ['customize', 'type?, def, items, active?'], cfdel: ['customize', 'type'], texmode: ['customize', 'type, on'], texset: ['customize', 'type, items [{color, svg}]'], texdel: ['customize', 'type, color'], texclear: ['customize', 'type'],
   music: ['music', 'data (base64 mp3), name?'], musicdel: ['music', ''], musicvol: ['music', 'v (0.1 to 0.4)'],
   icon_set: ['images', 'img (data: URL, webp or png)'], icon_delete: ['images', ''], shot_add: ['images', 'img (data: URL)'], shot_delete: ['images', 'u'],
-  plugin_add: ['plugins', 'name, code, version?, desc?, kind?'], plugin_toggle: ['plugins', 'id, on'], plugin_delete: ['plugins', 'id'],
+  plugin_add: ['plugins', 'name, code, version?, desc?, kind? (script|call|active|plugin), opts? {manual, auto, every, cooldown}'], plugin_edit: ['plugins', 'id, and any of name, code, version, desc, kind, opts, on'], scriptlog_clear: ['scriptlog', ''], plugin_toggle: ['plugins', 'id, on'], plugin_delete: ['plugins', 'id'],
   wipe: ['danger', ''], reset: ['danger', 'confirm: true'], import: ['danger', 'world, confirm: true'], resize: ['danger', 'w, h'], transfer: ['danger', 'k'],
 };
 export const MAX_KEYS = 50, KEY_PREFIX = 'bhk_';
@@ -91,8 +92,13 @@ function guide(host) {
     areas: AREAS, actions: Object.fromEntries(Object.entries(ACTIONS).map(([a, [area, params]]) => [a, { needs: area + ' write', params }])), docs: 'https://github.com/Mahi902/Blockhaven/blob/main/docs/API.md' };
 }
 
-async function readArea(area, id, R, stub) {
-  if (area === 'plugins') return R.pluginList(id);
+async function readArea(area, id, R, stub, withCode) {
+  if (area === 'plugins') {
+    const list = await R.pluginList(id);
+    if (withCode) for (const p of list) p.code = await R.pluginCode(id, p.id);
+    return list;
+  }
+  if (area === 'scriptlog') return stub.scriptHistory();
   if (area === 'images') {
     const shots = []; let l = []; try { l = JSON.parse((await R.getKv('shots:' + id)) || '[]'); } catch (e) { l = []; }
     for (const u of l) shots.push({ u, url: '/api/shot?s=' + id + '&u=' + u });
@@ -115,13 +121,29 @@ async function write(a, body, id, R, stub, by, scriptsOk) {
     const u = String(body.u || ''); if (!l.includes(u)) return no('No such screenshot');
     await R.setKv('shots:' + id, JSON.stringify(l.filter(v => v !== u))); await R.setKv('shot:' + id + ':' + u, ''); return ok('Screenshot deleted');
   }
-  if (a === 'plugin_add') {
-    const name = cleanText(body.name, 40), code = typeof body.code === 'string' ? body.code : '';
+  if (a === 'plugin_add' || a === 'plugin_edit') {
+    let old = null;
+    if (a === 'plugin_edit') { old = (await R.pluginList(id)).find(x => x.id === body.id); if (!old) return no('No such plugin'); old.code = await R.pluginCode(id, old.id); }
+    const has = k => body[k] !== undefined, pick = k => (has(k) || !old ? body[k] : old[k]);
+    const name = cleanText(pick('name'), 40), code = typeof pick('code') === 'string' ? pick('code') : '';
     if (name.length < 2 || !code.trim() || new TextEncoder().encode(code).length > PLUGIN_BYTES) return no('A plugin needs a name and code (200 KB at most)');
-    const r = await R.pluginPut(id, { id: randomId(), name, code, version: cleanText(body.version, 20, '1.0'), desc: cleanText(body.desc, 140), kind: cleanKind(body.kind) }, PLUGIN_MAX);
-    if (r.ok) await stub.scriptsChanged();
-    return r.ok ? ok(name + ' saved') : no('This world already has ' + PLUGIN_MAX + ' plugins');
+    const kind = old && !has('kind') ? old.kind : cleanKind(body.kind);
+    if (has('kind') && !SCRIPT_KINDS.includes(body.kind)) return no('kind must be ' + SCRIPT_KINDS.join(', '));
+    const opts = has('opts') ? { ...(old ? old.opts : {}), ...(body.opts || {}) } : old ? old.opts : null;
+    const p = { name, code, kind, opts, version: cleanText(pick('version'), 20, '1.0'), desc: cleanText(pick('desc'), 140) };
+    if (old) {
+      if ((await R.pluginList(id)).some(x => x.name === name && x.id !== old.id)) return no('Another plugin already has that name');
+      const on = has('on') ? body.on === true : old.on, before = await R.pluginStamp(id);
+      await R.pluginEdit(id, { ...p, id: old.id, on });
+      if ((await R.pluginStamp(id)) !== before) await stub.scriptsChanged();   // players are only sent out when what runs changed
+      return { ok: true, msg: name + ' saved', id: old.id };
+    }
+    const r = await R.pluginPut(id, { ...p, id: randomId() }, PLUGIN_MAX);
+    if (!r.ok) return no('This world already has ' + PLUGIN_MAX + ' plugins');
+    await stub.scriptsChanged();
+    return { ok: true, msg: name + ' saved', id: (await R.pluginList(id)).find(x => x.name === name).id };
   }
+  if (a === 'scriptlog_clear') { await stub.clearScriptHistory(); return ok('Script call history cleared'); }
   if (a === 'plugin_toggle' || a === 'plugin_delete') {
     const p = (await R.pluginList(id)).find(x => x.id === body.id); if (!p) return no('No such plugin');
     if (a === 'plugin_toggle') await R.pluginOn(id, p.id, body.on === true); else await R.pluginDel(id, p.id);
@@ -177,7 +199,7 @@ async function handle(request, env, url, path, R, serverOn, note, zipStep, seen)
     if (m[1]) {
       if (!Object.prototype.hasOwnProperty.call(AREAS, m[1]) || WRITE_ONLY.includes(m[1])) return fail('gone', 'No such area', 404);
       if (!can(k, m[1], 'r')) return fail('forbidden', 'This key cannot read ' + m[1], 403);
-      return answer({ world: id, [m[1]]: await readArea(m[1], id, R, stub) });
+      return answer({ world: id, [m[1]]: await readArea(m[1], id, R, stub, true) });
     }
     const out = { world: id };
     for (const area of Object.keys(AREAS)) if (area !== 'file' && can(k, area, 'r')) out[area] = await readArea(area, id, R, stub);

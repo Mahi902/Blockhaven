@@ -49,8 +49,19 @@ A write action needs **write** on its area. `k` is a player's id, from `GET /api
 | `customize` | `cfsave` (type, def, items, active), `cfdel` (type), `texmode` (type, on), `texset` (type, items), `texdel` (type, color), `texclear` (type) |
 | `music` | `music` (data: base64 mp3, name), `musicdel`, `musicvol` (v: 0.1 to 0.4) |
 | `images` | `icon_set` (img), `icon_delete`, `shot_add` (img), `shot_delete` (u). `img` is a `data:image/...;base64,` URL |
-| `plugins` | `plugin_add` (name, code, version, desc, kind), `plugin_toggle` (id, on), `plugin_delete` (id). See [PLUGINS.md](PLUGINS.md) |
+| `plugins` | `plugin_add` (name, code, version, desc, kind, opts), `plugin_edit` (id, then any of name, code, version, desc, kind, opts, on), `plugin_toggle` (id, on), `plugin_delete` (id). See [PLUGINS.md](PLUGINS.md) |
+| `scriptlog` | `scriptlog_clear` |
 | `danger` | Write only: `wipe`, `reset` (confirm:true), `import` (world, confirm:true), `resize` (w, h), `transfer` (k) |
+
+## Scripts
+
+`GET /api/v1/world/plugins` lists every script with its `id`, `kind` (`script` = Game, `call` = On call, `active` = Active, `plugin`), on/off state, `opts` and `code`. `GET /api/v1/world/scriptlog` gives the last 300 calls, newest first.
+
+```json
+{ "action": "plugin_edit", "id": "abc123", "opts": { "manual": true, "auto": "timer", "every": 60, "cooldown": 10 } }
+```
+
+`auto` is `""`, `join`, `playerjoin`, `chat` or `timer`. Changing what runs sends players out so they can allow it again. A key made before `scriptlog` existed does not have that right; make a new key.
 
 ## Building
 

@@ -55,6 +55,15 @@ try {
   ok((await admin({ action: 'act', id: w.id, p: { a: 'import', world: jf, confirm: true } })).j.scripts === 3 && kept((await admin({ action: 'plist', room: w.id })).j.plugins) === before, '.json world import restores them');
   const made = (await admin({ action: 'create', createKey: 'c', name: 'Copy', world: jf })).j;
   ok(kept((await admin({ action: 'plist', room: made.id })).j.plugins) === before, 'a world created from a .json file gets its scripts');
+  const sk = { authorization: 'Bearer ' + await make({ plugins: 'rw', scriptlog: 'rw' }) }, post = b => call('/api/v1/world', b, sk), read = async () => (await call('/api/v1/world/plugins', null, sk)).j.plugins;
+  for (const kind of ['script', 'call', 'active']) {
+    const id = (await post({ action: 'plugin_add', name: 'Api ' + kind, code: '// a', kind })).j.id;
+    ok((await post({ action: 'plugin_edit', id, code: '// b', opts: { cooldown: 9 } })).j.ok, 'the API edits a ' + kind + ' script');
+    const got = (await read()).find(p => p.id === id);
+    ok(got.code === '// b' && got.kind === kind && got.opts.cooldown === 9, 'the API reads it back');
+    ok((await post({ action: 'plugin_delete', id })).j.ok && !(await read()).some(p => p.id === id), 'the API deletes it');
+  }
+  ok(Array.isArray((await call('/api/v1/world/scriptlog', null, sk)).j.scriptlog) && (await post({ action: 'scriptlog_clear' })).j.ok, 'the API reads and clears the script log');
   const slow = { 'x-api-key': await make({ info: 'r' }, { rpm: 1 }) };
   ok((await call('/api/v1/me', null, slow)).s === 200 && (await call('/api/v1/me', null, slow)).s === 429, 'requests per minute are limited');
   const short = { authorization: 'Bearer ' + await make({ info: 'r' }, { expires: Date.now() + 1500 }) };

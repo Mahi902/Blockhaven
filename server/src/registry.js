@@ -195,6 +195,8 @@ export class Registry extends DurableObject {
     this.sql.exec('INSERT OR REPLACE INTO wplugins (room, id, name, ver, descr, kind, on1, t, code, opts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', room, old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : p.on === false ? 0 : 1, old ? old.t : Date.now(), p.code, p.opts ? JSON.stringify(cleanOpts(p.opts, p.kind)) : old ? old.opts : null);
     return { ok: true, updated: !!old };
   }
+  pluginEdit(room, p) { this.sql.exec('UPDATE wplugins SET name=?, ver=?, descr=?, kind=?, code=?, opts=?, on1=? WHERE room=? AND id=?', p.name, p.version, p.desc, p.kind, p.code, JSON.stringify(cleanOpts(p.opts, p.kind)), p.on ? 1 : 0, room, p.id); }
+  pluginCode(room, id) { const r = this.one('SELECT code FROM wplugins WHERE room=? AND id=?', room, id); return r ? r.code : ''; }
   pluginOn(room, id, on) { this.sql.exec('UPDATE wplugins SET on1=? WHERE room=? AND id=?', on ? 1 : 0, room, id); }
   pluginOpts(room, id, o) { const r = this.one('SELECT kind FROM wplugins WHERE room=? AND id=?', room, id); if (r) this.sql.exec('UPDATE wplugins SET opts=? WHERE room=? AND id=?', JSON.stringify(cleanOpts(o, r.kind)), room, id); }
   pluginDel(room, id) { this.sql.exec('DELETE FROM wplugins WHERE room=? AND id=?', room, id); }
