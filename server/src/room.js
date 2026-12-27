@@ -99,6 +99,7 @@ export class Room extends DurableObject {
     const q = s => this.sql.exec(s);
     q('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
     q('CREATE TABLE IF NOT EXISTS ent (k TEXT NOT NULL, id INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, id))');
+    q('CREATE TABLE IF NOT EXISTS scalls (n INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, script TEXT, who TEXT, how TEXT, note TEXT)');
     q('CREATE TABLE IF NOT EXISTS flr (c TEXT PRIMARY KEY, v TEXT NOT NULL)');
     q('CREATE TABLE IF NOT EXISTS members (kh TEXT PRIMARY KEY, name TEXT, role TEXT, seen INTEGER, first INTEGER, muted INTEGER DEFAULT 0, wl INTEGER DEFAULT 0, pend INTEGER DEFAULT 0)');
     q('CREATE TABLE IF NOT EXISTS music (n INTEGER PRIMARY KEY, b BLOB NOT NULL)');
@@ -587,6 +588,17 @@ export class Room extends DurableObject {
     if (!this.meta) return null;
     return { t: Date.now(), players: this.online().map(o => ({ k: o.kid, name: o.name, role: o.role, x: o.x / TILE, y: o.y / TILE, dir: o.dir, mv: !!o.mv, np: !!o.np, muted: !!o.muted, emote: o.emote ? o.emote.id : null, emoteWith: o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null })) };
   }
+  // the history is what players' devices report; the script name is checked against the world's own list
+  async onScriptCall(s, m) {
+    if (!s.bk.script.take()) return;
+    const p = (await this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).pluginList(this.meta.id)).find(x => x.id === m.id && x.on);
+    if (!p) return;
+    const how = ['button', 'command', 'join', 'playerjoin', 'chat', 'timer', 'script', 'start', 'stop', 'error'].includes(m.how) ? m.how : 'script';
+    this.sql.exec('INSERT INTO scalls (t, script, who, how, note) VALUES (?, ?, ?, ?, ?)', Date.now(), p.name, s.name, how, cleanText(m.note, 120, ''));
+    this.sql.exec('DELETE FROM scalls WHERE n <= (SELECT MAX(n) FROM scalls) - 1000');
+  }
+  scriptHistory() { return [...this.sql.exec('SELECT t, script, who, how, note FROM scalls ORDER BY n DESC LIMIT 300')]; }
+  clearScriptHistory() { this.sql.exec('DELETE FROM scalls'); }
   async scriptsChanged() {   // what players allowed is no longer what the world runs: send them out so they are asked again
     for (const o of this.online()) { this.send(o.ws, { t: 'closed', why: 'The scripts of this world changed. Join again to review them.' }); const w = o.ws; this.drop(w); setTimeout(() => { try { w.close(4010, 'scripts'); } catch (e) { /* gone */ } }, 80); }
   }
@@ -694,7 +706,7 @@ export class Room extends DurableObject {
     this.schedule();
     return new Response(null, { status: 101, webSocket: client });
   }
-  fresh(ws) { return { ws, state: 'new', t: Date.now(), last: Date.now(), bk: { pos: new Bucket(30, 40), ops: new Bucket(150, 1500), chat: new Bucket(0.6, 5), adm: new Bucket(5, 40), prof: new Bucket(0.5, 3), ids: new Bucket(0.5, 3), misc: new Bucket(10, 30), duo: new Bucket(8, 16) } }; }
+  fresh(ws) { return { ws, state: 'new', t: Date.now(), last: Date.now(), bk: { pos: new Bucket(30, 40), ops: new Bucket(150, 1500), chat: new Bucket(0.6, 5), adm: new Bucket(5, 40), prof: new Bucket(0.5, 3), ids: new Bucket(0.5, 3), misc: new Bucket(10, 30), duo: new Bucket(8, 16), script: new Bucket(1, 20) } }; }
   adoptAll() {      // after the object slept: rebuild the sessions from what each socket remembered
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(), s = this.fresh(ws);
@@ -808,6 +820,7 @@ export class Room extends DurableObject {
   onMsg(ws, s, m) {
     const rank = rankOf(s.role);
     switch (m.t) {
+      case 'scall': return this.onScriptCall(s, m);
       case 'pos': return this.onPos(s, m);
       case 'chat': return this.onChat(ws, s, m);
       case 'ops': return this.onOps(ws, s, m);

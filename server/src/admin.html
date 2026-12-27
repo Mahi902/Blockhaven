@@ -1141,7 +1141,9 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
     if (a === 'import') {
       var fl = $('impfile') && $('impfile').files[0]; if (!fl) { toast('Choose a world file first', false); return; }
       if (/\.zip$/i.test(fl.name)) {
-        if (ZIP.busy) return toast('Still working on the last one', false); if (!sure(b, 'Really replace?')) return;
+        if (a === 'phist' || a === 'phclear') { if (a === 'phclear' && !sure(b, 'Really clear?')) return; var hw = PL.room; api({ action: a, room: hw }).then(function (j) { if (PL.room === hw) { PL.hist = j.history; drawPlugins(); } }).catch(fail); return; }
+    if (a === 'popt') { var ow = PL.room, o = {}; Array.prototype.forEach.call(b.closest('[data-opts]').querySelectorAll('[data-o]'), function (el) { o[el.getAttribute('data-o')] = el.type === 'checkbox' ? el.checked : el.value; }); api({ action: 'popt', room: ow, id: b.getAttribute('data-id'), opts: o }).then(function (j) { if (PL.room === ow) { PL.list = j.plugins; drawPlugins(); } toast(j.msg, true); }).catch(fail); return; }
+    if (ZIP.busy) return toast('Still working on the last one', false); if (!sure(b, 'Really replace?')) return;
         var wid = S.sel; ZIP.busy = true; ZIP.id = wid; b.disabled = true;
         doImport(fl, wid).then(function () { toast(ZIP.msg, true); $('impfile').value = ''; return loadWorld().then(loadList); }).catch(function (err) { zipSay('Stopped: ' + err.message); toast(err.message, false); }).then(function () { ZIP.busy = false; b.disabled = false; });
         return;
@@ -1400,13 +1402,25 @@ mark{background:#fde047;color:#0f172a;border-radius:3px;padding:0 2px}code{color
   function drawExtras() { var el = $('xtra'); if (el) el.innerHTML = tExtras(); }
   // scripts and plugins belong to one world (drawn inside that world's unlocked Owner area)
   function tPlugins() {
-    if (PL.room !== S.sel) { PL.room = S.sel; PL.list = null; loadPlugins(); }
+    if (PL.room !== S.sel) { PL.room = S.sel; PL.list = null; PL.hist = null; loadPlugins(); }
     var rows = !PL.list ? '<div class="mut">Loading...</div>' : !PL.list.length ? '<div class="mut">Nothing uploaded yet. Choose a .js script or a .zip plugin above.</div>' :
-      '<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Type</th><th>Size</th><th></th></tr>' + PL.list.map(function (p) {
-        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.desc ? '<div class="mut">' + esc(p.desc) + '</div>' : '') + '</td><td>' + esc(p.version) + '</td><td>' + esc({ script: 'Game', plugin: 'Plugin', call: 'On call', active: 'Active' }[p.kind] || p.kind) + '</td><td>' + Math.ceil(p.size / 1024) + ' KB</td><td><button class="btn sm ' + (p.on ? 'blue' : '') + '" data-x="pon" data-id="' + esc(p.id) + '" data-on="' + (p.on ? 0 : 1) + '" type="button">' + (p.on ? 'Turn off' : 'Turn on') + '</button> <button class="btn sm red" data-x="pdel" data-id="' + esc(p.id) + '" type="button">Delete</button></td></tr>';
+      '<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Type</th><th>Called by</th><th>Size</th><th></th></tr>' + PL.list.map(function (p) {
+        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.desc ? '<div class="mut">' + esc(p.desc) + '</div>' : '') + '</td><td>' + esc(p.version) + '</td><td>' + esc({ script: 'Game', plugin: 'Plugin', call: 'On call', active: 'Active' }[p.kind] || p.kind) + '</td><td>' + optsUi(p) + '</td><td>' + Math.ceil(p.size / 1024) + ' KB</td><td><button class="btn sm ' + (p.on ? 'blue' : '') + '" data-x="pon" data-id="' + esc(p.id) + '" data-on="' + (p.on ? 0 : 1) + '" type="button">' + (p.on ? 'Turn off' : 'Turn on') + '</button> <button class="btn sm red" data-x="pdel" data-id="' + esc(p.id) + '" type="button">Delete</button></td></tr>';
       }).join('') + '</table></div>';
     return '<h3>Scripts and plugins</h3><div class="panel tintbox"><div class="mut" style="margin-bottom:10px">JavaScript that runs for every player in <b>' + esc(S.d.info.name) + '</b> only, on their own device after they allow it. <b>Game</b> scripts show messages and add chat commands, offline. <b>On call</b> scripts run when a player calls them, <b>Active</b> scripts run the whole time: both have internet, their own UI and control of input, movement and styling. None can read player keys, and all are removed on leaving. Upload a <b>.js</b> file, or a <b>.zip</b> with a plugin.json inside. Uploading the same name again updates it. Guide: <a href="https://github.com/Mahi902/Blockhaven/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener">how to write one</a>.</div>' +
-      '<div class="row" style="margin-bottom:10px"><input type="file" id="plfile" accept=".js,.zip"><select class="inp" id="plkind" aria-label="Script type"><option value="script">Game script</option><option value="call">On call script</option><option value="active">Active script</option></select><button class="btn gold" data-x="padd" type="button">Upload</button></div>' + rows + '</div>';
+      '<div class="row" style="margin-bottom:10px"><input type="file" id="plfile" accept=".js,.zip"><select class="inp" id="plkind" aria-label="Script type"><option value="script">Game script</option><option value="call">On call script</option><option value="active">Active script</option></select><button class="btn gold" data-x="padd" type="button">Upload</button></div>' + rows + histUi() + '</div>';
+  }
+  function optsUi(p) {
+    if (p.kind !== 'call' && p.kind !== 'active') return '<span class="mut">-</span>';
+    var o = p.opts, A = [['', 'No auto call'], ['join', 'On join'], ['playerjoin', 'When someone joins'], ['chat', 'On chat'], ['timer', 'Every N seconds']];
+    var h = '<div class="pact" data-opts="' + esc(p.id) + '"><label><input type="checkbox" data-o="manual"' + (o.manual ? ' checked' : '') + '> Players can ' + (p.kind === 'call' ? 'call it' : 'turn it off and on') + '</label>';
+    if (p.kind === 'call') h += '<select class="inp" data-o="auto" aria-label="Game calls it">' + A.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === o.auto ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><label>N <input class="inp" data-o="every" type="number" min="5" max="3600" value="' + o.every + '" style="width:72px"></label><label>Cooldown (s) <input class="inp" data-o="cooldown" type="number" min="0" max="3600" value="' + o.cooldown + '" style="width:72px"></label>';
+    return h + '<button class="btn sm" data-x="popt" data-id="' + esc(p.id) + '" type="button">Save</button></div>';
+  }
+  function histUi() {
+    var l = PL.hist;
+    return '<h3>Call history</h3><div class="row" style="margin-bottom:8px"><button class="btn sm blue" data-x="phist" type="button">' + (l ? 'Refresh' : 'Show') + '</button> <button class="btn sm red" data-x="phclear" type="button">Clear</button></div>' +
+      (!l ? '' : !l.length ? '<div class="mut">No calls yet.</div>' : '<div class="scroll" style="max-height:50vh"><table><tr><th>Time</th><th>Script</th><th>Player</th><th>How</th><th>Details</th></tr>' + l.map(function (x) { return '<tr><td>' + esc(stamp(x.t)) + '</td><td>' + esc(x.script) + '</td><td>' + esc(x.who) + '</td><td>' + esc(x.how) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</table></div>');
   }
   function drawPlugins() { var el = $('wplug'); if (el) el.innerHTML = tPlugins(); }
   function loadPlugins() {

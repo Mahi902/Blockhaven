@@ -70,3 +70,11 @@ export class Bucket {
     if (this.v >= n) { this.v -= n; return true; } return false;
   }
 }
+
+/** How an on call or active script gets started. manual = players get a button and /name; auto = the game calls it itself. */
+export function cleanOpts(o, kind) {
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }
+  o = o || {};
+  const sec = (v, lo, d) => Math.max(lo, Math.min(3600, Math.round(Number(v)) || d));
+  return { manual: typeof o.manual === 'boolean' ? o.manual : kind === 'call', auto: ['join', 'playerjoin', 'chat', 'timer'].includes(o.auto) ? o.auto : '', every: sec(o.every, 5, 60), cooldown: sec(o.cooldown, 0, 0) };
+}

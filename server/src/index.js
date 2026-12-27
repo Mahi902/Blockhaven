@@ -359,7 +359,7 @@ async function adminApi(request, env, host) {
   const R = reg(env), c = await effCfg(env);
   const room = id => env.ROOM.get(env.ROOM.idFromName(id));
   if (b.action === 'srvcfg' || b.action === 'srvset' || /^gh(cfg|save|pull|backup|off)$/.test(String(b.action))) return await ownerArea(env, b, R, room, c);   // the Owner Area: server name, description, announcements, limits and the mega switch
-  if (/^(plist|padd|pon|pdel|wzx|wzi)$/.test(String(b.action))) {   // scripts, plugins and whole-world zips: the server owner only
+  if (/^(plist|padd|pon|pdel|popt|phist|phclear|wzx|wzi)$/.test(String(b.action))) {   // scripts, plugins and whole-world zips: the server owner only
     const e = await ownerCheck(env, b); if (e) return e;
     return b.action[0] === 'p' ? await pluginArea(env, b, R) : await worldZip(env, b, R, room);
   }
@@ -584,6 +584,8 @@ async function pluginArea(env, b, R) {
   if (!world) return fail('gone', 'That world does not exist', 404);
   const done = async (msg) => json({ ok: true, msg, plugins: await R.pluginList(room), max: PLUGIN_MAX });
   if (b.action === 'plist') return done('');
+  if (b.action === 'phist') return json({ ok: true, history: await room_(env, room).scriptHistory() });
+  if (b.action === 'phclear') { await room_(env, room).clearScriptHistory(); return json({ ok: true, history: [] }); }
   if (b.action === 'padd') {
     const name = cleanText(b.name, 40), code = typeof b.code === 'string' ? b.code : '';
     if (name.length < 2) return fail('name', 'The plugin needs a name (at least 2 letters)');
@@ -596,6 +598,7 @@ async function pluginArea(env, b, R) {
     return done(name + (r.updated ? ' was updated' : ' was added') + '. Players in the world were sent out and must allow it to rejoin.');
   }
   const p = (await R.pluginList(room)).find(x => x.id === b.id); if (!p) return fail('gone', 'That plugin is already gone', 404);
+  if (b.action === 'popt') { await R.pluginOpts(room, p.id, b.opts); await room_(env, room).scriptsChanged(); return done(p.name + ' was saved'); }
   if (b.action === 'pon') await R.pluginOn(room, p.id, b.on === true); else await R.pluginDel(room, p.id);
   await room_(env, room).scriptsChanged();
   const what = b.action === 'pdel' ? ' was deleted' : b.on === true ? ' is on' : ' is off';

@@ -221,6 +221,10 @@ try {
     assert.equal((await active(id))[0].name, 'Hello'); assert.equal((await active(two)).length, 0); assert.equal((await get('/api/plugins')).j.plugins.length, 0);
     assert.equal((await A({ action: 'padd', name: 'Nowhere', code: '1;' })).s, 404); ok('a plugin belongs to one world only');
     x = await A({ action: 'padd', room: id, name: 'Hello', version: '1.1', code: '1;' }); assert.equal(x.j.plugins.length, 1); assert.equal(x.j.plugins[0].version, '1.1');
+    x = await A({ action: 'padd', room: id, name: 'Caller', kind: 'call', code: '1;' }); const cp = x.j.plugins.find(p => p.name === 'Caller'); assert.equal(cp.opts.manual, true);
+    x = await A({ action: 'popt', room: id, id: cp.id, opts: { manual: false, auto: 'timer', every: 1, cooldown: 9 } }); assert.deepEqual(x.j.plugins.find(p => p.id === cp.id).opts, { manual: false, auto: 'timer', every: 5, cooldown: 9 });
+    x = await A({ action: 'phist', room: id }); assert.equal(x.s, 200, JSON.stringify(x.j)); assert.deepEqual(x.j.history, []);
+    await A({ action: 'pdel', room: id, id: cp.id }); ok('call settings save and the history can be read');
     assert.equal((await A({ action: 'pdel', room: two, id: pid })).s, 404);
     await A({ action: 'pon', room: id, id: pid, on: false }); assert.equal((await active(id)).length, 0);
     assert.equal((await A({ action: 'padd', room: id, name: 'Big', code: 'x'.repeat(200001) })).s, 400);

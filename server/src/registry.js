@@ -13,7 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // The registry is a small index of every world on this server (id, name, players...). The worlds themselves live in their own Room objects;
 // this only answers "which worlds exist and which are public", so the server browser is one cheap lookup.
-import { sha256hex } from './util.js';
+import { sha256hex, cleanOpts } from './util.js';
 import { DurableObject } from 'cloudflare:workers';
 const BUCKET = 5 * 60 * 1000;
 
@@ -40,7 +40,8 @@ export class Registry extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, name TEXT, ver TEXT, descr TEXT, kind TEXT, on1 INTEGER, t INTEGER, code TEXT)');
     // each world now has its own list. Server-wide ones from before are copied into every world that exists, once.
     this.sql.exec('CREATE TABLE IF NOT EXISTS wplugins (room TEXT, id TEXT, name TEXT, ver TEXT, descr TEXT, kind TEXT, on1 INTEGER, t INTEGER, code TEXT, PRIMARY KEY (room, id))');
-    this.sql.exec('INSERT OR IGNORE INTO wplugins SELECT r.id, p.id, p.name, p.ver, p.descr, p.kind, p.on1, p.t, p.code FROM rooms r, plugins p');
+    try { this.sql.exec('ALTER TABLE wplugins ADD COLUMN opts TEXT'); } catch (e) { /* already there */ }
+    this.sql.exec('INSERT OR IGNORE INTO wplugins (room, id, name, ver, descr, kind, on1, t, code) SELECT r.id, p.id, p.name, p.ver, p.descr, p.kind, p.on1, p.t, p.code FROM rooms r, plugins p');
     this.sql.exec('DELETE FROM plugins');
     this.sql.exec('INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)', 'since', String(Date.now()));
   }
@@ -184,24 +185,25 @@ export class Registry extends DurableObject {
     this.sql.exec('INSERT INTO climit (iph, day, n) VALUES (?, ?, 1) ON CONFLICT (iph, day) DO UPDATE SET n = n + 1', iph, day); return true;
   }
   // ---------- scripts and plugins, per world ----------
-  pluginList(room) { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, length(code) AS size FROM wplugins WHERE room=? ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size })); }
-  pluginActive(room) { return [...this.sql.exec('SELECT id, name, ver, kind, code FROM wplugins WHERE room=? AND on1=1 ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, kind: r.kind, code: r.code })); }
-  async pluginStamp(room) { const l = this.pluginActive(room); return l.length ? await sha256hex(JSON.stringify(l.map(p => [p.id, p.kind, p.name, p.code]))) : ''; }
+  pluginList(room) { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, opts, length(code) AS size FROM wplugins WHERE room=? ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size, opts: cleanOpts(r.opts, r.kind) })); }
+  pluginActive(room) { return [...this.sql.exec('SELECT id, name, ver, kind, opts, code FROM wplugins WHERE room=? AND on1=1 ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, kind: r.kind, opts: cleanOpts(r.opts, r.kind), code: r.code })); }
+  async pluginStamp(room) { const l = this.pluginActive(room); return l.length ? await sha256hex(JSON.stringify(l.map(p => [p.id, p.kind, p.name, p.code, p.opts]))) : ''; }
   /** Adds a plugin to a world, or replaces the one there with the same name (an update keeps its on/off state). */
   pluginPut(room, p, max) {
-    const old = this.one('SELECT id, on1, t FROM wplugins WHERE room=? AND name=?', room, p.name);
+    const old = this.one('SELECT id, on1, t, opts FROM wplugins WHERE room=? AND name=?', room, p.name);
     if (!old && this.one('SELECT COUNT(*) AS n FROM wplugins WHERE room=?', room).n >= max) return { ok: false };
-    this.sql.exec('INSERT OR REPLACE INTO wplugins (room, id, name, ver, descr, kind, on1, t, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', room, old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : p.on === false ? 0 : 1, old ? old.t : Date.now(), p.code);
+    this.sql.exec('INSERT OR REPLACE INTO wplugins (room, id, name, ver, descr, kind, on1, t, code, opts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', room, old ? old.id : p.id, p.name, p.version, p.desc, p.kind, old ? old.on1 : p.on === false ? 0 : 1, old ? old.t : Date.now(), p.code, p.opts ? JSON.stringify(cleanOpts(p.opts, p.kind)) : old ? old.opts : null);
     return { ok: true, updated: !!old };
   }
   pluginOn(room, id, on) { this.sql.exec('UPDATE wplugins SET on1=? WHERE room=? AND id=?', on ? 1 : 0, room, id); }
+  pluginOpts(room, id, o) { const r = this.one('SELECT kind FROM wplugins WHERE room=? AND id=?', room, id); if (r) this.sql.exec('UPDATE wplugins SET opts=? WHERE room=? AND id=?', JSON.stringify(cleanOpts(o, r.kind)), room, id); }
   pluginDel(room, id) { this.sql.exec('DELETE FROM wplugins WHERE room=? AND id=?', room, id); }
   // ---------- world export / import: what the registry knows about one world ----------
   worldExtras(id) {
     const icon = this.getKv('icon:' + id) || '', shots = [];
     let uids = []; try { uids = JSON.parse(this.getKv('shots:' + id) || '[]'); } catch (e) { uids = []; }
     for (const u of uids) { const d = this.getKv('shot:' + id + ':' + u); if (d) shots.push(d); }
-    return { icon, shots, plugins: [...this.sql.exec('SELECT name, ver AS version, descr AS desc, kind, on1 AS "on", code FROM wplugins WHERE room=? ORDER BY t, id', id)].map(p => ({ ...p, on: !!p.on })), contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
+    return { icon, shots, plugins: [...this.sql.exec('SELECT name, ver AS version, descr AS desc, kind, on1 AS "on", opts, code FROM wplugins WHERE room=? ORDER BY t, id', id)].map(p => ({ ...p, on: !!p.on })), contacts: [...this.sql.exec('SELECT t, name, email, phone, ver, msg, th, reply, rt, rby FROM contacts WHERE dest=? ORDER BY id', id)] };
   }
   setWorldExtras(id, x) {
     if (x.plugins) { this.sql.exec('DELETE FROM wplugins WHERE room=?', id); for (const p of x.plugins) this.pluginPut(id, p, x.plugins.length); }   // a zip from before worlds had their own scripts leaves them alone
