@@ -251,6 +251,7 @@ function onMsg(m) {
     case 'kick': C.fatal = m.why || 'You were removed from this world'; if (m.noretry) C.fatal = m.why; return;
     case 'ban': C.fatal = 'You were banned' + (m.why ? ': ' + m.why : '.'); return;
     case 'closed': C.fatal = m.why || 'This world is closed'; return;
+    case 'smsg': return powerEvent('msg', { from: m.from, data: m.d });
     case 'join': { const r = addRemote(m.p); if (r) { toast(r.name + ' joined', 2200); sound('chat'); emitPlugin('playerjoin', { name: r.name }); powerEvent('playerjoin', { name: r.name }); } return refreshUi(); }
     case 'leave': { const r = rmap.get(m.id); if (r) { rmap.delete(m.id); S.remote = S.remote.filter(o => o.id !== m.id); toast(r.name + ' left', 2000); emitPlugin('playerleave', { name: r.name }); powerEvent('playerleave', { name: r.name }); } return refreshUi(); }
     case 'p': for (const u of m.l) updRemote(u); return;
@@ -328,7 +329,7 @@ async function enter(m) {
   S.onCloudTick = tickRemote;
   startLoops(); rememberHost(C.host);
   if (C.info && C.info.spawn) { const T = 48, sp = C.info.spawn, P = S.player; P.x = (sp.x + 0.5) * T; P.y = (sp.y + 0.5) * T; S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
-  startPowers(C.scripts.list.filter(p => p.kind === 'call' || p.kind === 'active'), () => leave(), (id, how, note) => send({ t: 'scall', id, how, note }));
+  startPowers(C.scripts.list.filter(p => p.kind === 'call' || p.kind === 'active'), () => leave(), (id, how, note) => send({ t: 'scall', id, how, note }), (d, to) => send({ t: 'smsg', d, to }));
   if (H.syncBar) H.syncBar();
   const j = joinCb; joinCb = null; if (j) j.res(C.info);
   refreshUi();

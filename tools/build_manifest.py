@@ -17,7 +17,7 @@ The in-game installer (js/offline.js) compares it with what is stored on the dev
 Run it AFTER build_index.py and after bumping the version, before every commit."""
 import os, re, json, hashlib, gzip, struct, mimetypes
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {'.git', 'docs', 'tools', 'vid', '__pycache__', 'node_modules', '.github'}   # vid/ = website trailer only, the game never loads it
+SKIP_DIRS = {'.git', 'docs', 'tools', 'vid', '__pycache__', 'node_modules', '.github', 'examples'}   # vid/ = website trailer only, the game never loads it
 SKIP_FILES = {'invite.html', 'sw.js', 'assets.json', 'pack.bin', 'README.md', 'LICENSE', 'CNAME'}
 files = {}
 for root, dirs, names in os.walk(base):

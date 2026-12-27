@@ -22,14 +22,14 @@ const HOST = `const on = {}, up = m => parent.postMessage(m, '*'), act = op => (
 addEventListener('error', e => up({ op: 'error', a: [String(e.message)] }));
 addEventListener('unhandledrejection', e => up({ op: 'error', a: [String(e.reason)] }));
 window.bh = { on(e, f) { (on[e] = on[e] || []).push(f); } };
-for (const n of ['key', 'lock', 'walk', 'teleport', 'zoom', 'say', 'toast', 'css', 'frame', 'state', 'call', 'stop']) bh[n] = act(n);
+for (const n of ['key', 'lock', 'walk', 'teleport', 'zoom', 'say', 'toast', 'css', 'frame', 'state', 'call', 'stop', 'send']) bh[n] = act(n);
 addEventListener('message', e => { if (e.source !== parent) return; const m = e.data;
   if (m.op === 'load') { const s = document.createElement('script'); s.textContent = '(async () => {' + m.code + '\\n})().catch(e => window.dispatchEvent(new ErrorEvent("error", { message: String(e) })));'; document.body.appendChild(s); }
   else (on[m.event] || []).forEach(f => { try { f(m.data); } catch (x) { console.error(x); } }); });
 up({ op: 'ready' });`;
 
 const running = new Map();   // script id -> { script, frame, css, keys }
-let bar = null, list = [], report = () => {}, timers = [];
+let net = () => {}, bar = null, list = [], report = () => {}, timers = [];
 const last = new Map();   // script id -> when it was last called
 const errorsLeft = new Map();
 const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
@@ -41,6 +41,7 @@ function handle(r, m) {
   else if (m.op === 'call') { const n = String(a[0]).toLowerCase(), s = list.find(x => x !== r.script && x.name.toLowerCase() === n); if (s) call(s, 'script', String(a[1] || '').slice(0, 200)); }
   else if (m.op === 'stop') { report(r.script.id, 'stop'); stop(r.script.id); }
   else if (m.op === 'error') { const left = errorsLeft.get(r.script.id) ?? 3; if (left) { errorsLeft.set(r.script.id, left - 1); report(r.script.id, 'error', String(a[0])); } }
+  else if (m.op === 'send') net(a[0], a[1]);
   else if (m.op === 'key') { const k = String(a[0]).toLowerCase().slice(0, 20); S.keys[k] = !!a[1]; r.keys.add(k); }
   else if (m.op === 'lock') { r.lock = !!a[0]; S.inputLock = [...running.values()].some(x => x.lock); }
   else if (m.op === 'walk') walkTo(Number(a[0]) || 0, Number(a[1]) || 0);
@@ -51,13 +52,14 @@ function handle(r, m) {
   else if (m.op === 'css') { if (!r.css) r.css = document.head.appendChild(document.createElement('style')); r.css.textContent = String(a[0] || '').replace(/\\|@import|url\s*\(|image-set\s*\(/gi, ''); }
   else if (m.op === 'frame') {   // bh.frame({ x, y, w, h }) in percent of the screen; bh.frame() hides it
     const b = a[0]; Object.assign(r.frame.style, b ? { display: 'block', left: num(b.x, 0, 100) + '%', top: num(b.y, 0, 100) + '%', width: num(b.w, 0, 100) + '%', height: num(b.h, 0, 100) + '%' } : { display: 'none' });
-  } else if (m.op === 'state') tell(r, 'state', { x: P.x, y: P.y, name: P.name, zoom: S.camera.zoom, players: S.remote.map(o => ({ name: o.name, x: o.x, y: o.y })) });
+  } else if (m.op === 'state') tell(r, 'state', { x: P.x, y: P.y, id: S.myId, name: P.name, zoom: S.camera.zoom, players: S.remote.map(o => ({ id: o.id, name: o.name, x: o.x, y: o.y })) });
 }
 function onMessage(e) { for (const r of running.values()) if (r.frame.contentWindow === e.source && e.data) return handle(r, e.data); }
 function start(script) {
   if (running.has(script.id)) return;
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock');   // never add allow-same-origin: that would hand scripts the player's keys
+  frame.setAttribute('allow', 'autoplay');
   frame.style.cssText = 'display:none;position:fixed;border:0;z-index:2147483000;background:transparent;color-scheme:normal';
   frame.srcdoc = '<!doctype html><body style="margin:0"><script>' + HOST + '<\/script>';
   running.set(script.id, { script, frame, keys: new Set(), ready: false, queue: [] });
@@ -88,9 +90,9 @@ export function powerEvent(event, data) {
   list.filter(s => s.kind === 'call' && s.opts?.auto === event).forEach(s => call(s, event));
 }
 /** scripts = the call and active scripts the player allowed; leaveWorld removes them all. */
-export function startPowers(scripts, leaveWorld, onReport) {
+export function startPowers(scripts, leaveWorld, onReport, onSend) {
   stopPowers(); list = scripts; if (!list.length) return;
-  report = (id, how, note = '') => onReport(id, how, note);
+  report = (id, how, note = '') => onReport(id, how, note); net = onSend;
   addEventListener('message', onMessage); EVENTS.forEach(n => addEventListener(n, forward, true));
   // always on top of every script frame, so the player can get out
   bar = h('div', { style: { position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 4px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2147483647, display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } },

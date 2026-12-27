@@ -117,12 +117,14 @@ async function write(a, body, id, R, stub, by) {
   if (a === 'plugin_add') {
     const name = cleanText(body.name, 40), code = typeof body.code === 'string' ? body.code : '';
     if (name.length < 2 || !code.trim() || new TextEncoder().encode(code).length > PLUGIN_BYTES) return no('A plugin needs a name and code (200 KB at most)');
-    const r = await R.pluginPut(id, { id: randomId(), name, code, version: cleanText(body.version, 20, '1.0'), desc: cleanText(body.desc, 140), kind: body.kind === 'plugin' ? 'plugin' : 'script' }, PLUGIN_MAX);
+    const r = await R.pluginPut(id, { id: randomId(), name, code, version: cleanText(body.version, 20, '1.0'), desc: cleanText(body.desc, 140), kind: ['plugin', 'call', 'active'].includes(body.kind) ? body.kind : 'script' }, PLUGIN_MAX);
+    if (r.ok) await stub.scriptsChanged();
     return r.ok ? ok(name + ' saved') : no('This world already has ' + PLUGIN_MAX + ' plugins');
   }
   if (a === 'plugin_toggle' || a === 'plugin_delete') {
     const p = (await R.pluginList(id)).find(x => x.id === body.id); if (!p) return no('No such plugin');
     if (a === 'plugin_toggle') await R.pluginOn(id, p.id, body.on === true); else await R.pluginDel(id, p.id);
+    await stub.scriptsChanged();
     return ok(p.name + (a === 'plugin_delete' ? ' deleted' : body.on === true ? ' is on' : ' is off'));
   }
   if (a === 'build') return stub.apiBuild(body, by);

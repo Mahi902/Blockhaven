@@ -588,6 +588,12 @@ export class Room extends DurableObject {
     if (!this.meta) return null;
     return { t: Date.now(), players: this.online().map(o => ({ k: o.kid, name: o.name, role: o.role, x: o.x / TILE, y: o.y / TILE, dir: o.dir, mv: !!o.mv, np: !!o.np, muted: !!o.muted, emote: o.emote ? o.emote.id : null, emoteWith: o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null })) };
   }
+  // messages between players' on call and active scripts. Everyone (the sender too) gets them in one order, so scripts can agree on who was first.
+  onScriptMsg(s, m) {
+    if (!s.bk.smsg.take() || !m.d || typeof m.d !== 'object' || JSON.stringify(m.d).length > 2000) return;
+    const to = Array.isArray(m.to) ? new Set(m.to.slice(0, 50)) : null;
+    for (const o of this.online()) if (!to || to.has(o.id) || o.id === s.id) this.send(o.ws, { t: 'smsg', from: s.id, d: m.d });
+  }
   // the history is what players' devices report; the script name is checked against the world's own list
   async onScriptCall(s, m) {
     if (!s.bk.script.take()) return;
@@ -706,7 +712,7 @@ export class Room extends DurableObject {
     this.schedule();
     return new Response(null, { status: 101, webSocket: client });
   }
-  fresh(ws) { return { ws, state: 'new', t: Date.now(), last: Date.now(), bk: { pos: new Bucket(30, 40), ops: new Bucket(150, 1500), chat: new Bucket(0.6, 5), adm: new Bucket(5, 40), prof: new Bucket(0.5, 3), ids: new Bucket(0.5, 3), misc: new Bucket(10, 30), duo: new Bucket(8, 16), script: new Bucket(1, 20) } }; }
+  fresh(ws) { return { ws, state: 'new', t: Date.now(), last: Date.now(), bk: { pos: new Bucket(30, 40), ops: new Bucket(150, 1500), chat: new Bucket(0.6, 5), adm: new Bucket(5, 40), prof: new Bucket(0.5, 3), ids: new Bucket(0.5, 3), misc: new Bucket(10, 30), duo: new Bucket(8, 16), script: new Bucket(1, 20), smsg: new Bucket(20, 60) } }; }
   adoptAll() {      // after the object slept: rebuild the sessions from what each socket remembered
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(), s = this.fresh(ws);
@@ -820,6 +826,7 @@ export class Room extends DurableObject {
   onMsg(ws, s, m) {
     const rank = rankOf(s.role);
     switch (m.t) {
+      case 'smsg': return this.onScriptMsg(s, m);
       case 'scall': return this.onScriptCall(s, m);
       case 'pos': return this.onPos(s, m);
       case 'chat': return this.onChat(ws, s, m);

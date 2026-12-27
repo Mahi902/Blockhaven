@@ -60,6 +60,8 @@ Pick the type when uploading. Both are plain JavaScript in their own frame with 
 
 `bh.call('Name', 'text')` calls another of these scripts and `bh.stop()` ends this one. Events also include `chat`, `playerjoin` and `playerleave`.
 
+`bh.send(data, ids)` sends a message to the scripts of those players (or everyone), including yourself; receive it with `bh.on('msg', ({ from, data }) => ...)`. See `examples/light-speed` for a full game.
+
 **Who calls it:** set this per script in the admin panel. Players can call it (button, and `/name` for On call), and/or the game calls it on join, when someone joins, on chat or every N seconds, with an optional cooldown (never more than once a second). **Call history** there lists the last 300 calls, starts, stops and errors, as reported by players' devices.
 
 They cannot read the game's page or storage, so player keys stay safe.
