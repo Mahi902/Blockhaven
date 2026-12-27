@@ -26,6 +26,7 @@ import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { partyWobble } from './partyfx.js';
 import { kindOf, xOf, driveStart, driveEnd, driveUpdate, kartExit, kartHorn, seatPos, npcBlocks, kartSpec, xDist } from './npcx.js';
+import { riding, rideStep } from './rides.js';
 import { toast } from './ui.js';
 
 export const hooks = { interact: null };      // set by api.js (avoids a circular import)
@@ -577,6 +578,8 @@ export function updatePlayer(dt) {
     if (Date.now() >= P.lock.until) { P.lock = null; S.path = null; }
     else { P.moving = false; S.path = null; S.pendingInteract = null; return; }
   }
+
+  if (riding()) { rideStep(dt, dx, dy, { boost: S.kartBtn.boost || !!k['shift'], brake: S.kartBtn.brake || !!k['x'] }); return; }
 
   if (P.seat) {
     if (P.seat.drive) {

@@ -53,6 +53,8 @@ Pick the type when uploading. Both are plain JavaScript in their own frame with 
 | `bh.key('w', true)` | Hold or release a game key |
 | `bh.lock(true)` | Block the player's own controls |
 | `bh.walk(x, y)`, `bh.teleport(x, y)`, `bh.zoom(z)` | Move the player or the camera |
+| `bh.car(type, colour, angle)` / `bh.car()` | Put yourself in your own car (`gokart`, `familycar`, `vantor`, `sportbike`, `monstertruck`) / get out. Any number of players can drive at once |
+| `bh.ride(playerId, type, colour)` | Show that player in a car on this device (no type removes it) |
 | `bh.say(text)`, `bh.toast(text)` | Chat or show a message |
 | `bh.css(text)` | Restyle the game (no `url()` or `@import`) |
 | `bh.on('keydown', fn)` | Also `keyup`, `pointerdown`, `pointerup`, `state`, `call` |

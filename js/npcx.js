@@ -72,9 +72,10 @@ export const BUS = {
 // Zephyr Rapide: a sportbike, 1 tile wide and 3 long, rider + one passenger. Exactly the supercar's speed, boost, grip and handbrake drift.
 export const BIKE = { ...SUPER, bike: true, len: 62, wid: 18, R: 15, seats: [[10, 0], [-14, 0]] };
 KART.acc = 640;
-const spec = b => (b.mt ? TRUCK : b.ap ? APEX : b.bike ? BIKE : b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
+const spec = b => b.spec || (b.mt ? TRUCK : b.ap ? APEX : b.bike ? BIKE : b.bus ? BUS : b.sc ? SUPER : b.car ? CAR : KART);
 export const kartSpec = it => spec(xOf(it));
 const live = new Map();
+export const forget = id => { live.delete(id); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hexOf = it => COLOR_HEX[it.color] || '#e03c3c';
 export const kindOf = it => { const d = catalog.get(it.type); return d && d.live ? d.kind : ''; };

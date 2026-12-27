@@ -24,6 +24,7 @@ import { FLOOR_BASE } from './ui.js';
 import * as Water from './water.js';
 import * as Weather from './weather.js';
 import { glInit, glDispose, glFrame, edgeOpen, glNight, glNightOff, glFloorFx } from './glworld.js';
+import { underCar } from './rides.js';
 import { drawBot, drawBotTags, botDepth, botRect } from './npc.js';
 import { kindOf } from './npcx.js';
 
@@ -548,8 +549,8 @@ export function render() {
     switch (o.k) {
       case 1: drawBot(c, o.o); break;
       case 2: drawShowerWater(c, o.o, W.itemCenter(o.o)); break;
-      case 3: drawPlayer(c); break;
-      case 4: drawRemote(c, o.o); break;
+      case 3: { const done = underCar(c, S.player); drawPlayer(c); done(); break; }
+      case 4: { const done = underCar(c, o.o, o.o.id); drawRemote(c, o.o); done(); break; }
       case 6: drawEnt(c, o.o); break;
       default: drawFlies(c);
     }

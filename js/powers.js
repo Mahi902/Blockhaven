@@ -16,13 +16,14 @@
 import { S } from './state.js';
 import { h, toast } from './ui.js';
 import { walkTo, say } from './player.js';
+import { setCar, setRide, moveCar, clearRides } from './rides.js';
 
 // runs inside the frame; the script gets `bh`
 const HOST = `const on = {}, up = m => parent.postMessage(m, '*'), act = op => (...a) => up({ op, a });
 addEventListener('error', e => up({ op: 'error', a: [String(e.message)] }));
 addEventListener('unhandledrejection', e => up({ op: 'error', a: [String(e.reason)] }));
 window.bh = { on(e, f) { (on[e] = on[e] || []).push(f); } };
-for (const n of ['key', 'lock', 'walk', 'teleport', 'zoom', 'say', 'toast', 'css', 'frame', 'state', 'call', 'stop', 'send']) bh[n] = act(n);
+for (const n of ['key', 'lock', 'walk', 'teleport', 'zoom', 'say', 'toast', 'css', 'frame', 'state', 'call', 'stop', 'send', 'car', 'ride']) bh[n] = act(n);
 addEventListener('message', e => { if (e.source !== parent) return; const m = e.data;
   if (m.op === 'load') { const s = document.createElement('script'); s.textContent = '(async () => {' + m.code + '\\n})().catch(e => window.dispatchEvent(new ErrorEvent("error", { message: String(e) })));'; document.body.appendChild(s); }
   else (on[m.event] || []).forEach(f => { try { f(m.data); } catch (x) { console.error(x); } }); });
@@ -45,7 +46,9 @@ function handle(r, m) {
   else if (m.op === 'key') { const k = String(a[0]).toLowerCase().slice(0, 20); S.keys[k] = !!a[1]; r.keys.add(k); }
   else if (m.op === 'lock') { r.lock = !!a[0]; S.inputLock = [...running.values()].some(x => x.lock); }
   else if (m.op === 'walk') walkTo(Number(a[0]) || 0, Number(a[1]) || 0);
-  else if (m.op === 'teleport') { P.x = Number(a[0]) || 0; P.y = Number(a[1]) || 0; S.path = null; }
+  else if (m.op === 'teleport') { P.x = Number(a[0]) || 0; P.y = Number(a[1]) || 0; S.path = null; moveCar(P.x, P.y); }
+  else if (m.op === 'car') setCar(a[0], a[1], a[2]);
+  else if (m.op === 'ride') setRide(String(a[0]), a[1], a[2]);
   else if (m.op === 'zoom') S.camera.zoom = num(a[0], 0.35, 2.2);
   else if (m.op === 'say') say(a[0]);
   else if (m.op === 'toast') toast('[' + r.script.name + '] ' + String(a[0]).slice(0, 200), 3500);
@@ -68,7 +71,7 @@ function start(script) {
 function stop(id) {
   const r = running.get(id); if (!r) return;
   r.frame.remove(); if (r.css) r.css.remove(); r.keys.forEach(k => { S.keys[k] = false; });
-  running.delete(id); S.inputLock = [...running.values()].some(x => x.lock);
+  running.delete(id); if (!running.size) clearRides(); S.inputLock = [...running.values()].some(x => x.lock);
 }
 const forward = e => running.forEach(r => tell(r, e.type, { key: e.key, x: e.clientX, y: e.clientY }));
 const EVENTS = ['keydown', 'keyup', 'pointerdown', 'pointerup'];
