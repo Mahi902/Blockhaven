@@ -21,6 +21,8 @@ import * as W from './world.js';
 import * as Weather from './weather.js';
 import { VERSION } from './config.js';
 import { startPlugins, stopPlugins, emitPlugin, pluginCommand } from './plugins.js';
+import { startPowers, stopPowers, powerCommand } from './powers.js';
+import { openModal, closeModal } from './ui.js';
 import { setOverrides, setCustom } from './catalog.js';
 import { toast, h } from './ui.js';
 import { sound } from './audio.js';
@@ -140,7 +142,25 @@ const waiters = [];                // pending admin calls
 const send = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
 export const sendRaw = send;
 
-export function join({ host, room, invite }) {
+// Asks before joining a world that has scripts. Resolves to what was allowed, or null when the player says no.
+async function consent(host, room) {
+  let j; try { j = await (await fetch(httpBase(host) + '/api/plugins?room=' + encodeURIComponent(room), { cache: 'no-store' })).json(); } catch (e) { return { list: [], stamp: '' }; }
+  const list = Array.isArray(j.plugins) ? j.plugins : [], allowed = { list, stamp: j.stamp || '' };
+  if (!list.length) return allowed;
+  const TYPE = { call: 'On call: internet, own UI, can control your game', active: 'Active: always running, internet, own UI, can control your game' };
+  return new Promise(done => {
+    let said = false; const answer = v => { if (said) return; said = true; closeModal(); done(v); };
+    openModal({ title: 'Allow world scripts?', subtitle: 'Made by the server owner, not by Blockhaven. Allow only if you trust them.',
+      body: h('div', {}, list.map(p => h('p', { class: 'bh-text' }, p.name + ' - ' + (TYPE[p.kind] || 'Game script: messages and chat commands')))),
+      buttons: [{ label: 'Do not join', onClick: () => answer(null) }, { label: 'Allow and join', onClick: () => answer(allowed) }], onClose: () => answer(null) });
+  });
+}
+
+export async function join({ host, room, invite }) {
+  if (C.status !== 'idle') throw new Error('Already in a world');
+  const ok = await consent(host, room);
+  if (!ok) throw new Error('You did not allow the scripts, so you were not let in');
+  C.scripts = ok;
   return new Promise((res, rej) => {
     if (C.status !== 'idle') { rej(new Error('Already in a world')); return; }
     if (!window.WebSocket || !crypto.subtle) { rej(new Error('This browser does not support online play')); return; }
@@ -157,7 +177,7 @@ async function connect() {
   let sock; try { sock = new WebSocket(wsUrl(C.host, C.room)); } catch (e) { return closed({ code: 1006 }); }
   ws = sock; lastRx = Date.now();
   clearTimeout(connT); connT = setTimeout(() => { if (ws === sock && !C.id) { try { sock.close(); } catch (e) { /* ignore */ } } }, 14000);
-  sock.onopen = () => send({ t: 'hello', proto: PROTO, key, name: S.player.name, look: S.player.look, invite: C.invite, v: VERSION });
+  sock.onopen = () => send({ t: 'hello', proto: PROTO, key, name: S.player.name, look: S.player.look, invite: C.invite, v: VERSION, scripts: C.scripts.stamp });
   sock.onmessage = ev => { if (ws !== sock) return; lastRx = Date.now(); if (typeof ev.data !== 'string' || ev.data === 'pong') return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error('[cloud]', m.t, e); } };
   sock.onclose = ev => { if (ws === sock) closed(ev); };
   sock.onerror = () => { /* onclose follows */ };
@@ -197,7 +217,7 @@ export function leave(silent) {
 function cleanup() {
   setCustom({}); setOverrides('', '', {});   // back to the default furniture art outside this server
   stopBgm();
-  stopPlugins();
+  stopPlugins(); stopPowers();
   clearInterval(hbT); clearInterval(posT); clearTimeout(rcT); clearTimeout(connT); clearTimeout(flushT);
   const i = W.listeners.indexOf(onWorldChange); if (i >= 0) W.listeners.splice(i, 1);
   W.hooks.nid = null; ws = null;
@@ -303,11 +323,12 @@ async function enter(m) {
   if (C.status === 'idle') return;
   C.status = 'entered'; S.npcGuest = !C.leader;
   mirrorReset(); W.listeners.push(onWorldChange);
-  S.onSay = text => { if (pluginCommand(text)) return false; send({ t: 'chat', text }); };
-  startPlugins(httpBase(C.host), C.room, { player: S.player.name, world: (C.info && C.info.name) || '', role: C.role });
+  S.onSay = text => { if (powerCommand(text) || pluginCommand(text)) return false; send({ t: 'chat', text }); };
+  startPlugins(C.scripts.list.filter(p => p.kind === 'script' || p.kind === 'plugin'), { player: S.player.name, world: (C.info && C.info.name) || '', role: C.role });
   S.onCloudTick = tickRemote;
   startLoops(); rememberHost(C.host);
   if (C.info && C.info.spawn) { const T = 48, sp = C.info.spawn, P = S.player; P.x = (sp.x + 0.5) * T; P.y = (sp.y + 0.5) * T; S.path = null; if (S.camera) { S.camera.x = P.x; S.camera.y = P.y; } }
+  startPowers(C.scripts.list.filter(p => p.kind === 'call' || p.kind === 'active'), () => leave());
   if (H.syncBar) H.syncBar();
   const j = joinCb; joinCb = null; if (j) j.res(C.info);
   refreshUi();

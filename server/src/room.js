@@ -587,6 +587,9 @@ export class Room extends DurableObject {
     if (!this.meta) return null;
     return { t: Date.now(), players: this.online().map(o => ({ k: o.kid, name: o.name, role: o.role, x: o.x / TILE, y: o.y / TILE, dir: o.dir, mv: !!o.mv, np: !!o.np, muted: !!o.muted, emote: o.emote ? o.emote.id : null, emoteWith: o.emote && o.emote.with ? (this.byId(o.emote.with) || {}).name || '?' : null })) };
   }
+  async scriptsChanged() {   // what players allowed is no longer what the world runs: send them out so they are asked again
+    for (const o of this.online()) { this.send(o.ws, { t: 'closed', why: 'The scripts of this world changed. Join again to review them.' }); const w = o.ws; this.drop(w); setTimeout(() => { try { w.close(4010, 'scripts'); } catch (e) { /* gone */ } }, 80); }
+  }
   async shutdown() {   // the server owner switched the whole server off: tell everyone and close their connections
     for (const o of this.online()) { this.send(o.ws, { t: 'closed', why: 'This server was switched off by its owner. Try again later.' }); const w = o.ws; this.drop(w); setTimeout(() => { try { w.close(4011, 'off'); } catch (e) { /* gone */ } }, 100); }
   }
@@ -753,6 +756,9 @@ export class Room extends DurableObject {
     if (typeof m.key !== 'string' || !KEY_RE.test(m.key)) return this.deny(ws, 'key', 'Your player key is not valid');
     const kh = await sha256hex(m.key);
     if (!this.meta || !this.sess.has(ws)) return;
+    const stamp = await this.env.REGISTRY.get(this.env.REGISTRY.idFromName('main')).pluginStamp(meta.id);
+    if (!this.meta || !this.sess.has(ws)) return;
+    if (stamp && m.scripts !== stamp) return this.deny(ws, 'scripts', 'This world runs scripts. You must allow them to join. Refresh the game if you were not asked.');
     const name = cleanText(m.name, 16, 'Guest'), look = cleanLook(m.look), now = Date.now();
     if (this.badName(name, kh)) return this.deny(ws, 'badname', 'You were kicked: inappropriate username. Pick a different name and try again.');
     const ban = [...this.sql.exec('SELECT * FROM bans WHERE kh=?', kh)][0];

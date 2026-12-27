@@ -50,7 +50,7 @@ addEventListener('message', e => {
 });
 parent.postMessage({ ready: true }, '*');`;
 
-let frame = null, ready = false, queue = [], gen = 0, panel = null;
+let frame = null, ready = false, queue = [], panel = null;
 const names = new Map(), commands = new Map(), used = new Map();
 const clip = (t, n) => String(t == null ? '' : t).slice(0, n);
 const post = m => { if (!frame) return; if (!ready) { if (queue.length < 100) queue.push(m); return; } frame.contentWindow.postMessage(m, '*'); };
@@ -75,11 +75,10 @@ function onMessage(e) {
   }
 }
 
-/** Fetches this world's plugins and starts them. info = { player, world, role }. */
-export async function startPlugins(base, room, info) {
-  stopPlugins(); const mine = gen;
-  let list; try { list = (await (await fetch(base + '/api/plugins?room=' + encodeURIComponent(room), { cache: 'no-store' })).json()).plugins; } catch (e) { return; }   // older servers have none
-  if (mine !== gen || !Array.isArray(list) || !list.length) return;
+/** Starts the game scripts and plugins the player allowed. info = { player, world, role }. */
+export function startPlugins(list, info) {
+  stopPlugins();
+  if (!list.length) return;
   for (const p of list) names.set(p.id, clip(p.name, 40));
   addEventListener('message', onMessage);
   frame = document.createElement('iframe');
@@ -92,7 +91,7 @@ export async function startPlugins(base, room, info) {
   toast('World plugins on: ' + [...names.values()].join(', '), 4000);
 }
 export function stopPlugins() {
-  gen++; removeEventListener('message', onMessage); closePanel();
+  removeEventListener('message', onMessage); closePanel();
   if (frame) frame.remove();
   frame = null; ready = false; queue = []; names.clear(); commands.clear(); used.clear();
 }

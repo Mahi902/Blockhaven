@@ -42,3 +42,20 @@ A `.zip` holding `plugin.json` and the files it lists (joined in that order):
 **Importing** is done per world: open the world, then **Keys & danger > Import into this world** (server owner key needed). It replaces everything in that one world, including its World Owner. A zip with several worlds must include the one you opened. To bring back a deleted world, make a new one and import into it.
 
 Not included: server-wide settings, server reviews, secrets and unused recovery keys.
+
+# On call and Active scripts
+
+Pick the type when uploading. Both are plain JavaScript in their own frame with internet access and their own page. **Active** runs as soon as a player joins. **On call** runs when the player presses its button or types `/name`. Players must allow scripts to join, and everything is removed when they leave.
+
+| Call | Does |
+|---|---|
+| `bh.frame({ x, y, w, h })` / `bh.frame()` | Show your page (percent of the screen) / hide it |
+| `bh.key('w', true)` | Hold or release a game key |
+| `bh.lock(true)` | Block the player's own controls |
+| `bh.walk(x, y)`, `bh.teleport(x, y)`, `bh.zoom(z)` | Move the player or the camera |
+| `bh.say(text)`, `bh.toast(text)` | Chat or show a message |
+| `bh.css(text)` | Restyle the game (no `url()` or `@import`) |
+| `bh.on('keydown', fn)` | Also `keyup`, `pointerdown`, `pointerup`, `state`, `call` |
+| `bh.state()` | Sends a `state` event with positions and players |
+
+They cannot read the game's page or storage, so player keys stay safe.

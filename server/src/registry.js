@@ -13,6 +13,7 @@
 // ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM IT OR ITS USE.
 // The registry is a small index of every world on this server (id, name, players...). The worlds themselves live in their own Room objects;
 // this only answers "which worlds exist and which are public", so the server browser is one cheap lookup.
+import { sha256hex } from './util.js';
 import { DurableObject } from 'cloudflare:workers';
 const BUCKET = 5 * 60 * 1000;
 
@@ -184,7 +185,8 @@ export class Registry extends DurableObject {
   }
   // ---------- scripts and plugins, per world ----------
   pluginList(room) { return [...this.sql.exec('SELECT id, name, ver, descr, kind, on1, t, length(code) AS size FROM wplugins WHERE room=? ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, desc: r.descr, kind: r.kind, on: !!r.on1, t: r.t, size: r.size })); }
-  pluginActive(room) { return [...this.sql.exec('SELECT id, name, ver, code FROM wplugins WHERE room=? AND on1=1 ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, code: r.code })); }
+  pluginActive(room) { return [...this.sql.exec('SELECT id, name, ver, kind, code FROM wplugins WHERE room=? AND on1=1 ORDER BY t, id', room)].map(r => ({ id: r.id, name: r.name, version: r.ver, kind: r.kind, code: r.code })); }
+  async pluginStamp(room) { const l = this.pluginActive(room); return l.length ? await sha256hex(JSON.stringify(l.map(p => [p.id, p.kind, p.name, p.code]))) : ''; }
   /** Adds a plugin to a world, or replaces the one there with the same name (an update keeps its on/off state). */
   pluginPut(room, p, max) {
     const old = this.one('SELECT id, on1, t FROM wplugins WHERE room=? AND name=?', room, p.name);

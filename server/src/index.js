@@ -281,7 +281,10 @@ export default {
       if (path === '/api/admin' && request.method === 'POST') return await adminApi(request, env, host);
       if (path === '/api/recover' && request.method === 'POST') return await recover(request, env, host);
       if (path === '/api/ping') return json({ t: Date.now() });
-      if (path === '/api/plugins' && request.method === 'GET') return json({ plugins: (await effCfg(env)).on ? await reg(env).pluginActive(String(url.searchParams.get('room') || '').toUpperCase()) : [] });   // what the game runs, sandboxed, while a player is on this server
+      if (path === '/api/plugins' && request.method === 'GET') {   // the world's scripts and the stamp a player sends back after allowing them
+        const id = String(url.searchParams.get('room') || '').toUpperCase(), on = (await effCfg(env)).on;
+        return json({ plugins: on ? await reg(env).pluginActive(id) : [], stamp: on ? await reg(env).pluginStamp(id) : '' });
+      }
       if (path === '/api/contact' && request.method === 'POST') return await contactSubmit(request, env);
       if (path === '/api/reviews' && request.method === 'GET') return await reviewsGet(request, env, url);
       if (path === '/api/reviews' && request.method === 'POST') return await reviewsPost(request, env);
@@ -575,6 +578,7 @@ async function ghArea(env, b, R, room, c, cnt) {
 }
 
 const PLUGIN_MAX = 20, PLUGIN_BYTES = 200000;
+const room_ = (env, id) => env.ROOM.get(env.ROOM.idFromName(id));
 async function pluginArea(env, b, R) {
   const room = String(b.room || '').toUpperCase(), world = ROOM_RE.test(room) && await R.get(room);
   if (!world) return fail('gone', 'That world does not exist', 404);
@@ -585,13 +589,15 @@ async function pluginArea(env, b, R) {
     if (name.length < 2) return fail('name', 'The plugin needs a name (at least 2 letters)');
     if (!code.trim()) return fail('empty', 'That file has no code in it');
     if (new TextEncoder().encode(code).length > PLUGIN_BYTES) return fail('big', 'A script or plugin can be 200 KB at most');
-    const r = await R.pluginPut(room, { id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: b.kind === 'plugin' ? 'plugin' : 'script' }, PLUGIN_MAX);
+    const r = await R.pluginPut(room, { id: randomId(), name, code, version: cleanText(b.version, 20, '1.0'), desc: cleanText(b.desc, 140), kind: ['plugin', 'call', 'active'].includes(b.kind) ? b.kind : 'script' }, PLUGIN_MAX);
     if (!r.ok) return fail('full', 'This world already has ' + PLUGIN_MAX + ' scripts and plugins. Delete one first.');
     await note(env, 'server', 'Server owner', (r.updated ? 'Plugin updated: ' : 'Plugin added: ') + name, room, world.name);
-    return done(name + (r.updated ? ' was updated' : ' was added') + '. Players get it the next time they join.');
+    await room_(env, room).scriptsChanged();
+    return done(name + (r.updated ? ' was updated' : ' was added') + '. Players in the world were sent out and must allow it to rejoin.');
   }
   const p = (await R.pluginList(room)).find(x => x.id === b.id); if (!p) return fail('gone', 'That plugin is already gone', 404);
   if (b.action === 'pon') await R.pluginOn(room, p.id, b.on === true); else await R.pluginDel(room, p.id);
+  await room_(env, room).scriptsChanged();
   const what = b.action === 'pdel' ? ' was deleted' : b.on === true ? ' is on' : ' is off';
   await note(env, 'server', 'Server owner', 'Plugin ' + p.name + what, room, world.name); return done(p.name + what);
 }

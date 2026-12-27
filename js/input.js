@@ -44,7 +44,7 @@ export function initInput(canvas, h) {
 
   document.querySelectorAll('.bh-dpad [data-dir]').forEach(btn => {
     const dir = btn.dataset.dir;
-    const set = v => { S.touchDir[dir] = v; };
+    const set = v => { S.touchDir[dir] = v && !S.inputLock; };
     btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); set(true); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, () => set(false)));
   });
@@ -69,7 +69,7 @@ function sendChat(input) {
 
 
 function onKeyDown(e) {
-  if (!S.started) return;
+  if (!S.started || S.inputLock) return;
   const key = e.key.toLowerCase();
   const typing = ['INPUT', 'TEXTAREA'].includes((document.activeElement || {}).tagName);
   if (typing) return;
@@ -107,7 +107,7 @@ function onKeyDown(e) {
 const wpFrom = e => { const r = e.target.getBoundingClientRect(); return screenToWorld(e.clientX - r.left, e.clientY - r.top); };
 
 function onPointerDown(e) {
-  if (!S.started || S.modalOpen) return;
+  if (!S.started || S.modalOpen || S.inputLock) return;
   e.target.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { startPinch(); pan = null; return; }
