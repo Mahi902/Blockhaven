@@ -472,10 +472,11 @@ async function adminApi(request, env, host) {
     { const c0 = await effCfg(env); if (has(c0.name) || has(c0.desc)) sh.push({ kind: 'Server', go: 'home', text: String(c0.name || ''), sub: String(c0.desc || '').slice(0, 160) }); }
     return json({ results, server: sh });
   }
-  if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live' || b.action === 'apilog') {
+  if (b.action === 'world' || b.action === 'act' || b.action === 'map' || b.action === 'live' || b.action === 'apilog' || b.action === 'scriptlog') {
     const id = String(b.id || '').toUpperCase(); if (!ROOM_RE.test(id) || !(await R.get(id))) return fail('gone', 'That world does not exist', 404);
     if (b.action === 'world') { const d = await room(id).adminDetail(); if (d) d.emoteCatalog = await emoteCatalog(env); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     if (b.action === 'apilog') return json({ list: await R.apiLogList(id) });
+    if (b.action === 'scriptlog') return json({ list: await room(id).scriptHistory() });
     if (b.action === 'map' || b.action === 'live') { const d = b.action === 'map' ? await room(id).adminMap() : await room(id).adminLive(); return d ? json(d) : fail('gone', 'That world does not exist', 404); }
     const p = b.p && typeof b.p === 'object' ? b.p : {};
     delete p.ownerOk; delete p._by; if (env.OWNER_KEY && typeof b.ownerKey === 'string' && b.ownerKey && (await sha256hex(b.ownerKey)) === (await sha256hex(String(env.OWNER_KEY)))) p.ownerOk = true;   // lets a world shrink

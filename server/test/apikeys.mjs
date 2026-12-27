@@ -64,6 +64,7 @@ try {
     ok((await post({ action: 'plugin_delete', id })).j.ok && !(await read()).some(p => p.id === id), 'the API deletes it');
   }
   ok(Array.isArray((await call('/api/v1/world/scriptlog', null, sk)).j.scriptlog) && (await post({ action: 'scriptlog_clear' })).j.ok, 'the API reads and clears the script log');
+  ok(Array.isArray((await admin({ action: 'scriptlog', id: w.id })).j.list), 'the admin panel reads the script log');
   const slow = { 'x-api-key': await make({ info: 'r' }, { rpm: 1 }) };
   ok((await call('/api/v1/me', null, slow)).s === 200 && (await call('/api/v1/me', null, slow)).s === 429, 'requests per minute are limited');
   const short = { authorization: 'Bearer ' + await make({ info: 'r' }, { expires: Date.now() + 1500 }) };
